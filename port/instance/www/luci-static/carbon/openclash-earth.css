@@ -70,6 +70,18 @@
 	grid-row: 3;
 }
 
+/* Below 1024px the container collapses to one column; release the explicit
+   rows there or both vendor cards land in grid-row 3 and paint on top of
+   each other (which made the control panel / charts look scrambled on
+   phones). Auto-placement keeps the DOM order: Earth card, announcement,
+   then the vendor cards. */
+@media (max-width: 1024px) {
+	.oc .main-cards-container > #oc-earth,
+	.oc .main-cards-container > #oc-earth ~ .main-card {
+		grid-row: auto;
+	}
+}
+
 :root[data-darkmode="true"] .oc-earth {
 	--oce-bg: #15151a;
 	--oce-bg-soft: #1e1e25;
@@ -1600,31 +1612,45 @@ html.oce-lock body {
 @media (max-width: 900px) {
 	.oce-main {
 		grid-template-columns: minmax(0, 1fr);
+		gap: 10px;
 	}
 	.oce-globe-wrap {
-		height: clamp(300px, 44vh, 420px);
+		height: clamp(250px, 36vh, 360px);
 	}
 	.oce-panel {
 		height: auto;
 		max-height: none;
 	}
 	.oce-list {
-		max-height: 56vh;
+		max-height: 46vh;
 	}
 }
 
+/* Phones: two compact header rows (title + live pill / switch + test +
+   collapse), a shorter globe with the zoom cluster moved to the bottom-left
+   corner (the OpenClash page owns a fixed help stack bottom-right), and a
+   tighter connected card so the node list starts sooner. */
 @media (max-width: 640px) {
 	.oc-earth {
-		padding: 12px 12px 14px;
+		padding: 12px 10px 12px;
 		border-radius: 16px;
 	}
 	.oce-head {
-		gap: 8px;
+		gap: 10px;
 	}
 	.oce-title {
+		flex: 1 1 100%;
 		gap: 8px;
+		min-width: 0;
+	}
+	.oce-title-text {
+		flex: 1 1 auto;
+		flex-wrap: nowrap;
+		gap: 7px;
+		min-width: 0;
 	}
 	.oce-title-name {
+		flex: none;
 		font-size: 15px;
 	}
 	.oce-logo {
@@ -1633,34 +1659,122 @@ html.oce-lock body {
 		border-radius: 10px;
 	}
 	button.oce-status {
-		max-width: 190px;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: 100%;
+		height: 23px;
 		padding: 0 8px;
+		font-size: 11.5px;
+	}
+	.oce-status-text {
+		flex: none;
 	}
 	.oce-status-node {
-		max-width: 84px;
+		flex: 0 1 auto;
+		min-width: 0;
+		max-width: none;
 	}
 	.oce-head-actions {
+		flex: 1 1 100%;
 		gap: 6px;
-	}
-	.oce-switch {
-		padding: 0 4px 0 10px;
-		gap: 6px;
-	}
-	button.oce-btn-test {
-		padding: 0 12px;
-	}
-	.oce-toolbar {
-		margin-top: 10px;
-	}
-	.oce-globe-wrap {
-		height: clamp(280px, 42vh, 380px);
-	}
-	.oce-updated {
-		width: 100%;
 		margin-left: 0;
 	}
+	.oce-switch {
+		flex: 1 1 auto;
+		justify-content: space-between;
+		min-width: 0;
+		height: 36px;
+		padding: 0 4px 0 12px;
+		gap: 8px;
+	}
+	button.oce-toggle {
+		width: 40px;
+		height: 24px;
+	}
+	.oce-toggle-thumb {
+		width: 20px;
+		height: 20px;
+	}
+	button.oce-toggle.oce-on .oce-toggle-thumb {
+		transform: translateX(16px);
+	}
+	button.oce-btn-test {
+		flex: none;
+		height: 36px;
+		padding: 0 12px;
+	}
+	button.oce-icon-btn {
+		width: 36px;
+		height: 36px;
+	}
+	.oce-toolbar {
+		flex-wrap: nowrap;
+		gap: 8px;
+		margin-top: 10px;
+	}
+	.oce-groups {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.oce-updated {
+		flex: none;
+		width: auto;
+		margin-left: 0;
+		font-size: 10.5px;
+	}
+	.oce-globe-wrap {
+		height: clamp(230px, 32vh, 300px);
+		border-radius: 14px;
+	}
+	.oce-zoom {
+		left: 8px;
+		right: auto;
+		bottom: 8px;
+		flex-direction: row;
+		gap: 5px;
+	}
+	.oce-zoom button {
+		width: 32px;
+		height: 32px;
+	}
+	.oce-globe-pop {
+		left: 8px;
+		top: 8px;
+		max-width: calc(100% - 16px);
+		padding: 7px 9px 6px;
+		border-radius: 11px;
+	}
+	.oce-pop-title {
+		font-size: 12.5px;
+	}
+	.oce-pop-meta {
+		font-size: 11.5px;
+	}
+	.oce-panel {
+		border-radius: 14px;
+	}
+	.oce-current {
+		margin: 8px 8px 4px;
+		padding: 9px 11px;
+		border-radius: 12px;
+	}
 	.oce-current-name {
-		font-size: 16px;
+		margin-top: 4px;
+		font-size: 15px;
+	}
+	.oce-current-meta {
+		margin-top: 4px;
+		gap: 4px;
+	}
+	.oce-list {
+		max-height: 42vh;
+		padding: 2px 6px 8px;
+	}
+	.oce-region-head {
+		padding: 9px 8px;
+	}
+	.oce-node-main {
+		padding: 8px;
 	}
 	.oce-node-actions {
 		padding-left: 8px;

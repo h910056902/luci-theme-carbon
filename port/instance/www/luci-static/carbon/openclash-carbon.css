@@ -1410,6 +1410,78 @@ body[data-page="admin-services-openclash-log"] .oce-launcher {
 		height: 36px !important;
 		font-size: 11px !important;
 	}
+	/* Quick actions: the four pills used to sit in one non-wrapping flex row
+	   and clipped "清理 DNS 缓存" at the card edge. Two per row on phones. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .quick-actions-buttons {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 8px;
+		width: 100%;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .quick-actions-buttons > button {
+		min-width: 0;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .quick-actions-container .dashboard-btn {
+		flex: none;
+		width: 100% !important;
+		min-width: 0;
+		padding: 4px 6px !important;
+	}
+	/* The vendor help stack (40px buttons) owns the bottom-right corner; keep
+	   it a little smaller so it covers less of the page while scrolling. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .oc-usage-help-float {
+		width: 36px;
+		height: 36px;
+	}
+	/* The IP section title sits under the vendor's absolute toolbar buttons;
+	   stop its divider before them instead of running behind the icons. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .myip-ip-section .myip-section-title {
+		margin-right: 146px;
+	}
+	/* Subscription table: auto layout squeezed the columns to one character
+	   per line on phones (the switch column grabbed most of the width).
+	   Pin the column widths, keep a usable minimum width and let the vendor
+	   .table-box scroll it horizontally. This page content is not wrapped in
+	   .oc, so the selector stays unscoped. */
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table {
+		width: 704px;
+		min-width: 704px;
+		table-layout: fixed;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(1),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(1) {
+		width: 52px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(2),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(2) {
+		width: 110px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(3),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(3) {
+		width: 214px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(4),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(4) {
+		width: 96px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(5),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(5) {
+		width: 78px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(6),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(6) {
+		width: 84px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(7),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(7) {
+		width: 70px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table textarea.cbi-input-textarea {
+		min-height: 64px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent .table-box {
+		-webkit-overflow-scrolling: touch;
+	}
 	body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li {
 		height: 32px;
 		padding: 0 8px;
