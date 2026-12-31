@@ -1,0 +1,64 @@
+<%#
+ Carbon — minimal header for channel/simple pages
+ Licensed to the public under the Apache License 2.0.
+-%>
+<%
+local util = require "luci.util"
+local http = require "luci.http"
+local i18n = require "luci.i18n"
+local fs = require "nixio.fs"
+local cfg = require "luci.config"
+
+local media = media or (cfg.main and cfg.main.mediaurlbase) or "/luci-static/carbon"
+local resource = resource or "/luci-static/resources"
+local root_dir = (cfg.main and cfg.main.carbon10086_root) or ""
+
+local function pc(s) return util.pcdata(tostring(s or "")) end
+local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+local lang = ((i18n.context and i18n.context.lang) or "en"):gsub("_", "-")
+local boardinfo = util.ubus("system", "board") or {}
+local hostname = util.striptags(tostring(boardinfo.hostname or "OpenWrt")) or ""
+
+local ver = ""
+do
+	local f = io.open(root_dir .. "/usr/share/carbon/version", "r")
+	if f then ver = f:read("*a") or ""; f:close() end
+	ver = trim(ver)
+	if #ver < 1 or #ver > 40 or not ver:match("^[0-9A-Za-z._-]+$") then ver = "dev" end
+end
+
+local logo = media .. "/logo.svg"
+for _, ext in ipairs({ "svg", "png", "webp", "jpg", "gif" }) do
+	local p = root_dir .. "/www" .. media .. "/custom/logo." .. ext
+	local st = fs.lstat and fs.lstat(p) or fs.stat(p)
+	if st and (st.type == "reg" or st.type == "file") then
+		logo = media .. "/custom/logo." .. ext .. "?v=" .. string.format("%.0f", tonumber(st.mtime) or 0)
+		break
+	end
+end
+
+http.prepare_content("text/html; charset=UTF-8")
+-%>
+<!DOCTYPE html>
+<html lang="<%=pc(lang)%>">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+		<meta name="darkreader-lock">
+		<meta name="theme-color" content="#f2f2f7">
+		<title><%=pc(hostname)%></title>
+		<link rel="stylesheet" href="<%=pc(media)%>/carbon.css?v=<%=pc(ver)%>">
+		<link rel="stylesheet" href="<%=pc(media)%>/carbon-10086.css?v=20261231c">
+		<link rel="icon" href="<%=pc(logo)%>">
+		<script src="<%=pc(media)%>/carbon.js?v=<%=pc(ver)%>"></script>
+		<% if lang == "zh-cn" then %>
+		<script src="<%=pc(media)%>/i18n/carbon10086-zh-cn.js?v=20261230f"></script>
+		<% end %>
+		<script src="/luci-static/nradio/js/jquery.min.js"></script>
+		<script src="<%=pc(resource)%>/xhr.js"></script>
+		<script src="<%=pc(resource)%>/cbi.js"></script>
+	</head>
+	<body class="lang_<%=pc(lang)%> cb-simple-page">
+		<div id="maincontent" class="cb-content">
+			<div id="view">

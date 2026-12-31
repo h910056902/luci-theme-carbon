@@ -1,0 +1,558 @@
+<%#
+ Copyright 2008 Steven Barth <steven@midlink.org>
+ Copyright 2008-2011 Jo-Philipp Wich <jow@openwrt.org>
+ Licensed to the public under the Apache License 2.0.
+-%>
+
+<%
+	local fs = require "nixio.fs"
+	local util = require "luci.util"
+	local stat = require "luci.tools.status"
+	local ver = require "luci.version"
+
+	local has_ipv6 = fs.access("/proc/net/ipv6_route")
+	local has_dhcp = fs.access("/etc/config/dhcp")
+	local has_wifi = ((fs.stat("/etc/config/wireless", "size") or 0) > 0)
+
+	local sysinfo = luci.util.ubus("system", "info") or { }
+	local boardinfo = luci.util.ubus("system", "board") or { }
+	local unameinfo = nixio.uname() or { }
+
+	local meminfo = sysinfo.memory or {
+		total = 0,
+		free = 0,
+		buffered = 0,
+		shared = 0
+	}
+
+	local swapinfo = sysinfo.swap or {
+		total = 0,
+		free = 0
+	}
+
+	local has_dsl = fs.access("/etc/init.d/dsl_control")
+
+	if luci.http.formvalue("status") == "1" then
+		local ntm = require "luci.model.network".init()
+		local wan = ntm:get_wannet()
+		local wan6 = ntm:get_wan6net()
+
+		local conn_count = tonumber(
+			fs.readfile("/proc/sys/net/netfilter/nf_conntrack_count")) or 0
+
+		local conn_max = tonumber((
+			luci.sys.exec("sysctl net.nf_conntrack_max") or
+			luci.sys.exec("sysctl net.ipv4.netfilter.ip_conntrack_max") or
+			""):match("%d+")) or 4096
+
+		local rv = {
+			uptime     = sysinfo.uptime or 0,
+			localtime  = os.date(),
+			loadavg    = sysinfo.load or { 0, 0, 0 },
+			memory     = meminfo,
+			swap       = swapinfo,
+			connmax    = conn_max,
+			conncount  = conn_count,
+			leases     = stat.dhcp_leases(),
+			leases6    = stat.dhcp6_leases(),
+			wifinets   = stat.wifi_networks()
+		}
+
+		if wan then
+			rv.wan = {
+				ipaddr  = wan:ipaddr(),
+				gwaddr  = wan:gwaddr(),
+				netmask = wan:netmask(),
+				dns     = wan:dnsaddrs(),
+				expires = wan:expires(),
+				uptime  = wan:uptime(),
+				proto   = wan:proto(),
+				ifname  = wan:ifname(),
+				link    = wan:adminlink()
+			}
+		end
+
+		if wan6 then
+			rv.wan6 = {
+				ip6addr   = wan6:ip6addr(),
+				gw6addr   = wan6:gw6addr(),
+				dns       = wan6:dns6addrs(),
+				ip6prefix = wan6:ip6prefix(),
+				uptime    = wan6:uptime(),
+				proto     = wan6:proto(),
+				ifname    = wan6:ifname(),
+				link      = wan6:adminlink()
+			}
+		end
+
+		if has_dsl then
+			local dsl_stat = luci.sys.exec("/etc/init.d/dsl_control lucistat")
+			local dsl_func = loadstring(dsl_stat)
+			if dsl_func then
+				rv.dsl = dsl_func()
+			end
+		end
+
+		luci.http.prepare_content("application/json")
+		luci.http.write_json(rv)
+
+		return
+	elseif luci.http.formvalue("hosts") == "1" then
+		luci.http.prepare_content("application/json")
+		luci.http.write_json(luci.sys.net.host_hints())
+
+		return
+	end
+-%>
+
+<%+header%>
+<script type="text/javascript" src="<%=resource%>/cbi.js?v=26.323.35969~aed35fe"></script>
+<script type="text/javascript">//<![CDATA[
+	var npoll = 1;
+	var hosts = <%=luci.http.write_json(luci.sys.net.host_hints())%>;
+
+	function esc(s) {
+		return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+		});
+	}
+
+	function fmtNum(n) {
+		n = Math.round(Number(n) || 0);
+		return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+	}
+
+	function fmtDur(sec) {
+		sec = Math.max(0, Math.round(Number(sec) || 0));
+		var d = Math.floor(sec / 86400),
+		    h = Math.floor((sec % 86400) / 3600),
+		    m = Math.floor((sec % 3600) / 60),
+		    s = sec % 60,
+		    out = [];
+		if (d) out.push(d + ' <%:d%>');
+		if (h) out.push(h + ' <%:h%>');
+		if (m) out.push(m + ' <%:m%>');
+		out.push(s + ' <%:s%>');
+		return out.join(' ');
+	}
+
+	function meter(v, m, unit) {
+		v = Number(v) || 0;
+		m = Number(m) || 0;
+		var pc = m > 0 ? Math.max(0, Math.min(100, Math.round(100 * v / m))) : 0;
+		var u = unit ? ' ' + unit : '';
+		return '<div class="ov-meter"><i style="width:' + pc + '%"></i></div>' +
+			'<span class="ov-meter-val"><b>' + fmtNum(v) + u + '</b> / ' + fmtNum(m) + u + ' (' + pc + '%)</span>';
+	}
+
+	function fact(label, val) {
+		return '<div class="ov-fact"><span>' + esc(label) + '</span><b>' + esc(val) + '</b></div>';
+	}
+
+	function wifirate(bss, rx) {
+		var p = rx ? 'rx_' : 'tx_';
+		var rate = Number(bss[p + 'rate'] || 0) / 1000;
+		var s = rate.toFixed(1) + ' <%:Mbit/s%>, ' + Math.round(Number(bss[p + 'mhz'] || 0)) + ' <%:MHz%>';
+		var ht = bss[p + 'ht'], vht = bss[p + 'vht'],
+		    nss = bss[p + 'nss'], mcs = bss[p + 'mcs'], sgi = bss[p + 'short_gi'];
+		if (ht || vht) {
+			if (vht) s += ', VHT-MCS ' + mcs;
+			if (nss) s += ', VHT-NSS ' + nss;
+			if (ht) s += ', MCS ' + mcs;
+			if (sgi) s += ', <%:Short GI%>';
+		}
+		return s;
+	}
+
+	function duid2mac(duid) {
+		if (!duid) return null;
+		if (duid.length === 28 && duid.substr(0, 8) === '00010001')
+			return duid.substr(16).replace(/(..)(?=..)/g, '$1:').toUpperCase();
+		if (duid.length === 24 && duid.substr(0, 8) === '00030001')
+			return duid.substr(8).replace(/(..)(?=..)/g, '$1:').toUpperCase();
+		return null;
+	}
+
+	function updateHosts() {
+		XHR.get('<%=REQUEST_URI%>', { hosts: 1 }, function(x, data) {
+			if (data) hosts = data;
+		});
+	}
+
+	function setWan(prefix, ifc, is6) {
+		var si = document.getElementById(prefix + '_i');
+		var ss = document.getElementById(prefix + '_s');
+		if (!si || !ss) return;
+		if (ifc && ifc.ifname && ifc.proto != 'none') {
+			var facts = [];
+			if (!is6) {
+				facts.push(fact('<%:Type%>', ifc.proto));
+				facts.push(fact('<%:Address%>', ifc.ipaddr || '0.0.0.0'));
+				facts.push(fact('<%:Netmask%>', (ifc.netmask && ifc.netmask != ifc.ipaddr) ? ifc.netmask : '255.255.255.255'));
+				facts.push(fact('<%:Gateway%>', ifc.gwaddr || '0.0.0.0'));
+				(ifc.dns || []).forEach(function(ip, i) { facts.push(fact('<%:DNS%> ' + (i + 1), ip)); });
+				if (ifc.expires > -1) facts.push(fact('<%:Expires%>', fmtDur(ifc.expires)));
+				if (ifc.uptime > 0) facts.push(fact('<%:Connected%>', fmtDur(ifc.uptime)));
+			} else {
+				facts.push(fact('<%:Type%>', ifc.proto + (ifc.ip6prefix ? '-pd' : '')));
+				if (!ifc.ip6prefix) {
+					facts.push(fact('<%:Address%>', ifc.ip6addr || '::'));
+				} else {
+					facts.push(fact('<%:Prefix Delegated%>', ifc.ip6prefix));
+					if (ifc.ip6addr) facts.push(fact('<%:Address%>', ifc.ip6addr));
+				}
+				facts.push(fact('<%:Gateway%>', ifc.gw6addr || '::'));
+				(ifc.dns || []).forEach(function(ip, i) { facts.push(fact('<%:DNS%> ' + (i + 1), ip)); });
+				if (ifc.uptime > 0) facts.push(fact('<%:Connected%>', fmtDur(ifc.uptime)));
+			}
+			ss.innerHTML = '<div class="ov-facts">' + facts.join('') + '</div>';
+			si.innerHTML = '<img src="<%=resource%>/icons/ethernet.png" alt="" /><small><a href="' + esc(ifc.link) + '">' + esc(ifc.ifname) + '</a></small>';
+		} else {
+			si.innerHTML = '<img src="<%=resource%>/icons/ethernet_disabled.png" alt="" /><small>?</small>';
+			ss.innerHTML = '<em class="ov-muted"><%:Not connected%></em>';
+		}
+	}
+
+	function renderLeases(info) {
+		var unlim = '<%:unlimited%>', expired = '<%:expired%>';
+		var emptyMsg = '<%:There are no active leases.%>';
+		var t4 = document.getElementById('lease_status_table');
+		if (t4 && t4.tBodies[0]) {
+			var b4 = t4.tBodies[0], h4 = '';
+			var l4 = info.leases || [];
+			if (!l4.length) {
+				h4 = '<tr><td colspan="4"><span class="ov-empty">' + esc(emptyMsg) + '</span></td></tr>';
+			} else {
+				l4.forEach(function(l) {
+					var t;
+					if (l.expires === false) t = '<em>' + esc(unlim) + '</em>';
+					else if (l.expires <= 0) t = '<em>' + esc(expired) + '</em>';
+					else t = esc(fmtDur(l.expires));
+					h4 += '<tr class="cbi-section-table-row">' +
+						'<td>' + esc(l.hostname || '?') + '</td>' +
+						'<td class="ov-mono">' + esc(l.ipaddr || '') + '</td>' +
+						'<td class="ov-mono">' + esc(l.macaddr || '') + '</td>' +
+						'<td>' + t + '</td></tr>';
+				});
+			}
+			b4.innerHTML = h4;
+		}
+		var t6 = document.getElementById('lease6_status_table');
+		if (t6 && t6.tBodies[0]) {
+			var b6 = t6.tBodies[0], h6 = '';
+			var l6 = info.leases6 || [];
+			if (!l6.length) {
+				h6 = '<tr><td colspan="4"><span class="ov-empty">' + esc(emptyMsg) + '</span></td></tr>';
+			} else {
+				l6.forEach(function(l) {
+					var t;
+					if (l.expires === false) t = '<em>' + esc(unlim) + '</em>';
+					else if (l.expires <= 0) t = '<em>' + esc(expired) + '</em>';
+					else t = esc(fmtDur(l.expires));
+					var host = hosts[duid2mac(l.duid)];
+					var hh;
+					if (host) {
+						var hname = (host.name && (host.ipv4 || host.ipv6))
+							? (host.name + ' (' + (host.ipv4 || host.ipv6) + ')')
+							: (host.name || host.ipv4 || host.ipv6 || '?');
+						hh = '<div class="ov-host" title="' + esc(hname) + '">' + esc(hname) + '</div>';
+					} else {
+						hh = esc(l.hostname || '?');
+					}
+					h6 += '<tr class="cbi-section-table-row">' +
+						'<td>' + hh + '</td>' +
+						'<td class="ov-mono">' + esc(l.ip6addr || '') + '</td>' +
+						'<td class="ov-mono ov-duid">' + esc(l.duid || '') + '</td>' +
+						'<td>' + t + '</td></tr>';
+				});
+			}
+			b6.innerHTML = h6;
+		}
+	}
+
+	var WIFI_ICONS = {
+		none: '<%=resource%>/icons/signal-none.png',
+		q0: '<%=resource%>/icons/signal-0.png',
+		q1: '<%=resource%>/icons/signal-0-25.png',
+		q2: '<%=resource%>/icons/signal-25-50.png',
+		q3: '<%=resource%>/icons/signal-50-75.png',
+		q4: '<%=resource%>/icons/signal-75-100.png'
+	};
+
+	function renderWifi(info) {
+		var wrap = document.getElementById('wifi_status_table');
+		if (!wrap) return;
+		var html = '', assoclist = [];
+		var wifinets = info.wifinets || [];
+		wifinets.forEach(function(dev) {
+			var netsHtml = '';
+			(dev.networks || []).forEach(function(net) {
+				var is_assoc = (net.bssid != '00:00:00:00:00:00' && net.channel && !net.disabled);
+				var q = Number(net.quality) || 0;
+				var icon = WIFI_ICONS.none, pct = '0%';
+				if (is_assoc) {
+					pct = q + '%';
+					if (q == 0) icon = WIFI_ICONS.q0;
+					else if (q < 25) icon = WIFI_ICONS.q1;
+					else if (q < 50) icon = WIFI_ICONS.q2;
+					else if (q < 75) icon = WIFI_ICONS.q3;
+					else icon = WIFI_ICONS.q4;
+				}
+				var title = '<%:Signal%>: ' + net.signal + ' <%:dBm%>';
+				if (typeof net.noise == 'number' && net.noise < 0)
+					title += ' / <%:Noise%>: ' + net.noise + ' <%:dBm%>';
+				var extra;
+				if (is_assoc) {
+					extra = '<div class="ov-wifi-extra"><b><%:BSSID%>:</b> ' + esc(net.bssid || '?') + ' · <b><%:Encryption%>:</b> ' + esc(net.encryption || '<%:None%>') + '</div>';
+				} else {
+					extra = '<div class="ov-wifi-off"><%:Wireless is disabled or not associated%></div>';
+				}
+				netsHtml += '<div class="ov-wifi-net">' +
+					'<div class="ov-wifi-sig"><img src="' + icon + '" alt="" title="' + esc(title) + '" /><small>' + pct + '</small></div>' +
+					'<div class="ov-wifi-info">' +
+						'<div class="ov-wifi-ssid"><span class="ov-k"><%:SSID%>:</span> <a href="' + esc(net.link) + '">' + esc(net.ssid || '?') + '</a></div>' +
+						'<div class="ov-wifi-meta"><b><%:Mode%>:</b> ' + esc(net.mode || '?') +
+							' · <b><%:Channel%>:</b> ' + esc(net.channel || '?') + ' (' + Number(net.frequency || 0).toFixed(3) + ' <%:GHz%>)' +
+							' · <b><%:Bitrate%>:</b> ' + esc(net.bitrate || '?') + ' <%:Mbit/s%></div>' +
+						extra +
+					'</div>' +
+				'</div>';
+				for (var bssid in net.assoclist) {
+					var bss = net.assoclist[bssid];
+					bss.bssid = bssid;
+					bss.link = net.link;
+					bss.name = net.name;
+					bss.ifname = net.ifname;
+					bss.radio = dev.name;
+					assoclist.push(bss);
+				}
+			});
+			if (!netsHtml) netsHtml = '<div class="ov-empty"><%:No information available%></div>';
+			html += '<div class="ov-wifi-dev"><div class="ov-wifi-dev-name">' + esc(dev.name) + '</div><div class="ov-wifi-list">' + netsHtml + '</div></div>';
+		});
+		wrap.innerHTML = html || '<div class="ov-empty"><%:No information available%></div>';
+
+		assoclist.sort(function(a, b) {
+			if (a.name == b.name) return (a.bssid < b.bssid) ? -1 : 1;
+			return (a.name > b.name) ? 1 : -1;
+		});
+		var ac = document.getElementById('wifi_assoc_table');
+		if (ac && ac.tBodies[0]) {
+			var ab = ac.tBodies[0], ah = '';
+			if (!assoclist.length) {
+				ah = '<tr><td colspan="6"><span class="ov-empty"><%:No information available%></span></td></tr>';
+			} else {
+				assoclist.forEach(function(a) {
+					var noiseValid = (typeof a.noise == 'number' && a.noise < 0);
+					var q, icon;
+					if (noiseValid) q = (-1 * (a.noise - a.signal)) / 5;
+					else q = Math.max(0, Math.min(4, (a.signal + 90) / 10));
+					if (q < 1) icon = WIFI_ICONS.q0;
+					else if (q < 2) icon = WIFI_ICONS.q1;
+					else if (q < 3) icon = WIFI_ICONS.q2;
+					else if (q < 4) icon = WIFI_ICONS.q3;
+					else icon = WIFI_ICONS.q4;
+					var sigTitle, sigText;
+					if (noiseValid) {
+						sigTitle = '<%:Signal%>: ' + a.signal + ' <%:dBm%> / <%:Noise%>: ' + a.noise + ' <%:dBm%> / <%:SNR%>: ' + (a.signal - a.noise);
+						sigText = a.signal + ' / ' + a.noise + ' <%:dBm%>';
+					} else {
+						sigTitle = '<%:Signal%>: ' + a.signal + ' <%:dBm%>';
+						sigText = a.signal + ' <%:dBm%>';
+					}
+					var host = hosts[a.bssid];
+					var hostHtml;
+					if (host) {
+						var hname = (host.name && (host.ipv4 || host.ipv6))
+							? (host.name + ' (' + (host.ipv4 || host.ipv6) + ')')
+							: (host.name || host.ipv4 || host.ipv6 || '?');
+						hostHtml = '<div class="ov-host" title="' + esc(hname) + '">' + esc(hname) + '</div>';
+					} else {
+						hostHtml = '?';
+					}
+					ah += '<tr class="cbi-section-table-row">' +
+						'<td><span class="ifacebadge" title="' + esc(a.radio) + '"><img src="<%=resource%>/icons/wifi.png" alt="" />' + esc(a.ifname) + '</span></td>' +
+						'<td><a href="' + esc(a.link) + '">' + esc(a.name || '') + '</a></td>' +
+						'<td class="ov-mono">' + esc(a.bssid) + '</td>' +
+						'<td>' + hostHtml + '</td>' +
+						'<td><span class="ifacebadge" title="' + esc(sigTitle) + '"><img src="' + icon + '" alt="" />' + esc(sigText) + '</span></td>' +
+						'<td class="ov-rates">' + esc(wifirate(a, true)) + '<br />' + esc(wifirate(a, false)) + '</td>' +
+					'</tr>';
+				});
+			}
+			ab.innerHTML = ah;
+		}
+	}
+
+	XHR.poll(5, '<%=REQUEST_URI%>', { status: 1 },
+		function(x, info)
+		{
+			if (!info) return;
+			if (!(npoll++ % 5))
+				updateHosts();
+
+			setWan('wan4', info.wan, false);
+			<% if has_ipv6 then %>setWan('wan6', info.wan6, true);<% end %>
+			renderLeases(info);
+			<% if has_wifi then %>renderWifi(info);<% end %>
+
+			var e;
+			if (e = document.getElementById('localtime'))
+				e.textContent = info.localtime;
+			if (e = document.getElementById('uptime'))
+				e.textContent = fmtDur(info.uptime);
+			if (e = document.getElementById('loadavg'))
+				e.textContent = (info.loadavg[0] / 65535.0).toFixed(2) + ', ' + (info.loadavg[1] / 65535.0).toFixed(2) + ', ' + (info.loadavg[2] / 65535.0).toFixed(2);
+
+			var kb = '<%:kB%>';
+			if (e = document.getElementById('memtotal'))
+				e.innerHTML = meter(Math.round((info.memory.free + info.memory.buffered) / 1024), Math.round(info.memory.total / 1024), kb);
+			if (e = document.getElementById('memfree'))
+				e.innerHTML = meter(Math.round(info.memory.free / 1024), Math.round(info.memory.total / 1024), kb);
+			if (e = document.getElementById('membuff'))
+				e.innerHTML = meter(Math.round(info.memory.buffered / 1024), Math.round(info.memory.total / 1024), kb);
+			if (e = document.getElementById('swaptotal'))
+				e.innerHTML = meter(Math.round(info.swap.free / 1024), Math.round(info.swap.total / 1024), kb);
+			if (e = document.getElementById('swapfree'))
+				e.innerHTML = meter(Math.round(info.swap.free / 1024), Math.round(info.swap.total / 1024), kb);
+			if (e = document.getElementById('conns'))
+				e.innerHTML = meter(info.conncount, info.connmax, '');
+		}
+	);
+//]]></script>
+
+<h2 name="content"><%:Status%></h2>
+<div class="ov-details" id="ov-details">
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:System%></h3></div>
+		<table class="ov-kv">
+			<tbody>
+				<tr><th><%:Hostname%></th><td><%=luci.sys.hostname() or "?"%></td></tr>
+				<tr><th><%:Model%></th><td><%=pcdata(boardinfo.model or boardinfo.system or "?")%></td></tr>
+				<tr><th><%:Firmware Version%></th><td><%=pcdata(ver.distname)%> <%=pcdata(ver.distversion)%> / <%=pcdata(ver.luciname)%> (<%=pcdata(ver.luciversion)%>)</td></tr>
+				<tr><th><%:Kernel Version%></th><td><%=unameinfo.release or "?"%></td></tr>
+				<tr><th><%:Local Time%></th><td id="localtime">-</td></tr>
+				<tr><th><%:Uptime%></th><td id="uptime">-</td></tr>
+				<tr><th><%:Load Average%></th><td id="loadavg">-</td></tr>
+			</tbody>
+		</table>
+	</section>
+
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:Memory%></h3></div>
+		<div class="ov-meters">
+			<div class="ov-meter-row"><div class="ov-meter-label"><%:Total Available%></div><div class="ov-meter-body" id="memtotal">-</div></div>
+			<div class="ov-meter-row"><div class="ov-meter-label"><%:Free%></div><div class="ov-meter-body" id="memfree">-</div></div>
+			<div class="ov-meter-row"><div class="ov-meter-label"><%:Buffered%></div><div class="ov-meter-body" id="membuff">-</div></div>
+		</div>
+	</section>
+
+	<% if swapinfo.total > 0 then %>
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:Swap%></h3></div>
+		<div class="ov-meters">
+			<div class="ov-meter-row"><div class="ov-meter-label"><%:Total Available%></div><div class="ov-meter-body" id="swaptotal">-</div></div>
+			<div class="ov-meter-row"><div class="ov-meter-label"><%:Free%></div><div class="ov-meter-body" id="swapfree">-</div></div>
+		</div>
+	</section>
+	<% end %>
+
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:Network%></h3></div>
+		<div class="ov-rows">
+			<div class="ov-row ov-row-top">
+				<div class="ov-row-label"><%:IPv4 WAN Status%></div>
+				<div class="ov-row-value">
+					<div class="ov-wan">
+						<div class="ov-wan-iface" id="wan4_i"><img src="<%=resource%>/icons/ethernet_disabled.png" alt="" /><small>?</small></div>
+						<div class="ov-wan-info" id="wan4_s"><em class="ov-muted"><%:Collecting data...%></em></div>
+					</div>
+				</div>
+			</div>
+			<% if has_ipv6 then %>
+			<div class="ov-row ov-row-top">
+				<div class="ov-row-label"><%:IPv6 WAN Status%></div>
+				<div class="ov-row-value">
+					<div class="ov-wan">
+						<div class="ov-wan-iface" id="wan6_i"><img src="<%=resource%>/icons/ethernet_disabled.png" alt="" /><small>?</small></div>
+						<div class="ov-wan-info" id="wan6_s"><em class="ov-muted"><%:Collecting data...%></em></div>
+					</div>
+				</div>
+			</div>
+			<% end %>
+			<div class="ov-row">
+				<div class="ov-row-label"><%:Active Connections%></div>
+				<div class="ov-row-value"><div class="ov-meter-body" id="conns">-</div></div>
+			</div>
+		</div>
+	</section>
+
+	<% if has_dhcp then %>
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:DHCP Leases%></h3></div>
+		<div class="ov-table-wrap">
+			<table class="cbi-section-table" id="lease_status_table">
+				<thead><tr class="cbi-section-table-titles">
+					<th class="cbi-section-table-cell"><%:Hostname%></th>
+					<th class="cbi-section-table-cell"><%:IPv4-Address%></th>
+					<th class="cbi-section-table-cell"><%:MAC-Address%></th>
+					<th class="cbi-section-table-cell"><%:Leasetime remaining%></th>
+				</tr></thead>
+				<tbody><tr class="cbi-section-table-row"><td colspan="4"><span class="ov-empty"><%:Collecting data...%></span></td></tr></tbody>
+			</table>
+		</div>
+	</section>
+
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:DHCPv6 Leases%></h3></div>
+		<div class="ov-table-wrap">
+			<table class="cbi-section-table" id="lease6_status_table">
+				<thead><tr class="cbi-section-table-titles">
+					<th class="cbi-section-table-cell"><%:Host%></th>
+					<th class="cbi-section-table-cell"><%:IPv6-Address%></th>
+					<th class="cbi-section-table-cell"><%:DUID%></th>
+					<th class="cbi-section-table-cell"><%:Leasetime remaining%></th>
+				</tr></thead>
+				<tbody><tr class="cbi-section-table-row"><td colspan="4"><span class="ov-empty"><%:Collecting data...%></span></td></tr></tbody>
+			</table>
+		</div>
+	</section>
+	<% end %>
+
+	<% if has_wifi then %>
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:Wireless%></h3></div>
+		<div class="ov-wifi-networks" id="wifi_status_table"><span class="ov-empty"><%:Collecting data...%></span></div>
+	</section>
+
+	<section class="cb-card ov-card">
+		<div class="cb-card-head"><h3><%:Associated Stations%></h3></div>
+		<div class="ov-table-wrap">
+			<table class="cbi-section-table valign-middle" id="wifi_assoc_table">
+				<thead><tr class="cbi-section-table-titles">
+					<th class="cbi-section-table-cell">&#160;</th>
+					<th class="cbi-section-table-cell"><%:Network%></th>
+					<th class="cbi-section-table-cell"><%:MAC-Address%></th>
+					<th class="cbi-section-table-cell"><%:Host%></th>
+					<th class="cbi-section-table-cell"><%:Signal%></th>
+					<th class="cbi-section-table-cell"><%:RX Rate%> / <%:TX Rate%></th>
+				</tr></thead>
+				<tbody><tr class="cbi-section-table-row"><td colspan="6"><span class="ov-empty"><%:Collecting data...%></span></td></tr></tbody>
+			</table>
+		</div>
+	</section>
+	<% end %>
+</div>
+
+<%-
+	local incdir = util.libpath() .. "/view/admin_status/index/"
+	if fs.access(incdir) then
+		local inc
+		for inc in fs.dir(incdir) do
+			if inc:match("%.htm$") then
+				include("admin_status/index/" .. inc:gsub("%.htm$", ""))
+			end
+		end
+	end
+-%>
+<%+footer%>

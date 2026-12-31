@@ -1,0 +1,911 @@
+/* Carbon 10086 private compatibility layer for legacy LuCI tables and widgets. */
+
+/* Legacy real <table class="cbi-section-table"> markup (wireless overview, associations, etc.) */
+#view table.cbi-section-table {
+	width: 100%;
+	border-collapse: collapse;
+	border-spacing: 0;
+}
+#view table.cbi-section-table th {
+	padding: 9px 10px;
+	text-align: left;
+	font-size: 12.5px;
+	font-weight: 650;
+	color: var(--cb-text-2);
+	border-bottom: 1px solid var(--cb-border);
+	white-space: nowrap;
+}
+#view table.cbi-section-table td {
+	padding: 9px 10px;
+	vertical-align: middle;
+	border-bottom: 1px solid var(--cb-sep);
+	color: var(--cb-text);
+}
+#view table.cbi-section-table tr:last-child td { border-bottom: 0; }
+#view table.cbi-section-table tr:hover td { background: var(--cb-hover); }
+#view table.cbi-section-table td.cbi-value-field { padding-left: 10px; padding-right: 10px; }
+#view table.cbi-section-table td input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]):not([type="image"]),
+#view table.cbi-section-table td select,
+#view table.cbi-section-table td textarea {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+#view table.cbi-section-table td[style*="text-align:right"] { white-space: nowrap; }
+#view table.cbi-section-table .ifacebadge {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--cb-text-2);
+	font-size: 12px;
+	white-space: nowrap;
+}
+#view table.cbi-section-table .ifacebadge img { width: 16px; height: 16px; margin-right: 2px; }
+#view table#iw-assoclist th,
+#view table#iw-assoclist td { white-space: nowrap; }
+#view table#iw-assoclist td.wifi-host { min-width: 130px; }
+#view table.cbi-section-table small { color: var(--cb-text-2); }
+
+/* Keep legacy inline white charts from glaring in dark mode */
+:root[data-darkmode="true"] #view embed[src$=".svg"] {
+	filter: invert(.88) hue-rotate(180deg);
+	border-radius: 12px;
+}
+
+/* Contain wide legacy CBI tables (fieldset min-content sizing) inside the content column */
+#view fieldset.cbi-section,
+#view fieldset.cbi-section > .cbi-section-node {
+	min-width: 0 !important;
+	max-width: 100%;
+}
+#view .cbi-section-node.table-box,
+#view .cbi-section-node.table-box > .table,
+#view .cbi-section-node.table-box > .table.cbi-section-table {
+	max-width: 100%;
+}
+#view .cbi-section-node.table-box { overflow-x: auto; }
+#view fieldset.cbi-section.oc { overflow-x: auto; }
+#view fieldset.cbi-section.oc .dom-openclash,
+#view fieldset.cbi-section.oc .table.cbi-section-table { max-width: 100%; }
+#view .cbi-section .cbi-tabcontainer > .table.cbi-section-table { max-width: 100%; }
+
+/* Diagnostics: keep the action button inline instead of a sticky bottom bar */
+#carbon-diagnostics .cbi-page-actions {
+	position: static;
+	margin: 0;
+	padding: 0;
+	background: none;
+	border: 0;
+	box-shadow: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+#carbon-diagnostics .cbi-page-actions .btn { min-width: 96px; }
+
+/* CBI pages sometimes render an action bar that only contains a script; hide the empty glass bar */
+#view .cbi-page-actions:not(:has(button, input, select, textarea, a, .btn)) {
+	display: none !important;
+}
+
+/* LuCI's empty sort buttons (value="") need a visible arrow in Carbon */
+#view input.cbi-button-up,
+#view input.cbi-button-down {
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 14px 14px;
+}
+#view input.cbi-button-up {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23575d72' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E");
+}
+#view input.cbi-button-down {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23575d72' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12l7 7 7-7'/%3E%3C/svg%3E");
+}
+:root[data-darkmode="true"] #view input.cbi-button-up {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2c8dc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E");
+}
+:root[data-darkmode="true"] #view input.cbi-button-down {
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2c8dc' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12l7 7 7-7'/%3E%3C/svg%3E");
+}
+
+/* OpenClash config list: status badges and timestamps should not break into vertical stacks */
+#view .oc-status-ok,
+#view .oc-status-off,
+#view .oc-status-err {
+	white-space: nowrap;
+}
+#view .cbi-section-table td > div[id$="-mtime"] { white-space: nowrap; }
+
+/* ==========================================================================
+   Status -> Overview details (private Carbon-adapted admin_status/index.htm)
+   ========================================================================== */
+body[data-page="admin-status-overview"] #view > h2[name="content"] {
+	margin: 12px 0 12px;
+}
+.ov-details {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	margin: 0 0 26px;
+}
+.ov-details .ov-card {
+	padding: 18px 20px;
+	animation: none;
+}
+.ov-details .ov-card .cb-card-head {
+	margin: 0 0 10px;
+}
+.ov-details .ov-card .cb-card-head h3 {
+	font-size: 15px;
+	font-weight: 650;
+}
+.ov-kv {
+	width: 100%;
+	border-collapse: collapse;
+}
+.ov-kv th {
+	width: 28%;
+	min-width: 150px;
+	padding: 9px 16px 9px 0;
+	text-align: left;
+	vertical-align: top;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--cb-text-2);
+	white-space: nowrap;
+}
+.ov-kv td {
+	padding: 9px 0;
+	font-size: 13px;
+	line-height: 1.5;
+	color: var(--cb-text);
+	overflow-wrap: anywhere;
+}
+.ov-kv tr:not(:last-child) th,
+.ov-kv tr:not(:last-child) td {
+	border-bottom: 1px solid var(--cb-sep);
+}
+.ov-meters,
+.ov-rows {
+	display: flex;
+	flex-direction: column;
+}
+.ov-meter-row,
+.ov-row {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	padding: 10px 0;
+	min-width: 0;
+}
+.ov-row-top { align-items: flex-start; }
+.ov-meter-row:first-child,
+.ov-row:first-child { padding-top: 2px; }
+.ov-meter-row:last-child,
+.ov-row:last-child { padding-bottom: 2px; }
+.ov-meter-row + .ov-meter-row,
+.ov-row + .ov-row { border-top: 1px solid var(--cb-sep); }
+.ov-meter-label,
+.ov-row-label {
+	flex: 0 0 28%;
+	min-width: 150px;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--cb-text-2);
+}
+.ov-meter-body {
+	flex: 1 1 auto;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+.ov-meter {
+	flex: 1 1 120px;
+	height: 8px;
+	min-width: 80px;
+	border-radius: 99px;
+	background: var(--cb-fill);
+	overflow: hidden;
+}
+.ov-meter i {
+	display: block;
+	height: 100%;
+	border-radius: 99px;
+	background: var(--cb-accent);
+}
+.ov-meter-val {
+	flex: 0 0 auto;
+	font-size: 12px;
+	color: var(--cb-text-2);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+.ov-meter-val b {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+.ov-row-value {
+	flex: 1 1 auto;
+	min-width: 0;
+	font-size: 13px;
+	color: var(--cb-text);
+}
+.ov-wan {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	min-width: 0;
+}
+.ov-wan-iface {
+	flex: 0 0 64px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	font-size: 11.5px;
+	color: var(--cb-text-2);
+	text-align: center;
+}
+.ov-wan-iface img {
+	width: 20px;
+	height: 20px;
+	object-fit: contain;
+}
+.ov-wan-iface a {
+	font-weight: 600;
+}
+.ov-wan-info {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.ov-facts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 6px 20px;
+}
+.ov-fact {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	min-width: 0;
+	font-size: 12.5px;
+	line-height: 1.5;
+}
+.ov-fact span {
+	flex: 0 0 auto;
+	color: var(--cb-text-2);
+}
+.ov-fact b {
+	min-width: 0;
+	color: var(--cb-text);
+	font-weight: 550;
+	overflow-wrap: anywhere;
+}
+.ov-muted {
+	color: var(--cb-text-2);
+	font-style: normal;
+}
+.ov-empty {
+	display: inline-block;
+	padding: 6px 0;
+	color: var(--cb-text-2);
+	font-size: 12.5px;
+	font-style: normal;
+}
+.ov-table-wrap {
+	overflow-x: auto;
+	border: 1px solid var(--cb-border);
+	border-radius: 14px;
+	background: var(--cb-card-solid);
+}
+.ov-table-wrap table.cbi-section-table {
+	margin: 0;
+	min-width: 560px;
+}
+#wifi_assoc_table { min-width: 760px; }
+.ov-details table.cbi-section-table thead th {
+	background: var(--cb-fill-2);
+	font-size: 12px;
+}
+.ov-details table.cbi-section-table tbody td {
+	padding: 10px 10px;
+	font-size: 12.5px;
+}
+.ov-details table.cbi-section-table tbody tr:last-child td {
+	border-bottom: 0;
+}
+.ov-mono {
+	font-family: var(--cb-mono);
+	font-size: 11.5px;
+}
+.ov-duid {
+	word-break: break-all;
+}
+.ov-host {
+	max-width: 210px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.ov-rates {
+	color: var(--cb-text-2);
+	font-size: 12px;
+	white-space: nowrap;
+	line-height: 1.55;
+}
+.ov-wifi-networks {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.ov-wifi-dev {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	min-width: 0;
+}
+.ov-wifi-dev + .ov-wifi-dev {
+	padding-top: 16px;
+	border-top: 1px solid var(--cb-border);
+}
+.ov-wifi-dev-name {
+	font-size: 12px;
+	font-weight: 700;
+	color: var(--cb-text-2);
+	letter-spacing: .01em;
+}
+.ov-wifi-list {
+	display: flex;
+	flex-direction: column;
+}
+.ov-wifi-net {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 10px 0;
+	min-width: 0;
+}
+.ov-wifi-net:first-child { padding-top: 2px; }
+.ov-wifi-net:last-child { padding-bottom: 2px; }
+.ov-wifi-net + .ov-wifi-net { border-top: 1px solid var(--cb-sep); }
+.ov-wifi-sig {
+	flex: 0 0 58px;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 2px;
+	font-size: 11.5px;
+	color: var(--cb-text-2);
+	font-variant-numeric: tabular-nums;
+}
+.ov-wifi-sig img {
+	width: 20px;
+	height: 20px;
+	object-fit: contain;
+}
+.ov-wifi-info {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+.ov-wifi-ssid {
+	margin: 0 0 3px;
+	font-size: 13.5px;
+	font-weight: 600;
+	color: var(--cb-text);
+	overflow-wrap: anywhere;
+}
+.ov-wifi-ssid .ov-k {
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--cb-text-2);
+}
+.ov-wifi-meta {
+	font-size: 12.5px;
+	line-height: 1.55;
+	color: var(--cb-text-2);
+	overflow-wrap: anywhere;
+}
+.ov-wifi-meta b,
+.ov-wifi-extra b {
+	color: var(--cb-text);
+	font-weight: 600;
+}
+.ov-wifi-extra {
+	margin-top: 2px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--cb-text-2);
+	overflow-wrap: anywhere;
+}
+.ov-wifi-off {
+	margin-top: 2px;
+	font-size: 12px;
+	line-height: 1.5;
+	color: var(--cb-text-2);
+}
+
+@media (max-width: 900px) {
+	.ov-table-wrap table.cbi-section-table,
+	#wifi_assoc_table { min-width: 0; }
+	#view .ov-details table.cbi-section-table thead th,
+	#view .ov-details table.cbi-section-table tbody td { padding: 8px; }
+	.ov-rates { white-space: normal; font-size: 11.5px; }
+}
+
+@media (max-width: 760px) {
+	.ov-details .ov-card { padding: 16px; }
+	.ov-meter-row,
+	.ov-row {
+		flex-direction: column;
+		align-items: stretch;
+		gap: 6px;
+	}
+	.ov-meter-label,
+	.ov-row-label,
+	.ov-kv th {
+		flex-basis: auto;
+		width: auto;
+		min-width: 0;
+	}
+	.ov-facts { grid-template-columns: 1fr; }
+	.ov-wan { gap: 10px; }
+	.ov-wan-iface { flex-basis: 54px; }
+}
+
+/* Dark-mode polish for vendor widgets that use their own inverted colors */
+:root[data-darkmode="true"] .oc .oc-usage-help-bubble {
+	background: var(--cb-popover);
+	color: var(--cb-text);
+	box-shadow: var(--cb-shadow-pop);
+}
+:root[data-darkmode="true"] .oc .oc-usage-help-bubble:after {
+	border-top-color: var(--cb-popover);
+}
+:root[data-darkmode="true"] .ifacebox-head[style*="#EEEEEE"],
+:root[data-darkmode="true"] .ifacebox-head[style*="#eeeeee"] {
+	background: var(--cb-fill-2) !important;
+	color: var(--cb-text-2) !important;
+	filter: none;
+}
+:root[data-darkmode="true"] .ifacebox-head[style*="#90f090"],
+:root[data-darkmode="true"] .ifacebox-head[style*="#90F090"] {
+	background: rgba(74, 222, 128, .18) !important;
+	color: #86efac !important;
+	filter: none;
+}
+:root[data-darkmode="true"] .ifacebox-head[style*="#f09090"],
+:root[data-darkmode="true"] .ifacebox-head[style*="#F09090"] {
+	background: rgba(248, 113, 113, .2) !important;
+	color: #fca5a5 !important;
+	filter: none;
+}
+
+/* OpenClash vendor widgets: readable contrast for config name chip and log level badges */
+#view .oc .config-editor-title .config-file-name {
+	background: rgba(59, 130, 246, .14);
+	color: #1e40af;
+}
+:root[data-darkmode="true"] #view .oc .config-editor-title .config-file-name {
+	background: rgba(96, 165, 250, .2);
+	color: #bfdbfe;
+}
+#view .cmt-log-level-info { color: #0f766e !important; }
+#view .cmt-log-level-tip { color: #9a3412 !important; }
+:root[data-darkmode="true"] #view .cmt-log-level-info { color: #5eead4 !important; }
+:root[data-darkmode="true"] #view .cmt-log-level-tip { color: #fdba74 !important; }
+
+/* ocspeed node drawer: enlarge the 9px score caption to a readable size */
+#view .ocspeed-body .nd-score-ring span {
+	font-size: 10.5px;
+	line-height: 1.15;
+}
+
+/* ==========================================================================
+   Inner pages: scheduled tasks, LEDs, embedded realtime charts
+   ========================================================================== */
+
+/* Scheduled tasks (private model supplies the localized format hint) */
+#cbi-crontab .cb-cron-tip {
+	display: grid;
+	gap: 6px;
+	max-width: 860px;
+	margin-top: 12px;
+	padding: 12px 14px;
+	border: 1px solid var(--cb-border);
+	border-radius: var(--cb-radius-md);
+	background: var(--cb-card-2);
+	color: var(--cb-text-2);
+	font-size: 12.5px;
+	line-height: 1.65;
+}
+#cbi-crontab .cb-cron-tip-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+#cbi-crontab .cb-cron-tip strong { flex: 0 0 auto; color: var(--cb-text); font-weight: 650; }
+#cbi-crontab .cb-cron-tip code {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background: var(--cb-fill);
+	color: var(--cb-text);
+	font-family: var(--cb-mono);
+	font-size: 12px;
+}
+#cbi-crontab .cb-cron-tip span { flex: 1 1 260px; min-width: 0; }
+body[data-page="admin-system-crontab"] #cbi-crontab .cbi-section-node { padding: 16px 18px; }
+body[data-page="admin-system-crontab"] #cbi-crontab .cbi-value { margin: 0; padding: 0; border: 0; }
+body[data-page="admin-system-crontab"] #cbi-crontab textarea.cbi-input-textarea {
+	min-height: 290px;
+	padding: 12px 14px;
+	line-height: 1.65;
+	tab-size: 4;
+}
+body[data-page="admin-system-crontab"] .cbi-page-actions { position: static; margin-top: 16px; }
+
+/* LED configuration: friendly empty state; hide save bar until a rule exists */
+body[data-page="admin-system-leds"] #cbi-system-led:has(> em) {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 14px;
+	margin-top: 14px;
+	padding: 30px 20px 26px;
+	text-align: center;
+	background: var(--cb-card);
+	border-radius: var(--cb-radius);
+	box-shadow: var(--cb-shadow);
+}
+body[data-page="admin-system-leds"] #cbi-system-led > em {
+	display: block;
+	margin: 0;
+	color: var(--cb-text-2);
+	font-style: normal;
+	font-size: 0;
+	line-height: 0;
+}
+body[data-page="admin-system-leds"] #cbi-system-led > em br { display: none; }
+body[data-page="admin-system-leds"] #cbi-system-led > em::before {
+	content: "No LED rules configured yet";
+	display: inline-block;
+	padding: 6px 14px;
+	border-radius: 999px;
+	background: var(--cb-fill-2);
+	color: var(--cb-text);
+	font-size: 13.5px;
+	font-weight: 600;
+	line-height: 1.5;
+}
+body[data-page="admin-system-leds"] #cbi-system-led > em::after {
+	content: "Use Add below to configure the trigger for a device LED.";
+	display: block;
+	margin-top: 8px;
+	color: var(--cb-text-2);
+	font-size: 12.5px;
+	line-height: 1.55;
+}
+body[data-page="admin-system-leds"].lang_zh-cn #cbi-system-led > em::before { content: "尚未添加 LED 规则"; }
+body[data-page="admin-system-leds"].lang_zh-cn #cbi-system-led > em::after { content: "点击下方「添加」为设备 LED 配置触发方式"; }
+body[data-page="admin-system-leds"] #cbi-system-led .cbi-section-create { justify-content: center; margin-top: 2px; }
+body[data-page="admin-system-leds"] #cbi-system-led .cbi-section-create input.cbi-button-add { min-width: 96px; padding: 8px 22px; }
+body[data-page="admin-system-leds"] form:has(#cbi-system-led > em) > .cbi-page-actions { display: none !important; }
+
+/* Realtime charts: legacy <embed> pages (load / traffic / connections) */
+:root[data-darkmode="true"] [data-page^="admin-status-realtime"] #view embed[src$=".svg"] { filter: none !important; }
+[data-page^="admin-status-realtime"] #view embed[src$=".svg"] {
+	display: block;
+	box-sizing: border-box;
+	width: 100% !important;
+	height: 300px !important;
+	border: 1px solid var(--cb-border-strong) !important;
+	border-radius: var(--cb-radius-md) !important;
+	background: var(--cb-card-solid) !important;
+	box-shadow: inset 0 1px 0 var(--cb-card-edge);
+	filter: none !important;
+	overflow: hidden;
+}
+[data-page^="admin-status-realtime"] #view small[id^="scale"] {
+	color: var(--cb-text-2);
+	font-size: 11.5px;
+	font-variant-numeric: tabular-nums;
+}
+[data-page^="admin-status-realtime"] #view div[style*="text-align:right"]:has(> small[id^="scale"]) { margin: 8px 4px 14px; }
+
+[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"],
+[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] {
+	width: 100% !important;
+	table-layout: auto !important;
+	border-collapse: separate;
+	border-spacing: 0;
+	margin: 0 0 18px;
+	background: var(--cb-card);
+	border-radius: var(--cb-radius);
+	box-shadow: var(--cb-shadow);
+	overflow: hidden;
+}
+[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] td,
+[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] td {
+	padding: 11px 14px;
+	border-bottom: 1px solid var(--cb-sep);
+	text-align: left;
+	vertical-align: middle !important;
+	font-size: 13px;
+	color: var(--cb-text);
+}
+[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] tr:last-child td,
+[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] tr:last-child td { border-bottom: 0; }
+[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] td[style*="text-align:right"],
+[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] td[style*="text-align:right"] {
+	text-align: right !important;
+	color: var(--cb-text-2);
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] td[id],
+[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] td[id] {
+	font-variant-numeric: tabular-nums;
+	font-weight: 650;
+	white-space: nowrap;
+}
+[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] td[style*="text-align:right"] > strong,
+[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] td[style*="text-align:right"] > strong {
+	display: inline-block;
+	padding-bottom: 3px;
+	color: var(--cb-text);
+	font-weight: 600;
+}
+[data-page^="admin-status-realtime"] #view td:has(+ #lb_load01_cur) > strong { border-bottom-color: var(--cb-blue) !important; }
+[data-page^="admin-status-realtime"] #view td:has(+ #lb_load05_cur) > strong { border-bottom-color: var(--cb-green) !important; }
+[data-page^="admin-status-realtime"] #view td:has(+ #lb_load15_cur) > strong { border-bottom-color: var(--cb-purple) !important; }
+[data-page^="admin-status-realtime"] #view td:has(+ #lb_otr_cur) > strong { border-bottom-color: var(--cb-red) !important; }
+[data-page^="admin-status-realtime"] #view td:has(+ #rx_bw_cur) > strong,
+[data-page^="admin-status-realtime"] #view td:has(+ #lb_udp_cur) > strong { border-bottom-color: var(--cb-blue) !important; }
+[data-page^="admin-status-realtime"] #view td:has(+ #tx_bw_cur) > strong,
+[data-page^="admin-status-realtime"] #view td:has(+ #lb_tcp_cur) > strong { border-bottom-color: var(--cb-green) !important; }
+[data-page="admin-status-realtime-connections"] #cbi-table-table > br { display: none; }
+
+@media (max-width: 760px) {
+	[data-page^="admin-status-realtime"] #view embed[src$=".svg"] { height: 240px !important; }
+	[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] td,
+	[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] td { padding: 8px 7px; font-size: 12px; }
+	[data-page^="admin-status-realtime"] #view > table[style*="table-layout:fixed"] td[style*="text-align:right"],
+	[data-page^="admin-status-realtime"] #view fieldset > table[style*="table-layout:fixed"] td[style*="text-align:right"] { font-size: 11px; }
+}
+
+/* ==========================================================================
+   2026-12-31 simplification: denser shared LuCI pages, every control kept.
+   Vendor pages (OpenClash / ocspeed) opt out via their data-page id.
+   ========================================================================== */
+body:not([data-page*="openclash"]) #view > h2,
+body:not([data-page*="openclash"]) .cbi-map > h2,
+body:not([data-page*="openclash"]) h2[name="content"] {
+	margin: 4px 0 3px;
+	font-size: 23px;
+}
+body:not([data-page*="openclash"]) .cbi-map-descr,
+body:not([data-page*="openclash"]) .cbi-section-descr,
+body:not([data-page*="openclash"]) .cbi-tab-descr {
+	margin-bottom: 10px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+body:not([data-page*="openclash"]) .cbi-map { margin-bottom: 14px; }
+body:not([data-page*="openclash"]) .cbi-map > .cbi-section:first-of-type { margin-top: 6px; }
+body:not([data-page*="openclash"]) .cbi-section,
+body:not([data-page*="openclash"]) .cbi-tblsection { margin-bottom: 14px; }
+body:not([data-page*="openclash"]) .cbi-section > h3,
+body:not([data-page*="openclash"]) .cbi-section > legend,
+body:not([data-page*="openclash"]) .cbi-tblsection > h3 { margin-bottom: 6px; }
+body:not([data-page*="openclash"]) .cbi-section-node { padding: 2px 16px; }
+body:not([data-page*="openclash"]) .cbi-section-node-tabbed { padding-top: 10px; }
+body:not([data-page*="openclash"]) .cbi-value { gap: 4px 16px; padding: 9px 0; }
+body:not([data-page*="openclash"]) .cbi-value-title,
+body:not([data-page*="openclash"]) .cbi-value label.cbi-value-title { flex-basis: 190px; font-size: 13px; }
+body:not([data-page*="openclash"]) .cbi-value-description { margin-top: 3px; font-size: 12px; line-height: 1.45; }
+body:not([data-page*="openclash"]) .cbi-section-create { margin-top: 8px; }
+body:not([data-page*="openclash"]) .cbi-section-remove { padding: 6px 0 2px; }
+body:not([data-page*="openclash"]) .cbi-page-actions { margin-top: 14px; padding: 8px 10px; bottom: 10px; }
+body:not([data-page*="openclash"]) .cbi-value-field > .cbi-checkbox,
+body:not([data-page*="openclash"]) .cbi-value-field > div > .cbi-radio { min-height: 26px; }
+
+/* compact stock buttons (custom Carbon widgets use their own classes/sizes) */
+body:not([data-page*="openclash"]) #view .btn,
+body:not([data-page*="openclash"]) #view .cbi-button,
+body:not([data-page*="openclash"]) #view input:where([type="submit"], [type="button"], [type="reset"]) {
+	min-height: 30px;
+	padding: 4px 12px;
+	font-size: 13px;
+	line-height: 18px;
+}
+/* compact stock form fields only (custom toolbars keep their own search boxes) */
+body:not([data-page*="openclash"]) #view :is(.cbi-value-field, .cbi-page-actions, .cbi-section-create, table.cbi-section-table td) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), textarea, select, .cbi-select) {
+	min-height: 32px;
+	padding: 5px 10px;
+	font-size: 13px;
+}
+/* compact stock tables */
+body:not([data-page*="openclash"]) #view .table .th,
+body:not([data-page*="openclash"]) #view .table .td,
+body:not([data-page*="openclash"]) #view .table th,
+body:not([data-page*="openclash"]) #view .table td,
+body:not([data-page*="openclash"]) #view table.cbi-section-table th,
+body:not([data-page*="openclash"]) #view table.cbi-section-table td { padding: 7px 11px; }
+body:not([data-page*="openclash"]) #view .table .tr { line-height: 1.4; }
+
+/* flat custom segmented chips/tabs: no generic button ring on inactive items */
+body:not([data-page*="openclash"]) #view :is(.cblv-tab, .cblv-chip, .pm-chip):not(.is-active):not(.on):not(:focus-visible),
+body:not([data-page*="openclash"]) #view .cbrt-copy:not(.is-copied):not(:focus-visible) { box-shadow: none; }
+
+/* startup: tight icon-sized buttons keep the long init list scannable */
+body[data-page="admin-system-startup"] #view table.cbi-section-table td { padding: 4px 8px; }
+body[data-page="admin-system-startup"] #view table.cbi-section-table th { padding: 6px 8px; }
+body[data-page="admin-system-startup"] #view table.cbi-section-table .cbi-button { min-height: 26px; padding: 2px 9px; font-size: 12px; line-height: 16px; }
+
+/* realtime connections: keep the live table inside a rounded scroll panel with sticky header */
+body[data-page="admin-status-realtime-connections"] #cbi-table-table > .cbi-section-node {
+	padding: 0;
+	max-height: min(62vh, 560px);
+	overflow: auto;
+	overscroll-behavior: contain;
+}
+body[data-page="admin-status-realtime-connections"] #connections { width: 100%; margin: 0; }
+body[data-page="admin-status-realtime-connections"] #connections tr.cbi-section-table-titles th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	padding: 8px 12px;
+	background: var(--cb-card-solid);
+	box-shadow: inset 0 -1px 0 var(--cb-border);
+}
+body[data-page="admin-status-realtime-connections"] #connections td { padding: 6px 12px; font-size: 12.5px; }
+
+/* ==========================================================================
+   Overview dashboard density (carbon.js runtime; all cards and controls kept)
+   ========================================================================== */
+.cb-dash { gap: 12px; margin: 4px 0 14px; }
+.cb-dash > .cb-card { padding: 14px 16px; }
+.cb-card-head { margin-bottom: 10px; }
+.cb-hero { padding: 12px 16px; gap: 10px 24px; }
+.cb-hero-id { gap: 12px; }
+.cb-hero-icon { width: 42px; height: 42px; }
+.cb-hero-title { font-size: 19px; }
+.cb-hero-sub { font-size: 12.5px; }
+.cb-hero-meta { gap: 8px 22px; }
+.cb-meta-val { font-size: 13px; }
+.cb-chart { height: 160px; }
+.cb-rate-val { font-size: 26px; }
+.cb-rings { margin: 0 0 12px; }
+.cb-ring svg { width: 74px; height: 74px; }
+.cb-ring-center { height: 74px; }
+.cb-ring-center b { font-size: 16px; }
+.cb-ring-label { margin-top: 4px; font-size: 12px; }
+.cb-membar-wrap { margin-bottom: 9px; }
+.cb-kv li { padding: 6px 0; font-size: 12.5px; }
+.cb-tile { gap: 6px; padding: 12px 14px; }
+.cb-tile-head .cb-ico { width: 26px; height: 26px; border-radius: 8px; }
+.cb-ico svg { width: 15px; height: 15px; }
+.cb-tile-val { font-size: 24px; }
+.cb-tile-sub { min-height: 16px; }
+.cb-list > li { padding: 7px 8px; }
+.cb-topology .cb-card-head { margin-bottom: 8px; }
+.cb-topo-stage { padding: 0 4px; margin: 0 -4px; }
+.cb-topo-col { gap: 7px; }
+.cb-topo-node { padding: 8px 10px; gap: 9px; border-radius: 12px; }
+.cb-topo-router { padding: 10px 12px; }
+.cb-topo-extras { gap: 6px; }
+.cb-topo-extra { padding: 7px 10px; }
+.cb-topo-title,
+.cb-topo-router .cb-topo-title { font-size: 13px; }
+.cb-topo-sub { font-size: 11px; }
+.cb-topo-logo { width: 34px; height: 34px; }
+.cb-topo-link { padding: 5px 10px; }
+.cb-topo-rates { font-size: 11.5px; gap: 1px; }
+.cb-device-rate-note { margin: -2px 0 8px; }
+
+/* ==========================================================================
+   2026-12-31 mobile: stack legacy interface / wireless overview tables so every
+   status line and action button stays reachable on a phone (<= 760px).
+   Desktop/tablet layout and all controls are untouched.
+   ========================================================================== */
+@media (max-width: 760px) {
+	body[data-page="admin-network-network"] #view table.cbi-section-table,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table {
+		display: block;
+		width: auto;
+		margin: 6px !important;
+	}
+	body[data-page="admin-network-network"] #view table.cbi-section-table tbody,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tbody { display: block; }
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr.cbi-section-table-titles { display: none; }
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr {
+		border-bottom: 1px solid var(--cb-sep);
+	}
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr:last-child,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr:last-child { border-bottom: 0; }
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr:hover td,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr:hover td { background: transparent; }
+	body[data-page="admin-network-network"] #view table.cbi-section-table td,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table td {
+		display: block;
+		width: auto !important;
+		min-width: 0;
+		padding: 0 !important;
+		border: 0;
+	}
+	body[data-page="admin-network-network"] #view table.cbi-section-table td:last-child,
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table td:last-child {
+		border-top: 1px dashed var(--cb-sep);
+		white-space: normal;
+		text-align: left !important;
+	}
+
+	/* Network -> Interfaces: [ifacebox | status] + full-width 2x2 action row */
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr.cbi-section-table-row {
+		display: grid;
+		grid-template-columns: 128px minmax(0, 1fr);
+		gap: 4px 10px;
+		padding: 10px 4px;
+	}
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr.cbi-section-table-row > td:nth-child(1) { grid-column: 1; }
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr.cbi-section-table-row > td:nth-child(2) {
+		grid-column: 2;
+		font-size: 12.5px;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr.cbi-section-table-row > td:last-child {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 2px;
+		padding-top: 8px !important;
+	}
+	body[data-page="admin-network-network"] #view table.cbi-section-table tr.cbi-section-table-row > td:last-child > input[type="button"] {
+		flex: 1 1 calc(50% - 3px);
+		width: auto !important;
+		min-height: 32px !important;
+	}
+	body[data-page="admin-network-network"] #view .ifacebox { max-width: 100%; }
+
+	/* Network -> Wireless: device header row + signal/status/actions rows */
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 8px;
+		padding: 10px 4px;
+	}
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr > td:last-child {
+		flex: 1 1 100%;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 2px;
+		padding-top: 8px !important;
+	}
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr:not(.cbi-section-table-row) > td:nth-child(1) { flex: 0 0 34px; }
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr:not(.cbi-section-table-row) > td:nth-child(2) {
+		flex: 1 1 180px;
+		overflow-wrap: anywhere;
+	}
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr:not(.cbi-section-table-row) > td:last-child > form.inline { flex: 1 1 0; margin: 0; }
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr:not(.cbi-section-table-row) > td:last-child input[type="submit"] {
+		width: 100% !important;
+		min-height: 32px !important;
+	}
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr.cbi-section-table-row > td:nth-child(1) { display: none; }
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr.cbi-section-table-row > td:nth-child(2) { flex: 0 0 auto; }
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr.cbi-section-table-row > td:nth-child(3) {
+		flex: 1 1 150px;
+		min-width: 0;
+		font-size: 12.5px;
+		line-height: 1.5;
+		overflow-wrap: anywhere;
+	}
+	body[data-page^="admin-network-wireless"] #view table.cbi-section-table tr.cbi-section-table-row > td:last-child > input[type="button"] {
+		flex: 1 1 calc(33.33% - 4px);
+		width: auto !important;
+		min-height: 32px !important;
+		padding-left: 6px !important;
+		padding-right: 6px !important;
+	}
+}

@@ -1,0 +1,394 @@
+<%#
+ Carbon theme settings (private 10086 instance)
+-%>
+<%+header%>
+<style>
+	.cs-status { min-height: 1.2em; }
+	.cs-status.is-err { color: #d93025; }
+	.cs-switch { display: inline-flex; align-items: center; gap: 8px; }
+	.cs-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+</style>
+<div class="cbi-map" id="carbon-settings">
+	<h2 data-t="Carbon Theme Settings"><%:Carbon Theme Settings%></h2>
+	<div class="cbi-map-descr" data-t="Customize the Carbon theme for this LuCI instance."><%:Customize the Carbon theme for this LuCI instance.%></div>
+
+	<fieldset class="cbi-section">
+		<legend data-t="Appearance"><%:Appearance%></legend>
+		<div class="cbi-section-node">
+			<div class="cbi-value">
+				<label class="cbi-value-title" for="cs-default-home" data-t="Default home"><%:Default home%></label>
+				<div class="cbi-value-field">
+					<label class="cs-switch"><input type="checkbox" id="cs-default-home"> <span data-t="Open the Carbon overview when entering the router"><%:Open the Carbon overview when entering the router%></span></label>
+					<div class="cbi-value-description" data-t="The logo always opens the Carbon overview. Direct page links keep working."><%:The logo always opens the Carbon overview. Direct page links keep working.%></div>
+					<div class="cs-status" id="cs-home-status"></div>
+				</div>
+			</div>
+			<div class="cbi-value">
+				<label class="cbi-value-title" for="cs-content-width" data-t="Content width"><%:Content width%></label>
+				<div class="cbi-value-field">
+					<select id="cs-content-width">
+						<option value="standard" data-t="Standard"><%:Standard%></option>
+						<option value="full" data-t="Full width"><%:Full width%></option>
+					</select>
+					<div class="cbi-value-description" data-t="Full width lets the dashboard use the whole browser window."><%:Full width lets the dashboard use the whole browser window.%></div>
+					<div class="cs-status" id="cs-width-status"></div>
+				</div>
+			</div>
+			<div class="cbi-value">
+				<label class="cbi-value-title" data-t="Logo"><%:Logo%></label>
+				<div class="cbi-value-field">
+					<div class="cb-logo-row">
+						<img class="cb-logo-preview" id="cs-logo-preview" alt="logo">
+						<div class="cb-logo-actions">
+							<input type="file" id="cs-logo-file" accept=".svg,.png,.webp,.jpg,.jpeg,.gif,image/*" hidden="hidden">
+							<button type="button" class="cbi-button cbi-button-action" id="cs-logo-upload" data-t="Upload logo…">Upload logo…</button>
+							<button type="button" class="cbi-button cbi-button-reset" id="cs-logo-reset" data-t="Restore default">Restore default</button>
+						</div>
+					</div>
+					<div class="cbi-value-description" data-t="Shown in the sidebar, on the login page, on the overview and as the browser icon. PNG, JPEG, WebP, GIF or SVG up to 256 KB; a square image of at least 128 × 128 pixels looks best. The logo is kept across theme updates and firmware upgrades that keep settings.">Shown in the sidebar, on the login page, on the overview and as the browser icon. PNG, JPEG, WebP, GIF or SVG up to 256 KB; a square image of at least 128 × 128 pixels looks best. The logo is kept across theme updates and firmware upgrades that keep settings.</div>
+					<div class="cs-status" id="cs-logo-status"></div>
+				</div>
+			</div>
+		</div>
+	</fieldset>
+
+	<fieldset class="cbi-section">
+		<legend data-t="Customize"><%:Customize%></legend>
+		<div class="cbi-section-node">
+			<div class="cbi-value">
+				<label class="cbi-value-title" data-t="Dashboard layout"><%:Dashboard layout%></label>
+				<div class="cbi-value-field">
+					<div id="cs-dash-status" data-t="Using the default dashboard layout."><%:Using the default dashboard layout.%></div>
+					<div class="cs-actions">
+						<a class="cbi-button cbi-button-action" id="cs-dash-open" href="<%=pcdata(url("admin", "status", "overview"))%>#customize" data-t="Customize on Overview">Customize on Overview</a>
+						<button type="button" class="cbi-button cbi-button-reset" id="cs-dash-reset" data-t="Restore default">Restore default</button>
+					</div>
+					<div class="cs-status" id="cs-dash-msg"></div>
+				</div>
+			</div>
+			<div class="cbi-value">
+				<label class="cbi-value-title" data-t="Simple menu"><%:Simple menu%></label>
+				<div class="cbi-value-field">
+					<div id="cs-menu-status" data-t="Using the default simple menu."><%:Using the default simple menu.%></div>
+					<div class="cs-actions">
+						<button type="button" class="cbi-button cbi-button-action" id="cs-menu-open" data-t="Customize simple menu">Customize simple menu</button>
+						<button type="button" class="cbi-button cbi-button-reset" id="cs-menu-reset" data-t="Restore default">Restore default</button>
+					</div>
+					<div class="cs-status" id="cs-menu-msg"></div>
+				</div>
+			</div>
+			<div class="cbi-value">
+				<label class="cbi-value-title" data-t="Device names"><%:Device names%></label>
+				<div class="cbi-value-field">
+					<div id="cs-names-status"></div>
+					<div class="cs-actions">
+						<button type="button" class="cbi-button cbi-button-action" id="cs-names-manage" data-t="Manage">Manage</button>
+						<button type="button" class="cbi-button cbi-button-reset" id="cs-names-reset" data-t="Restore default">Restore default</button>
+					</div>
+					<div class="cs-status" id="cs-names-msg"></div>
+				</div>
+			</div>
+		</div>
+	</fieldset>
+
+	<div class="cbi-value">
+		<div class="cbi-value-description" id="cs-version"></div>
+	</div>
+</div>
+
+<script>
+(function () {
+	'use strict';
+	function start() {
+	var api = window.CarbonLuCI;
+	if (!api) return;
+	var $ = function (id) { return document.getElementById(id); };
+	function T(s) { return (window.Carbon && typeof Carbon.t === 'function') ? Carbon.t(s) : s; }
+	document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = T(el.getAttribute('data-t')); });
+	function setStatus(el, msg, isErr) {
+		if (!el) return;
+		el.textContent = msg || '';
+		el.className = 'cs-status' + (isErr ? ' is-err' : '');
+	}
+
+	var LOGO_MAX = 262144;
+	var LOGO_ERRS = {
+		logo_missing: 'The uploaded file did not reach the router. Try again.',
+		logo_size: 'The logo must be at most 256 KB.',
+		logo_type: 'Unsupported file. Use a PNG, JPEG, WebP, GIF or SVG image.',
+		logo_unsafe: 'This SVG contains scripts, event handlers, links or embedded documents and was rejected. Save it as a plain SVG or PNG.',
+		denied: 'Permission denied. Log out and log in again, then retry.',
+		invalid_name: 'Invalid device name.',
+		invalid_type: 'Invalid device type.',
+		state: 'Could not save the setting. Try again.',
+		'default': 'Failed to save.'
+	};
+	function errText(err) {
+		var code = (err && (err.code || err.message)) || '';
+		if (!code && err && err.message) code = err.message;
+		var key = LOGO_ERRS[code] ? code : 'default';
+		return T(LOGO_ERRS[key]) + (key === 'default' && code ? ' (' + code + ')' : '');
+	}
+
+	var home = $('cs-default-home');
+	var width = $('cs-content-width');
+	var logoPreview = $('cs-logo-preview');
+	var logoFile = $('cs-logo-file');
+	var logoUpload = $('cs-logo-upload');
+	var logoReset = $('cs-logo-reset');
+	var logoStatus = $('cs-logo-status');
+	var dashReset = $('cs-dash-reset');
+	var menuReset = $('cs-menu-reset');
+	var namesReset = $('cs-names-reset');
+	var namesManage = $('cs-names-manage');
+	var menuOpen = $('cs-menu-open');
+	var state = {
+		logo: '',
+		default_home: false,
+		content_width: 'standard',
+		dashboard_custom: false,
+		simple_menu_custom: false,
+		name_count: 0
+	};
+
+	function applyLogo(url) {
+		var src = url || '/luci-static/carbon/logo.svg';
+		if (logoPreview) logoPreview.src = src;
+		document.querySelectorAll('.cb-brand-logo, .cb-hero-icon img').forEach(function (img) {
+			img.src = src;
+			if (url) img.setAttribute('data-custom', '');
+			else img.removeAttribute('data-custom');
+		});
+		document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(function (link) {
+			link.href = src;
+			if (url) link.removeAttribute('type');
+			else if (link.getAttribute('rel') === 'icon') link.setAttribute('type', 'image/svg+xml');
+		});
+		if (logoReset) logoReset.disabled = !url;
+	}
+
+	function paintDash() {
+		if ($('cs-dash-status')) $('cs-dash-status').textContent = state.dashboard_custom
+			? T('Using a custom dashboard layout.')
+			: T('Using the default dashboard layout.');
+		if (dashReset) dashReset.disabled = !state.dashboard_custom;
+	}
+
+	function paintMenu() {
+		if ($('cs-menu-status')) $('cs-menu-status').textContent = state.simple_menu_custom
+			? T('Using a custom simple menu.')
+			: T('Using the default simple menu.');
+		if (menuReset) menuReset.disabled = !state.simple_menu_custom;
+	}
+
+	function paintNames() {
+		var txt = state.name_count > 0
+			? T('%d custom device names.').replace('%d', String(state.name_count))
+			: T('No custom device names yet.');
+		if ($('cs-names-status')) $('cs-names-status').textContent = txt;
+		if (namesReset) namesReset.disabled = state.name_count <= 0;
+	}
+
+	function applySettings(data) {
+		if (!data) return;
+		state.default_home = data.default_home === true;
+		state.content_width = data.content_width === 'full' ? 'full' : 'standard';
+		state.dashboard_custom = !!data.dashboard_custom;
+		state.simple_menu_custom = !!data.simple_menu_custom;
+		state.logo = data.logo || '';
+		if (home) home.checked = state.default_home;
+		if (width) width.value = state.content_width;
+		applyLogo(state.logo);
+		paintDash();
+		paintMenu();
+		if ($('cs-version')) $('cs-version').textContent = 'Carbon ' + (data.version || '');
+	}
+
+	Promise.all([
+		api.apiGet('settings'),
+		api.apiGet('device-names').catch(function () { return { count: 0 }; })
+	]).then(function (res) {
+		applySettings(res[0] || {});
+		state.name_count = (res[1] && typeof res[1].count === 'number') ? res[1].count : 0;
+		paintNames();
+	}).catch(function () {
+		setStatus(logoStatus, errText('http'), true);
+	});
+
+	if (home) home.addEventListener('change', function () {
+		var val = !!home.checked;
+		home.disabled = true;
+		api.apiPost('settings-set', { default_home: val }).then(function (res) {
+			api.checkResult(res);
+			state.default_home = res.default_home === true;
+			home.checked = state.default_home;
+			var app = document.querySelector('.cb-app');
+			if (app && app.dataset) app.dataset.defaultHome = state.default_home ? '1' : '0';
+			setStatus($('cs-home-status'), T('Saved.'));
+		}).catch(function (err) {
+			home.checked = !val;
+			setStatus($('cs-home-status'), errText(err), true);
+		}).then(function () { home.disabled = false; });
+	});
+
+	if (width) width.addEventListener('change', function () {
+		var val = width.value === 'full' ? 'full' : 'standard';
+		width.disabled = true;
+		api.apiPost('settings-set', { content_width: val }).then(function (res) {
+			api.checkResult(res);
+			state.content_width = res.content_width === 'full' ? 'full' : 'standard';
+			width.value = state.content_width;
+			if (window.Carbon && Carbon.contentWidth) Carbon.contentWidth.set(state.content_width);
+			setStatus($('cs-width-status'), T('Saved.'));
+		}).catch(function (err) {
+			width.value = state.content_width;
+			setStatus($('cs-width-status'), errText(err), true);
+		}).then(function () { width.disabled = false; });
+	});
+
+	function readFile(file) {
+		if (file.arrayBuffer) return file.arrayBuffer();
+		return new Promise(function (resolve, reject) {
+			var fr = new FileReader();
+			fr.onload = function () { resolve(fr.result); };
+			fr.onerror = function () { reject(fr.error || new Error('read')); };
+			fr.readAsArrayBuffer(file);
+		});
+	}
+
+	if (logoUpload && logoFile) {
+		logoUpload.addEventListener('click', function () { logoFile.click(); });
+		logoFile.addEventListener('change', function () {
+			var file = logoFile.files && logoFile.files[0];
+			logoFile.value = '';
+			if (!file) return;
+			if (!file.size || file.size > LOGO_MAX) {
+				setStatus(logoStatus, T(LOGO_ERRS.logo_size), true);
+				return;
+			}
+			var ext = String(file.name || '').toLowerCase().match(/\.(svg|png|webp|jpg|jpeg|gif)$/);
+			if (ext && ext[1] === 'jpeg') ext[1] = 'jpg';
+			if (!ext && !/^image\/(svg\+xml|png|webp|jpeg|gif)$/.test(file.type || '')) {
+				setStatus(logoStatus, T(LOGO_ERRS.logo_type), true);
+				return;
+			}
+			setStatus(logoStatus, T('Uploading…'));
+			readFile(file).then(function (buf) {
+				return fetch('/cgi-bin/luci/carbon-api/logo-upload', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: {
+						'X-Requested-With': 'XMLHttpRequest',
+						'Content-Type': 'application/octet-stream'
+					},
+					body: buf
+				});
+			}).then(function (res) {
+				return res.json().catch(function () { return null; }).then(function (data) {
+					if (!res.ok) {
+						if (res.status === 401 || res.status === 403) throw { code: 'denied' };
+						throw { code: (data && data.error) || ('http_' + res.status) };
+					}
+					if (!data) throw { code: 'http_' + res.status };
+					if (data.ok === false || data.error) throw { code: data.error || 'state' };
+					return data;
+				});
+			}).then(function (data) {
+				state.logo = data.logo || '';
+				applyLogo(state.logo);
+				setStatus(logoStatus, T('Logo saved.'));
+			}).catch(function (err) {
+				setStatus(logoStatus, errText(err), true);
+			});
+		});
+	}
+
+	if (logoReset) logoReset.addEventListener('click', function () {
+		logoReset.disabled = true;
+		api.apiPost('logo-reset', {}).then(function (res) {
+			api.checkResult(res);
+			state.logo = '';
+			applyLogo('');
+			setStatus(logoStatus, T('The default logo is restored.'));
+		}).catch(function (err) {
+			setStatus(logoStatus, errText(err), true);
+			logoReset.disabled = false;
+		});
+	});
+
+	if (dashReset) dashReset.addEventListener('click', function () {
+		dashReset.disabled = true;
+		api.apiPost('dashboard-reset', { action: 'reset' }).then(function (res) {
+			api.checkResult(res);
+			state.dashboard_custom = false;
+			var app = document.querySelector('.cb-app');
+			if (app && app.dataset) delete app.dataset.dashboard;
+			paintDash();
+			setStatus($('cs-dash-msg'), T('Default dashboard layout restored.'));
+		}).catch(function (err) {
+			paintDash();
+			setStatus($('cs-dash-msg'), errText(err), true);
+		});
+	});
+
+	if (menuReset) menuReset.addEventListener('click', function () {
+		menuReset.disabled = true;
+		api.apiPost('simple-menu-reset', { action: 'reset' }).then(function (res) {
+			api.checkResult(res);
+			state.simple_menu_custom = false;
+			if (window.Carbon && typeof Carbon.setSimpleMenuAttr === 'function') Carbon.setSimpleMenuAttr('');
+			else {
+				var app = document.querySelector('.cb-app');
+				if (app && app.dataset) delete app.dataset.simpleMenu;
+			}
+			paintMenu();
+			setStatus($('cs-menu-msg'), T('Default simple menu restored.'));
+		}).catch(function (err) {
+			paintMenu();
+			setStatus($('cs-menu-msg'), errText(err), true);
+		});
+	});
+
+	if (menuOpen) {
+		menuOpen.addEventListener('click', function () {
+			if (window.Carbon && typeof Carbon.openSimpleMenuCustomizer === 'function')
+				Carbon.openSimpleMenuCustomizer(menuOpen);
+		});
+		document.addEventListener('carbon:simple-menu-change', function (e) {
+			state.simple_menu_custom = !!(e && e.detail && e.detail.custom);
+			paintMenu();
+		});
+	}
+
+	if (namesManage) {
+		namesManage.addEventListener('click', function () {
+			if (window.Carbon && typeof Carbon.openDeviceNamesManager === 'function')
+				Carbon.openDeviceNamesManager(namesManage, { adapter: api.deviceNames });
+		});
+		if (window.Carbon && Carbon.deviceNames && typeof Carbon.deviceNames.subscribe === 'function') {
+			Carbon.deviceNames.subscribe(function (map) {
+				state.name_count = map ? Object.keys(map).length : 0;
+				paintNames();
+			});
+		}
+	}
+
+	if (namesReset) namesReset.addEventListener('click', function () {
+		if (!window.confirm(T('Reset all custom device names and device types?'))) return;
+		namesReset.disabled = true;
+		api.apiPost('device-names-reset', {}).then(function (res) {
+			api.checkResult(res);
+			state.name_count = 0;
+			paintNames();
+			setStatus($('cs-names-msg'), T('All custom device names cleared.'));
+		}).catch(function (err) {
+			paintNames();
+			setStatus($('cs-names-msg'), errText(err), true);
+		});
+	});
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+	else start();
+})();
+</script>
+<%+footer%>

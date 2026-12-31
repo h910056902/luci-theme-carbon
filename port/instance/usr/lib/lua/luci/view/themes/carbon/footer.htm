@@ -1,0 +1,184 @@
+<%#
+ Carbon — footer for the private 10086 instance
+ Licensed to the public under the Apache License 2.0.
+-%>
+<%
+local util = require "luci.util"
+local disp = require "luci.dispatcher"
+local i18n = require "luci.i18n"
+local cfg = require "luci.config"
+local J = require "carbon10086.json"
+local version_mod = require "luci.version"
+
+local media = media or (cfg.main and cfg.main.mediaurlbase) or "/luci-static/carbon"
+local root_dir = (cfg.main and cfg.main.carbon10086_root) or ""
+
+local function esc(s)
+	s = tostring(s or "")
+	return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;"))
+end
+local function trim(s) return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")) end
+local function strip(s) return util.striptags(tostring(s or "")) or "" end
+local function tr(s) return i18n.translate(tostring(s or "")) end
+local function decode_entities(s)
+	s = tostring(s or "")
+	s = s:gsub("&#[xX](%x+);", function(h)
+		local cp = tonumber(h, 16)
+		if cp and cp >= 32 and cp <= 126 then return string.char(cp) end
+		return ""
+	end)
+	s = s:gsub("&#(%d+);", function(n)
+		local cp = tonumber(n)
+		if cp and cp >= 32 and cp <= 126 then return string.char(cp) end
+		return ""
+	end)
+	s = s:gsub("&quot;", '"'):gsub("&#39;", "'"):gsub("&apos;", "'")
+	s = s:gsub("&lt;", "<"):gsub("&gt;", ">"):gsub("&nbsp;", " "):gsub("&amp;", "&")
+	return s
+end
+
+local is_login = (duser ~= nil)
+local is_blank = (blank_page ~= nil and blank_page ~= false)
+
+local ver = ""
+do
+	local f = io.open(root_dir .. "/usr/share/carbon/version", "r")
+	if f then ver = f:read("*a") or ""; f:close() end
+	ver = trim(ver)
+	if #ver < 1 or #ver > 40 or not ver:match("^[0-9A-Za-z._-]+$") then ver = "dev" end
+end
+
+local login_langs = nil
+if is_login then
+	local ok_s, sett = pcall(require, "carbon10086.settings")
+	if ok_s and type(sett) == "table" and type(sett.languages) == "function" then
+		local okl, info = pcall(sett.languages)
+		if okl and type(info) == "table" then login_langs = info end
+	end
+end
+
+local distname = tostring(version_mod.distname or "")
+local distversion = tostring(version_mod.distversion or "")
+local disturl = tostring(version_mod.disturl or "#")
+local luciname = tostring(version_mod.luciname or "LuCI")
+local luciversion = tostring(version_mod.luciversion or "")
+
+local boot_json = "{}"
+if not is_login and not is_blank then
+	local ctx = disp.context
+	local tree = ctx.tree
+	local function menu_children(node)
+		local out = {}
+		if type(node) == "table" then
+			for _, k in ipairs(disp.node_childs(node)) do
+				local ch = node.nodes and node.nodes[k]
+				if type(ch) == "table" then
+					out[#out + 1] = {
+						name = tostring(k),
+						title = tr(decode_entities(strip(ch.title or ""))),
+						children = menu_children(ch),
+					}
+				end
+			end
+		end
+		return J.arr(out)
+	end
+	local function path_arr(p)
+		local out = {}
+		for i = 1, #(p or {}) do
+			out[i] = tostring(p[i])
+		end
+		return J.arr(out)
+	end
+	local menu_tree = { name = "", title = "", children = menu_children(tree) }
+	local boot = {
+		menu = menu_tree,
+		requestpath = path_arr(ctx.requestpath or ctx.path or {}),
+		dispatchpath = path_arr(ctx.path or {}),
+	}
+	boot_json = J.encode(boot)
+	boot_json = boot_json:gsub("<", "\\u003c")
+	boot_json = boot_json:gsub(">", "\\u003e")
+	boot_json = boot_json:gsub("&", "\\u0026")
+	boot_json = boot_json:gsub("\226\128\168", "\\u2028")
+	boot_json = boot_json:gsub("\226\128\169", "\\u2029")
+end
+-%>
+<% if is_login then %>
+			</div>
+			<style>
+				.cb-login-controls { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 14px auto 0; flex-wrap: wrap; width: 100%; max-width: 300px; }
+				.cb-login-controls select { width: auto; min-width: 0; max-width: 142px; height: 32px; padding: 0 26px 0 12px; border-radius: 10px; border: 1px solid rgba(127,127,127,.28); background-color: rgba(127,127,127,.10); color: inherit; font-size: 12.5px; cursor: pointer; box-shadow: none; }
+				.cb-login-controls select:focus-visible { outline: 0; border-color: var(--cb-accent, #4f5bea); box-shadow: 0 0 0 3px var(--cb-focus, rgba(79,91,234,.35)); }
+			</style>
+			<div class="cb-login-controls">
+				<select id="cb-login-lang" aria-label="Language">
+					<option value="auto" data-t="Auto"<% if ((login_langs and login_langs.selected) or "auto") == "auto" then %> selected="selected"<% end %>>Auto</option>
+					<% if login_langs then for _, o in ipairs(login_langs.options or {}) do %>
+					<option value="<%=esc(o.code)%>"<% if login_langs.selected == o.code then %> selected="selected"<% end %>><%=esc(o.label or o.code)%></option>
+					<% end end %>
+				</select>
+				<select id="cb-login-appearance" aria-label="Appearance">
+					<option value="auto" data-t="Auto">Auto</option>
+					<option value="light" data-t="Light">Light</option>
+					<option value="dark" data-t="Dark">Dark</option>
+				</select>
+			</div>
+			<p class="cb-login-foot"><%=esc(distname)%> <%=esc(distversion)%></p>
+		</div>
+		<script>
+		(function () {
+			var C = window.Carbon || {};
+			var t = function (s) { return (C && typeof C.t === 'function') ? C.t(s) : s; };
+			document.querySelectorAll('.cb-login-controls option[data-t]').forEach(function (o) { o.textContent = t(o.getAttribute('data-t')); });
+			var lang = document.getElementById('cb-login-lang');
+			if (lang) {
+				lang.title = t('Language');
+				lang.setAttribute('aria-label', t('Language'));
+				lang.addEventListener('change', function () {
+					var body = 'lang=' + encodeURIComponent(lang.value);
+					fetch('/cgi-bin/luci/admin/syslang', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: body })
+						.then(function () { window.location.reload(); }, function () { window.location.reload(); });
+				});
+			}
+			var app = document.getElementById('cb-login-appearance');
+			if (app) {
+				app.title = t('Appearance');
+				app.setAttribute('aria-label', t('Appearance'));
+				if (C.appearance) {
+					app.value = C.appearance.get();
+					app.addEventListener('change', function () { C.appearance.set(app.value); });
+				}
+			}
+		})();
+		</script>
+<% elseif not is_blank then %>
+					</div>
+				</div>
+				<footer class="cb-footer">
+					<span>
+						Powered by
+						<a href="https://github.com/openwrt/luci" target="_blank" rel="noreferrer"><%=esc(luciname)%> (<%=esc(luciversion)%>)</a>
+						·
+						<a href="<%=esc(disturl)%>" target="_blank" rel="noreferrer"><%=esc(distname)%> <%=esc(distversion)%></a>
+						· Carbon
+					</span>
+				</footer>
+			</main>
+		</div>
+		<script>window.CARBON_BOOT = <%=boot_json%>;</script>
+		<script src="<%=esc(media)%>/carbon-luci.js?v=20261229e"></script>
+<%
+	local fctx = disp.context or {}
+	local freqs = fctx.requestpath or fctx.path or {}
+	if freqs[1] == "admin" and freqs[2] == "status" and type(freqs[3]) == "string" and freqs[3]:match("^realtime") then
+-%>
+		<script src="<%=esc(media)%>/realtime-embed.js?v=20261230c"></script>
+<% elseif #freqs >= 3 and freqs[1] == "admin" and freqs[2] == "network" and freqs[3] == "wireless" and freqs[4] ~= "luci_overview" then %>
+		<script src="<%=esc(media)%>/wireless.js?v=20261231f"></script>
+<% elseif #freqs >= 3 and freqs[1] == "admin" and freqs[2] == "network" and freqs[3] == "hosts" then %>
+		<script src="<%=esc(media)%>/hosts.js?v=20261231b"></script>
+<% end %>
+<% end %>
+	</body>
+</html>

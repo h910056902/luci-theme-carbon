@@ -1,0 +1,200 @@
+<%#
+ Carbon — live wireless monitor (private 10086 instance)
+ Replaces the legacy luci-bwc based view; uses real iwinfo data via carbon-api.
+-%>
+<%+header%>
+<style>
+	#carbon-rt-wireless .rtw-grid { display: grid; gap: 14px; }
+	#carbon-rt-wireless .rtw-card { border-radius: 16px; padding: 16px 18px; background: var(--cb-card-solid, rgba(127,127,127,.08)); border: 1px solid rgba(127,127,127,.18); box-shadow: 0 4px 16px rgba(0,0,0,.04); }
+	#carbon-rt-wireless .rtw-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+	#carbon-rt-wireless .rtw-title { font-size: 16px; font-weight: 700; }
+	#carbon-rt-wireless .rtw-sub { color: var(--cb-text-2, #666); font-size: 12.5px; }
+	#carbon-rt-wireless .rtw-iface { margin-top: 10px; padding-top: 10px; border-top: 1px dashed rgba(127,127,127,.25); }
+	#carbon-rt-wireless .rtw-iface:first-of-type { margin-top: 0; padding-top: 0; border-top: 0; }
+	#carbon-rt-wireless .rtw-ifname { font-weight: 600; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 6px; }
+	#carbon-rt-wireless .rtw-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0 12px; }
+	#carbon-rt-wireless .rtw-stat { border-radius: 12px; padding: 10px 12px; background: rgba(127,127,127,.08); }
+	#carbon-rt-wireless .rtw-stat b { display: block; font-size: 18px; font-weight: 700; line-height: 1.2; }
+	#carbon-rt-wireless .rtw-stat span { font-size: 12px; color: var(--cb-text-2, #666); }
+	#carbon-rt-wireless .rtw-spark { width: 100%; height: 42px; display: block; margin-top: 4px; overflow: visible; }
+	#carbon-rt-wireless .rtw-spark polyline { fill: none; stroke: var(--cb-accent, #4f5bea); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+	#carbon-rt-wireless .rtw-table-wrap { overflow-x: auto; }
+	#carbon-rt-wireless table.rtw-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+	#carbon-rt-wireless table.rtw-table th { text-align: left; font-weight: 600; color: var(--cb-text-2, #666); padding: 6px 8px; border-bottom: 1px solid rgba(127,127,127,.2); white-space: nowrap; }
+	#carbon-rt-wireless table.rtw-table td { padding: 7px 8px; border-bottom: 1px solid rgba(127,127,127,.12); white-space: nowrap; }
+	#carbon-rt-wireless table.rtw-table tr:last-child td { border-bottom: 0; }
+	#carbon-rt-wireless .rtw-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+	#carbon-rt-wireless .rtw-empty { color: var(--cb-text-2, #666); font-size: 13px; padding: 8px 0; }
+	#carbon-rt-wireless .rtw-err { color: #d93025; font-size: 13px; }
+</style>
+<div class="cbi-map" id="carbon-rt-wireless">
+	<h2 data-t="Realtime Wireless"><%:Realtime Wireless%></h2>
+	<div class="cbi-map-descr" data-t="Live signal strength and link rates of connected Wi-Fi clients (updates every 3 seconds).">Live signal strength and link rates of connected Wi-Fi clients (updates every 3 seconds).</div>
+	<div id="rtw-root" class="rtw-grid"><div class="rtw-empty" data-t="Loading…"><%:Loading…%></div></div>
+	<noscript><div class="alert-message warning"><%:JavaScript required!%></div></noscript>
+</div>
+<script>
+(function () {
+	'use strict';
+	var t = function (s) { return (window.Carbon && typeof Carbon.t === 'function') ? Carbon.t(s) : s; };
+	document.querySelectorAll('#carbon-rt-wireless [data-t]').forEach(function (el) { el.textContent = t(el.getAttribute('data-t')); });
+	var root = document.getElementById('rtw-root');
+	if (!root) return;
+
+	var MAX_HISTORY = 90;
+	var historyMap = {};
+
+	function esc(s) {
+		return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+			return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+		});
+	}
+	function num(v, dflt) {
+		var n = Number(v);
+		return isFinite(n) ? n : (dflt == null ? 0 : dflt);
+	}
+	function fmtRate(kbps) {
+		var mb = num(kbps, 0) / 1000;
+		return mb >= 1000 ? (mb / 1000).toFixed(2) + ' Gbit/s' : mb.toFixed(1) + ' Mbit/s';
+	}
+	function fmtSignal(v) {
+		return (v == null || !isFinite(Number(v))) ? '—' : (Math.round(Number(v)) + ' dBm');
+	}
+	function bandName(cfg, iw) {
+		var b = String((cfg && cfg.band) || '').toLowerCase();
+		if (b === '2.4g' || b === '2g') return '2.4 GHz';
+		if (b === '5g') return '5 GHz';
+		if (b === '6g') return '6 GHz';
+		var f = num(iw && iw.frequency, 0);
+		if (f >= 57000) return '60 GHz';
+		if (f >= 5925) return '6 GHz';
+		if (f >= 4900) return '5 GHz';
+		if (f >= 2400) return '2.4 GHz';
+		var ch = num((iw && iw.channel) || (cfg && cfg.channel), 0);
+		if (ch >= 1 && ch <= 14) return '2.4 GHz';
+		if (ch >= 32 && ch <= 177) return '5 GHz';
+		return '';
+	}
+	function pushHistory(key, value) {
+		if (!isFinite(value)) return;
+		var arr = historyMap[key] || (historyMap[key] = []);
+		arr.push(value);
+		while (arr.length > MAX_HISTORY) arr.shift();
+	}
+	function sparkline(values, pad) {
+		if (!values || !values.length) return '';
+		var w = 200, h = 42;
+		var min = Math.min.apply(null, values), max = Math.max.apply(null, values);
+		if (min === max) { min -= (pad || 1); max += (pad || 1); }
+		var span = (max - min) || 1;
+		var pts = values.map(function (v, i) {
+			var x = values.length > 1 ? i * w / (values.length - 1) : w / 2;
+			var y = h - 3 - ((v - min) / span) * (h - 6);
+			return x.toFixed(1) + ',' + y.toFixed(1);
+		}).join(' ');
+		return '<svg class="rtw-spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + pts + '"/></svg>';
+	}
+	function render(wireless, stations) {
+		var radios = Object.keys(wireless || {}).sort();
+		if (!radios.length) {
+			root.innerHTML = '<div class="rtw-empty">' + esc(t('No wireless radios found.')) + '</div>';
+			return;
+		}
+		var html = '';
+		radios.forEach(function (radio) {
+			var r = wireless[radio] || {};
+			var cfg = r.config || {};
+			var iw = r.iwinfo || {};
+			var ifaces = (r.interfaces || []).filter(function (i) {
+				var c = i.config || {};
+				return i.ifname && String(c.mode || 'ap').toLowerCase() === 'ap' && String(c.disabled || '') !== '1' && String(c.disabled || '') !== 'true';
+			});
+			if (!ifaces.length) return;
+			var band = bandName(cfg, iw);
+			var ch = iw.channel || cfg.channel || '';
+			var title = radio + (band ? ' · ' + band : '') + (ch ? ' · ' + t('Channel') + ' ' + ch : '') + (cfg.htmode ? ' · ' + cfg.htmode : '');
+			var up = r.up === true && !(r.disabled === true || r.disabled === '1' || r.disabled === 'true');
+			html += '<div class="rtw-card"><div class="rtw-head"><div class="rtw-title">' + esc(title) + '</div>'
+				+ '<div class="rtw-sub">' + esc(up ? t('Up') : t('Down')) + '</div></div>';
+
+			ifaces.forEach(function (iface) {
+				var ic = iface.config || {};
+				var iw2 = iface.iwinfo || {};
+				var key = iface.ifname;
+				var sts = (stations || []).filter(function (s) { return s && s.ifname === key; });
+				var signals = sts.map(function (s) { return (s.signal != null && Number(s.signal) < 0) ? Number(s.signal) : null; })
+					.filter(function (v) { return v !== null; });
+				var avgSig = signals.length ? (signals.reduce(function (a, b) { return a + b; }, 0) / signals.length) : null;
+				var maxRate = sts.length ? Math.max.apply(null, sts.map(function (s) { return Math.max(num(s.rx_rate, 0), num(s.tx_rate, 0)); })) : null;
+				if (avgSig !== null) {
+					pushHistory(key + ':signal', avgSig);
+					if (maxRate !== null) pushHistory(key + ':rate', maxRate / 1000);
+				}
+
+				html += '<div class="rtw-iface"><div class="rtw-ifname">'
+					+ '<span class="rtw-mono">' + esc(iface.ifname) + '</span>'
+					+ '<span>' + esc(ic.ssid || iw2.ssid || t('Hidden SSID')) + '</span>'
+					+ '<span class="rtw-sub">' + esc(String(ic.encryption || 'none').toUpperCase()) + '</span>'
+					+ '<span class="rtw-sub">' + esc(sts.length + ' ' + t('Clients')) + '</span></div>';
+
+				if (!sts.length) {
+					html += '<div class="rtw-empty">' + esc(t('No wireless clients connected.')) + '</div>';
+				} else {
+					html += '<div class="rtw-stats">'
+						+ '<div class="rtw-stat"><b>' + esc(avgSig === null ? '—' : Math.round(avgSig) + ' dBm') + '</b><span>' + esc(t('Average signal')) + '</span>' + sparkline(historyMap[key + ':signal'], 4) + '</div>'
+						+ '<div class="rtw-stat"><b>' + esc(maxRate === null ? '—' : fmtRate(maxRate)) + '</b><span>' + esc(t('Max link rate')) + '</span>' + sparkline(historyMap[key + ':rate'], 10) + '</div>'
+						+ '<div class="rtw-stat"><b>' + esc(String(sts.length)) + '</b><span>' + esc(t('Clients')) + '</span></div>'
+						+ '</div>';
+					html += '<div class="rtw-table-wrap"><table class="rtw-table"><thead><tr>'
+						+ '<th>' + esc(t('Client')) + '</th><th>' + esc(t('Signal')) + '</th><th>' + esc(t('RX rate')) + '</th><th>' + esc(t('TX rate')) + '</th><th>' + esc(t('Inactive')) + '</th>'
+						+ '</tr></thead><tbody>';
+					sts.forEach(function (s) {
+						var inactive = num(s.inactive, 0);
+						var inactiveText = inactive >= 1000 ? (inactive / 1000).toFixed(0) + ' s' : inactive + ' ms';
+						html += '<tr>'
+							+ '<td class="rtw-mono">' + esc(s.mac || '') + '</td>'
+							+ '<td>' + esc(fmtSignal(s.signal)) + '</td>'
+							+ '<td>' + esc(fmtRate(s.rx_rate)) + '</td>'
+							+ '<td>' + esc(fmtRate(s.tx_rate)) + '</td>'
+							+ '<td>' + esc(inactiveText) + '</td>'
+							+ '</tr>';
+					});
+					html += '</tbody></table></div>';
+				}
+				html += '</div>';
+			});
+			html += '</div>';
+		});
+		if (!html) html = '<div class="rtw-empty">' + esc(t('No wireless clients connected.')) + '</div>';
+		root.innerHTML = html;
+	}
+	function fetchJson(url) {
+		return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.json();
+		});
+	}
+	function tick() {
+		return fetchJson('/cgi-bin/luci/carbon-api/wireless').then(function (w) {
+			var devs = [];
+			Object.keys(w || {}).forEach(function (rk) {
+				((w[rk] || {}).interfaces || []).forEach(function (i) {
+					if (i.ifname && devs.indexOf(i.ifname) < 0) devs.push(i.ifname);
+				});
+			});
+			if (!devs.length) return { w: w || {}, s: [] };
+			return fetchJson('/cgi-bin/luci/carbon-api/stations?devs=' + encodeURIComponent(devs.join(','))).then(function (s) {
+				return { w: w || {}, s: Array.isArray(s) ? s : [] };
+			});
+		}).then(function (res) {
+			render(res.w, res.s);
+		}).catch(function () {
+			if (!root.querySelector('.rtw-card'))
+				root.innerHTML = '<div class="rtw-err">' + esc(t('Unable to load wireless status.')) + '</div>';
+		});
+	}
+	tick();
+	window.setInterval(tick, 3000);
+})();
+</script>
+<%+footer%>

@@ -1,0 +1,83 @@
+luci-theme-carbon — Carbon 10086 port
+=====================================
+
+Copyright 2026 h910056902 and contributors
+
+This repository is a modified fork of luci-theme-carbon:
+
+  https://github.com/mrjoechen/luci-theme-carbon
+  Copyright (c) the luci-theme-carbon authors and contributors
+  Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The upstream theme files at the repository root track upstream main
+(a43fe4d, v1.2.6-2); a fork notice was added to README.md and
+README.zh-CN.md. The port layer under port/ is licensed under the
+Apache License, Version 2.0.
+
+Summary of modifications (Carbon 10086 port)
+--------------------------------------------
+
+  * Runs Carbon as an isolated LuCI instance on NRadio HC-WT9500 firmware
+    (OpenWrt 25.12-SNAPSHOT, Lua LuCI). The stock LuCI instances on ports 80
+    and 8080 are left untouched.
+  * Adds a private CGI wrapper (port/instance/www/cgi-bin/luci), private Lua
+    modules (carbon10086.*), a JSON API (/cgi-bin/luci/carbon-api/*), private
+    Lua-CBI views/models/templates and theme assets, plus deployment,
+    verification and audit tooling.
+  * Ships a pinned snapshot of the upstream theme runtime files (from
+    v1.2.6-1-g987f016) under port/instance/ so the instance is reproducible.
+  * Redesigns or adds: dashboard overview, realtime load/wireless/bandwidth,
+    wireless configuration (vendor nradio_wifi/devcfg), hostnames page,
+    route table, firewall page styling, process manager, unified log viewer,
+    network diagnostics, Carbon settings (carbon-update), theme switch and
+    login card.
+
+OpenWrt / LuCI
+--------------
+
+Portions of port/instance/ are modified copies of OpenWrt LuCI views and
+models. Original copyright notices and the Apache License 2.0 headers are
+retained in those files, including:
+
+  Copyright 2008 Steven Barth <steven@midlink.org>
+  Copyright 2008-2015 Jo-Philipp Wich <jow@openwrt.org>
+  Copyright 2010 Jo-Philipp Wich <jow@openwrt.org>
+
+Firmware-derived files
+----------------------
+
+The following files under port/instance/ are modified versions of pages or
+templates shipped with the NRadio HC-WT9500 / iStore UI firmware. Original
+rights remain with their respective authors. They are included only so the
+private instance can override the matching firmware pages; the port's own
+changes to them are contributed under the Apache License 2.0, and they are
+not useful without that firmware:
+
+  usr/lib/lua/luci/view/admin_status/kp_procmgr.htm
+  usr/lib/lua/luci/view/admin_status/iptables.htm
+  usr/lib/lua/luci/view/nradio_plugin/confirm_submit.htm
+  usr/lib/lua/luci/view/nradio_wifi/template.htm
+  usr/lib/lua/luci/view/nradio_wifi/wifi_advance.htm
+  usr/lib/lua/luci/view/nradio_wifi/wifi_underline.htm
+
+Firmware assets NOT redistributed
+---------------------------------
+
+The following unmodified stock assets are required at runtime but are NOT
+part of this repository and are NOT licensed under the Apache License 2.0 by
+this project. port/sync_shared.py copies them from the user's own router
+into port/shared/ (git-ignored):
+
+  /www/luci-static/istore-ui/**
+  /www/luci-static/nradio/**
+  /www/luci-static/resources/**  (LuCI resources, Apache-2.0, and OpenClash resources)
+  /usr/lib/lua/luci/view/themes/nradio/{header,header_simple,footer,footer_simple}.htm
+  /usr/lib/lua/luci/view/sysauth.htm  (stock NRadio login, stored as themes/nradio/sysauth.htm)
+
+Trademarks and non-affiliation
+------------------------------
+
+This project is not affiliated with or endorsed by mrjoechen, NRadio,
+iStoreOS, OpenWrt or OpenClash. All product names and trademarks belong to
+their respective owners. Brand glyphs in the upstream theme come from
+Simple Icons (CC0 1.0).

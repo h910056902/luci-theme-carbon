@@ -1,0 +1,3 @@
+# Keep the port layer and the CGI wrapper LF on every platform so the wrapper
+# keeps a valid shebang when checked out on Windows and deployed to the router.
+* text eol=lf

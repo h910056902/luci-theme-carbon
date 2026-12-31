@@ -1,0 +1,387 @@
+#!/usr/bin/lua
+-- Carbon theme: independent LuCI instance for port 10086.
+-- Private docroot: <instance>/www, wrapper: <instance>/www/cgi-bin/luci
+
+if not os.getenv("SERVER_PORT") then
+	io.write("Status: 404 Not Found\r\nContent-Type: text/plain\r\n\r\nNot Found\n")
+	return
+end
+
+local script_filename = os.getenv("SCRIPT_FILENAME") or (arg and arg[0]) or ""
+local instance_root = script_filename:match("^(.*)/www/cgi%-bin/luci$")
+if not instance_root or instance_root == "" then
+	io.write("Status: 500 Internal Server Error\r\nContent-Type: text/plain\r\n\r\nInvalid CGI path\n")
+	return
+end
+
+local private_luadir = instance_root .. "/usr/lib/lua"
+local private_viewdir = private_luadir .. "/luci/view"
+
+package.path = private_luadir .. "/?.lua;" .. private_luadir .. "/?/init.lua;" .. package.path
+
+require "luci.cacheloader"
+require "luci.sgi.cgi"
+
+local http = require "luci.http"
+local config = require "luci.config"
+local util = require "luci.util"
+config.main.carbon10086_root = instance_root
+
+-- Interface theme for this instance: carbon (default) or nradio (stock).
+local active_theme = "carbon"
+do
+	local ok_m, mu = pcall(require, "luci.model.uci")
+	if ok_m and type(mu) == "table" then
+		local okc, cur = pcall(mu.cursor)
+		if okc and cur then
+			local okg, v = pcall(cur.get, cur, "carbon", "theme", "name")
+			if okg and v == "nradio" then active_theme = "nradio" end
+		end
+	end
+end
+
+-- LuCI's bytecode cache (ccache) never invalidates: drop our compiled modules whenever a source file changes.
+do
+	local ok_n, fs = pcall(require, "nixio.fs")
+	if ok_n and fs then
+		local dir = private_luadir .. "/carbon10086"
+		local names = { "api.lua", "data.lua", "json.lua", "logs.lua", "names.lua", "settings.lua", "topology.lua", "util.lua", "wireless.lua" }
+		local sig = {}
+		for _, n in ipairs(names) do
+			local st = fs.stat(dir .. "/" .. n)
+			sig[#sig + 1] = n .. ":" .. tostring(st and st.mtime or 0) .. ":" .. tostring(st and st.size or 0)
+		end
+		local sigs = table.concat(sig, "|")
+		local sigfile = "/tmp/carbon10086-modcache.sig"
+		if fs.readfile(sigfile) ~= sigs then
+			local cache_dir = "/tmp/luci-modulecache"
+			local okd, iter = pcall(fs.dir, cache_dir)
+			if okd and iter then
+				-- uppercase hex of "carbon10086."
+				for entry in iter do
+					if entry:sub(1, 24) == "636172626F6E31303038362E" then
+						pcall(fs.unlink, cache_dir .. "/" .. entry)
+					end
+				end
+			end
+			pcall(fs.writefile, sigfile, sigs)
+		end
+	end
+end
+
+-- Invalidate the private index cache when controllers / models / views change.
+do
+	local ok_n, fs = pcall(require, "nixio.fs")
+	if ok_n and fs then
+		local cache = "/tmp/luci-indexcache-carbon10086"
+		local cst = fs.stat(cache)
+		if cst then
+			local cmt = tonumber(cst.mtime) or 0
+			for _, d in ipairs({
+				"/usr/lib/lua/luci/controller",
+				"/usr/lib/lua/luci/model/cbi",
+				"/usr/share/luci/menu.d",
+				private_viewdir,
+				private_viewdir .. "/themes/carbon",
+			}) do
+				local dst = fs.stat(d)
+				if dst and (tonumber(dst.mtime) or 0) > cmt then
+					os.remove(cache)
+					break
+				end
+			end
+		end
+	end
+end
+
+-- Overlay-with-fallback template resolution: private views win, shared views fill in.
+local template = require "luci.template"
+local parser = require "luci.template.parser"
+local original_parse = parser.parse
+local shared_view_prefix = template.viewdir .. "/"
+function parser.parse(path, ...)
+	if path:sub(1, #shared_view_prefix) == shared_view_prefix then
+		local name = path:sub(#shared_view_prefix + 1)
+		local allow = (active_theme == "carbon")
+			or name == "indexer.htm"
+			or name == "carbon/theme.htm"
+			or name:match("^themes/nradio/") ~= nil
+		if allow then
+			local priv = private_viewdir .. "/" .. name
+			if require("nixio.fs").access(priv) then
+				path = priv
+			end
+		end
+	end
+	return original_parse(path, ...)
+end
+
+if type(util.shellquote) ~= "function" then
+	function util.shellquote(value)
+		return "'" .. tostring(value or ""):gsub("'", "'\\''") .. "'"
+	end
+end
+
+-- Disable the shared "mediaurlbase" theme selector field inside this instance.
+local cbi = require "luci.cbi"
+local original_cbi_load = cbi.load
+local private_cbi_dir = private_luadir .. "/luci/model/cbi"
+function cbi.load(model, ...)
+	local model_name = model
+	if type(model) == "string" and not model:match("^/") then
+		local priv_model = private_cbi_dir .. "/" .. model .. ".lua"
+		if require("nixio.fs").access(priv_model) then
+			model = priv_model
+		end
+	end
+	local maps = original_cbi_load(model, ...)
+	if model_name == "admin_system/system" then
+		for _, map in ipairs(maps) do
+			for _, section in ipairs(map.children or {}) do
+				local field = section.fields and section.fields._mediaurlbase
+				if field then
+					field.parse = function() end
+					field.render = function() end
+				end
+			end
+		end
+	end
+	return maps
+end
+
+local dsp = require "luci.dispatcher"
+dsp.indexcache = "/tmp/luci-indexcache-carbon10086"
+
+-- Menu tree customisation for the Carbon instance.
+local original_createtree = dsp.createtree
+local function theme_switch_title()
+	local ok_i, i18n = pcall(require, "luci.i18n")
+	local lang = ok_i and i18n and i18n.context and i18n.context.lang or ""
+	if tostring(lang):match("^zh") then return "Carbon 主题切换" end
+	return "Carbon Theme Switch"
+end
+local function inject_theme_switch(system)
+	if not system then return end
+	system.nodes = system.nodes or {}
+	system.nodes["carbon-theme"] = {
+		nodes = {},
+		target = dsp.template("carbon/theme"),
+		title = theme_switch_title(),
+		order = 94,
+		leaf = true,
+		module = "carbon10086.settings",
+		full = "admin/system/carbon-theme",
+	}
+end
+function dsp.createtree()
+	local tree = original_createtree()
+	local admin = tree.nodes and tree.nodes.admin
+
+	-- Stock NRadio theme mode: keep the original vendor tree, add only the theme switch page.
+	if active_theme ~= "carbon" then
+		if admin then
+			admin.nodes = admin.nodes or {}
+			admin.sysauth = admin.sysauth or "root"
+			admin.sysauth_template = "themes/nradio/sysauth"
+			inject_theme_switch(admin.nodes.system)
+		end
+		return tree
+	end
+
+	tree.nodes.nradio = nil
+	tree.nodes.nradioadv = nil
+	tree.nodes.authcheck = nil
+
+	if admin then
+		admin.nodes = admin.nodes or {}
+		admin.sysauth = admin.sysauth or "root"
+		admin.sysauth_template = "sysauth"
+
+		local status = admin.nodes.status
+		if status then
+			status.nodes = status.nodes or {}
+			local ov = status.nodes.overview
+			if ov and not ov.target then
+				ov.target = dsp.template("admin_status/index")
+			end
+			-- Legacy process table cannot parse this firmware's busybox top output.
+			-- Keep the Carbon process manager as the single process page and send
+			-- bookmarked /admin/status/processes URLs there.
+			local proc = status.nodes.processes
+			if proc then
+				proc.hidden = true
+				proc.target = function()
+					require("luci.http").redirect(dsp.build_url("admin", "status", "procmgr"))
+				end
+			end
+		end
+
+		-- Firmware is missing the admin_network/diagnostics CBI model: use our private page.
+		local network = admin.nodes.network
+		if network then
+			network.nodes = network.nodes or {}
+			local diag = network.nodes.diagnostics
+			if diag then
+				diag.target = dsp.template("carbon/diagnostics")
+				diag.module = diag.module or "carbon10086.settings"
+			end
+
+			-- Wireless: use the vendor Wi-Fi config map (devcfg) rendered in Carbon
+			-- style, and keep the legacy overview as hidden /wireless/luci_overview.
+			local wifi = network.nodes.wireless
+			if wifi then
+				local ok_fs, wfs = pcall(require, "nixio.fs")
+				if ok_fs and wfs and wfs.access("/usr/lib/lua/luci/model/cbi/nradio_wifi/devcfg.lua") then
+					local ok_nr, nr = pcall(require, "luci.nradio")
+					local use_devcfg = false
+					if ok_nr and type(nr) == "table" and type(nr.has_own_wlan) == "function" then
+						local ok_own, own = pcall(nr.has_own_wlan)
+						local ac = false
+						if type(nr.has_ptype) == "function" then
+							local ok_ac, v = pcall(nr.has_ptype, "ac")
+							ac = (ok_ac and v) and true or false
+						end
+						use_devcfg = (ok_own and own) and not ac
+					end
+					if use_devcfg then
+						wifi.nodes = wifi.nodes or {}
+						for name, child in pairs(wifi.nodes) do
+							if type(child) == "table" then child.hidden = true end
+						end
+						wifi.nodes.luci_overview = {
+							nodes = {},
+							target = dsp.template("admin_network/wifi_overview"),
+							title = wifi.title or "Wireless",
+							order = 99,
+							leaf = true,
+							hidden = true,
+							module = "carbon10086.settings",
+							full = "admin/network/wireless/luci_overview",
+						}
+						wifi.target = dsp.cbi("nradio_wifi/devcfg", {
+							action = 1,
+							hideapplybtn = true,
+							hidesavebtn = true,
+							hideresetbtn = true,
+						})
+						wifi.leaf = nil
+					end
+				end
+			end
+		end
+
+		local system = admin.nodes.system
+		if system then
+			system.nodes = system.nodes or {}
+
+			-- Vendor Argon theme config belongs to the 8080 instance; hide it in Carbon mode.
+			if system.nodes["argon-config"] then
+				system.nodes["argon-config"].hidden = true
+			end
+
+			-- The vendor backup/reset entry duplicates Carbon's Backup / Flash Firmware.
+			if system.nodes.reset then
+				system.nodes.reset.hidden = true
+			end
+
+			-- Password / SSH administration page (disabled in the vendor controller).
+			if not system.nodes.admin then
+				system.nodes.admin = {
+					nodes = {},
+					target = dsp.cbi("admin_system/admin"),
+					title = "Administration",
+					order = 2,
+					leaf = true,
+					module = "carbon10086.settings",
+					full = "admin/system/admin",
+				}
+			end
+
+			-- Carbon simple-menu builtin path "system/flash" -> stock flashops page.
+			local flashops = system.nodes.flashops
+			if flashops and not system.nodes.flash then
+				flashops.hidden = true
+				system.nodes.flash = {
+					nodes = {},
+					target = dsp.alias("admin", "system", "flashops"),
+					title = flashops.title or "Backup / Flash Firmware",
+					order = flashops.order or 70,
+					leaf = true,
+					module = "carbon10086.settings",
+					full = "admin/system/flash",
+				}
+			end
+
+			-- Carbon theme settings page.
+			if not system.nodes["carbon-update"] then
+				system.nodes["carbon-update"] = {
+					nodes = {},
+					target = dsp.template("carbon/settings"),
+					title = "Carbon Theme Settings",
+					order = 95,
+					leaf = true,
+					module = "carbon10086.settings",
+					full = "admin/system/carbon-update",
+				}
+			end
+
+			-- Interface theme switch (Carbon <-> stock NRadio).
+			inject_theme_switch(system)
+		end
+	end
+	return tree
+end
+
+-- Per-instance cookies: the browser sees carbon10086_sysauth, LuCI sees sysauth.
+local original_httpdispatch = dsp.httpdispatch
+function dsp.httpdispatch(request, prefix)
+	config.main.mediaurlbase = (active_theme == "nradio") and "/luci-static/nradio" or "/luci-static/carbon"
+	config.themes = { Carbon = "/luci-static/carbon", NRadio = "/luci-static/nradio" }
+	config.main.carbon10086_root = instance_root
+
+	local env = request and request.message and request.message.env
+	if env then
+		local cookie = tostring(env.HTTP_COOKIE or "")
+		local keep, token = {}, nil
+		for part in (cookie .. ";"):gmatch("([^;]*);") do
+			local name, val = part:match("^%s*([^=;%s]+)%s*=%s*(.-)%s*$")
+			if name then
+				if name == "carbon10086_sysauth" then
+					token = val
+				elseif name ~= "sysauth" then
+					keep[#keep + 1] = name .. "=" .. val
+				end
+			end
+		end
+		if token and token ~= "" then
+			keep[#keep + 1] = "sysauth=" .. token
+		end
+		env.HTTP_COOKIE = table.concat(keep, "; ")
+	end
+
+	return original_httpdispatch(request, prefix)
+end
+
+local original_http_header = http.header
+http.header = function(key, value)
+	if type(key) == "string" and key:lower() == "set-cookie" and type(value) == "string" then
+		value = value:gsub("^(%s*)sysauth=", "%1carbon10086_sysauth=")
+	end
+	return original_http_header(key, value)
+end
+
+-- Raw JSON API for the Carbon dashboard (handled before the dispatcher).
+local path_info = os.getenv("PATH_INFO") or ""
+if path_info:sub(1, 12) == "/carbon-api/" then
+	local ok, api = pcall(require, "carbon10086.api")
+	if not ok then
+		local body = '{"error":"internal"}'
+		io.write("Status: 500 Internal Server Error\r\nContent-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nContent-Length: " .. #body .. "\r\n\r\n" .. body)
+		io.flush()
+		return
+	end
+	api.handle(path_info:sub(13), os.getenv("REQUEST_METHOD") or "GET")
+	return
+end
+
+luci.sgi.cgi.run()

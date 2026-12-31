@@ -1,0 +1,488 @@
+<%#
+ Carbon — active routes, ARP and IPv6 neighbours (private 10086 instance).
+ Replaces the legacy multi-table admin_status/routes view with a searchable,
+ Carbon-styled page while keeping the original luci.ip data sources.
+-%>
+<%
+	require "luci.tools.webadmin"
+	require "nixio.fs"
+
+	local ip = require "luci.ip"
+	local i18n = require "luci.i18n"
+
+	local lang = tostring((i18n.context and i18n.context.lang) or "en")
+	local zh = lang:match("^zh") ~= nil
+	local function L(en, cn) if zh then return cn end return en end
+	local function s(v) if v == nil then return "" end return tostring(v) end
+
+	local rtn = {
+		[255] = "local",
+		[254] = "main",
+		[253] = "default",
+		[0]   = "unspec"
+	}
+	if nixio.fs.access("/etc/iproute2/rt_tables") then
+		for ln in io.lines("/etc/iproute2/rt_tables") do
+			local i, n = ln:match("^(%d+)%s+(%S+)")
+			if i and n then rtn[tonumber(i)] = n end
+		end
+	end
+
+	local arp = {}
+	for _, v in ipairs(ip.neighbors({ family = 4 })) do
+		if v.mac then
+			arp[#arp + 1] = { dest = s(v.dest), mac = s(v.mac), dev = s(v.dev) }
+		end
+	end
+
+	local routes4 = {}
+	for _, v in ipairs(ip.routes({ family = 4, type = 1 })) do
+		routes4[#routes4 + 1] = {
+			net = s(luci.tools.webadmin.iface_get_network(v.dev) or v.dev),
+			dest = s(v.dest),
+			gw = s(v.gw),
+			metric = s(v.metric or 0),
+			table = s(rtn[v.table] or v.table),
+		}
+	end
+
+	local has_v6 = nixio.fs.access("/proc/net/ipv6_route") and true or false
+	local routes6 = {}
+	local neigh6 = {}
+	if has_v6 then
+		for _, v in ipairs(ip.routes({ family = 6, type = 1 })) do
+			if v.dest and not v.dest:is6linklocal() then
+				routes6[#routes6 + 1] = {
+					net = s(luci.tools.webadmin.iface_get_network(v.dev) or ("(" .. s(v.dev) .. ")")),
+					dest = s(v.dest),
+					from = s(v.from),
+					metric = s(v.metric or 0),
+					table = s(rtn[v.table] or v.table),
+				}
+			end
+		end
+		for _, v in ipairs(ip.neighbors({ family = 6 })) do
+			if v.dest and not v.dest:is6linklocal() and v.mac then
+				neigh6[#neigh6 + 1] = {
+					dest = s(v.dest),
+					mac = s(v.mac),
+					dev = s(luci.tools.webadmin.iface_get_network(v.dev) or ("(" .. s(v.dev) .. ")")),
+				}
+			end
+		end
+	end
+
+	local function esc(v)
+		v = s(v)
+		return (v:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;"))
+	end
+-%>
+<%+header%>
+<style>
+	#carbon-routes .cbrt-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; }
+	#carbon-routes .cbrt-head h2 { margin: 4px 0 2px; font-size: 23px; font-weight: 750; letter-spacing: -.022em; color: var(--cb-text); line-height: 1.25; }
+	#carbon-routes .cbrt-head .cbi-map-descr { margin: 0 0 8px !important; }
+	#carbon-routes .cbrt-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+	#carbon-routes .cbrt-btn {
+		display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+		height: 32px; padding: 0 11px; border: 1px solid var(--cb-border); border-radius: 10px;
+		background: var(--cb-btn-bg); color: var(--cb-text); font-family: var(--cb-font);
+		font-size: 12.5px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer;
+		box-shadow: 0 1px 1px rgba(15, 23, 42, .04); transition: background .15s, border-color .15s, box-shadow .15s;
+	}
+	#carbon-routes .cbrt-btn:hover { background: var(--cb-hover); border-color: var(--cb-border-strong); }
+	#carbon-routes .cbrt-btn:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--cb-focus); }
+	#carbon-routes .cbrt-btn svg { width: 16px; height: 16px; fill: none; stroke: var(--cb-text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+	#carbon-routes .cbrt-summary {
+		display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 12px;
+	}
+	#carbon-routes .cbrt-stat {
+		position: relative; display: flex; flex-direction: row; align-items: baseline; gap: 8px; min-width: 0;
+		padding: 8px 12px; border-radius: var(--cb-radius-md); background: var(--cb-card); box-shadow: var(--cb-shadow);
+		overflow: hidden;
+	}
+	#carbon-routes .cbrt-stat::before {
+		content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0;
+		background: var(--cbrt-accent, var(--cb-accent));
+	}
+	#carbon-routes .cbrt-stat.is-arp { --cbrt-accent: var(--cb-blue); }
+	#carbon-routes .cbrt-stat.is-v4 { --cbrt-accent: var(--cb-green); }
+	#carbon-routes .cbrt-stat.is-v6 { --cbrt-accent: var(--cb-purple); }
+	#carbon-routes .cbrt-stat.is-neigh { --cbrt-accent: var(--cb-orange); }
+	#carbon-routes .cbrt-stat b { font-size: 18px; font-weight: 750; line-height: 1.15; color: var(--cb-text); font-variant-numeric: tabular-nums; }
+	#carbon-routes .cbrt-stat span { font-size: 11.5px; font-weight: 600; color: var(--cb-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+	#carbon-routes .cbrt-toolbar {
+		display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+		padding: 8px 12px; margin: 0 0 12px; border-radius: var(--cb-radius-md);
+		background: var(--cb-card); box-shadow: var(--cb-shadow);
+	}
+	#carbon-routes .cbrt-searchwrap { position: relative; display: flex; align-items: center; flex: 1 1 260px; min-width: 0; }
+	#carbon-routes .cbrt-searchwrap svg { position: absolute; left: 10px; width: 15px; height: 15px; fill: none; stroke: var(--cb-text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+	#carbon-routes .cbrt-search {
+		width: 100%; height: 32px; margin: 0; padding: 0 12px 0 32px; box-sizing: border-box;
+		border: 1px solid var(--cb-border); border-radius: 10px; background: var(--cb-field); color: var(--cb-text);
+		font-family: var(--cb-font); font-size: 12.5px; outline: 0; -webkit-appearance: none; appearance: none;
+		transition: border-color .15s, box-shadow .15s;
+	}
+	#carbon-routes .cbrt-search::placeholder { color: var(--cb-text-2); opacity: .8; }
+	#carbon-routes .cbrt-search:focus { border-color: var(--cb-accent); box-shadow: 0 0 0 3px var(--cb-focus); }
+	#carbon-routes .cbrt-clear { height: 26px; min-height: 0; padding: 0 9px; border: 0; border-radius: 8px; box-shadow: none; background: var(--cb-fill); color: var(--cb-text-2); font-family: var(--cb-font); font-size: 11.5px; font-weight: 600; cursor: pointer; }
+	#carbon-routes .cbrt-clear:hover { color: var(--cb-text); background: var(--cb-hover); }
+	#carbon-routes .cbrt-clear[hidden] { display: none; }
+	#carbon-routes .cbrt-tip { font-size: 11.5px; color: var(--cb-text-2); white-space: nowrap; }
+
+	#carbon-routes .cbrt-card {
+		margin: 0 0 12px; border-radius: var(--cb-radius); background: var(--cb-card); box-shadow: var(--cb-shadow);
+		overflow: hidden;
+	}
+	#carbon-routes .cbrt-card-head {
+		display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 14px;
+		border-bottom: 1px solid var(--cb-sep); font-size: 13.5px; font-weight: 700; color: var(--cb-text);
+	}
+	#carbon-routes .cbrt-card-ico { width: 16px; height: 16px; fill: none; stroke: var(--cb-text-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: 0 0 auto; }
+	#carbon-routes .cbrt-count {
+		display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 18px;
+		padding: 0 7px; border-radius: 99px; background: var(--cb-fill); color: var(--cb-text-2);
+		font-size: 11px; font-weight: 650; font-variant-numeric: tabular-nums;
+	}
+	#carbon-routes .cbrt-card-sub { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--cb-text-2); }
+	#carbon-routes .cbrt-tablewrap { overflow: auto; max-height: min(52vh, 460px); overscroll-behavior: contain; }
+	#carbon-routes table.cbrt-table { width: 100%; margin: 0; border-collapse: collapse; border-spacing: 0; font-size: 12.5px; }
+	#carbon-routes table.cbrt-table th {
+		position: sticky; top: 0; z-index: 1;
+		padding: 6px 14px; text-align: left; white-space: nowrap;
+		font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+		color: var(--cb-text-2); background: var(--cb-card-solid); border-bottom: 1px solid var(--cb-sep);
+	}
+	#carbon-routes table.cbrt-table td {
+		padding: 6px 14px; border-bottom: 1px solid var(--cb-sep); color: var(--cb-text); vertical-align: middle;
+	}
+	#carbon-routes table.cbrt-table tbody tr:last-child td { border-bottom: 0; }
+	#carbon-routes table.cbrt-table tbody tr:hover td { background: var(--cb-hover); }
+	#carbon-routes table.cbrt-table tr[hidden] { display: none; }
+	#carbon-routes .cbrt-mono { font-family: var(--cb-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+	#carbon-routes .cbrt-muted { color: var(--cb-text-2); }
+	#carbon-routes .cbrt-copy {
+		display: inline-flex; align-items: center; gap: 5px; max-width: 100%;
+		min-height: 0; padding: 1px 5px; margin: -1px -5px; border: 0; border-radius: 6px; background: transparent;
+		box-shadow: none; color: var(--cb-text); font-family: var(--cb-mono); font-size: 11.5px; font-weight: 500;
+		line-height: 1.5; cursor: pointer; text-align: left;
+		transition: background .12s, color .12s;
+	}
+	#carbon-routes .cbrt-copy span { overflow-wrap: anywhere; }
+	#carbon-routes .cbrt-copy:hover { background: var(--cb-accent-t); color: var(--cbrt-link, #3d49d6); }
+	#carbon-routes .cbrt-copy:focus-visible { outline: 0; box-shadow: 0 0 0 3px var(--cb-focus); }
+	#carbon-routes .cbrt-copy::after {
+		content: "Copy"; flex: 0 0 auto; font-family: var(--cb-font); font-size: 10.5px; font-weight: 600;
+		color: var(--cb-text-2); opacity: 0; transition: opacity .12s;
+	}
+	#carbon-routes .cbrt-copy:hover::after { opacity: 1; }
+	html[lang^="zh"] #carbon-routes .cbrt-copy::after { content: "复制"; }
+	#carbon-routes .cbrt-copy.is-copied { color: #15803d; background: rgba(22, 163, 74, .12); }
+	#carbon-routes .cbrt-copy.is-copied::after { content: "Copied"; opacity: 1; color: #15803d; }
+	html[lang^="zh"] #carbon-routes .cbrt-copy.is-copied::after { content: "已复制"; }
+	:root[data-darkmode="true"] #carbon-routes .cbrt-copy:hover { color: #b4bcff; }
+	:root[data-darkmode="true"] #carbon-routes .cbrt-copy.is-copied { color: #6ee7b7; background: rgba(52, 211, 153, .16); }
+	:root[data-darkmode="true"] #carbon-routes .cbrt-copy.is-copied::after { color: #6ee7b7; }
+	#carbon-routes .cbrt-emptyrow td { padding: 16px 14px !important; text-align: center; color: var(--cb-text-2); font-size: 12.5px; }
+	#carbon-routes .cbrt-emptyrow:hover td { background: transparent !important; }
+	#carbon-routes .cbrt-banner {
+		display: none; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px;
+		border-radius: var(--cb-radius-md); background: var(--cb-fill-2); color: var(--cb-text-2); font-size: 12px;
+	}
+	#carbon-routes.is-filtering .cbrt-banner { display: flex; }
+
+	@media (max-width: 900px) {
+		#carbon-routes .cbrt-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	}
+	@media (max-width: 760px) {
+		#carbon-routes .cbrt-head h2 { font-size: 22px; }
+		#carbon-routes .cbrt-head { flex-direction: column; gap: 4px; }
+		#carbon-routes .cbrt-actions { margin-top: 0; }
+		#carbon-routes .cbrt-tip { display: none; }
+		#carbon-routes table.cbrt-table th,
+		#carbon-routes table.cbrt-table td { padding: 5px 10px; }
+		#carbon-routes .cbrt-card-head { padding: 8px 10px; }
+		#carbon-routes .cbrt-tablewrap { max-height: 56vh; }
+	}
+</style>
+
+<div class="cbi-map cbrt" id="carbon-routes">
+	<div class="cbrt-head">
+		<div>
+			<h2><%=esc(L("Routes", "路由表"))%></h2>
+			<div class="cbi-map-descr"><%=esc(L("The following rules are currently active on this system.", "以下为当前系统中生效的 ARP、路由与邻居表项。"))%></div>
+		</div>
+		<div class="cbrt-actions">
+			<button type="button" class="cbrt-btn" id="cbrt-refresh">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 4v7h-7"/></svg>
+				<span><%=esc(L("Refresh", "刷新"))%></span>
+			</button>
+		</div>
+	</div>
+
+	<div class="cbrt-summary">
+		<div class="cbrt-stat is-arp"><b><%=#arp%></b><span><%=esc(L("ARP entries", "ARP 表项"))%></span></div>
+		<div class="cbrt-stat is-v4"><b><%=#routes4%></b><span><%=esc(L("IPv4 routes", "IPv4 路由"))%></span></div>
+		<div class="cbrt-stat is-v6"><b><%=#routes6%></b><span><%=esc(L("IPv6 routes", "IPv6 路由"))%></span></div>
+		<div class="cbrt-stat is-neigh"><b><%=#neigh6%></b><span><%=esc(L("IPv6 neighbours", "IPv6 邻居"))%></span></div>
+	</div>
+
+	<div class="cbrt-toolbar">
+		<label class="cbrt-searchwrap">
+			<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+			<input id="cbrt-q" class="cbrt-search" type="search" placeholder="<%=esc(L("Filter by IP, MAC, interface, network or table…", "按 IP、MAC、接口、网段或路由表筛选…"))%>" autocomplete="off" spellcheck="false" aria-label="<%=esc(L("Filter entries", "筛选表项"))%>">
+		</label>
+		<button type="button" class="cbrt-clear" id="cbrt-clear" hidden><%=esc(L("Clear", "清除"))%></button>
+		<span class="cbrt-tip"><%=esc(L("Press / to focus search", "按 / 快速聚焦搜索"))%></span>
+	</div>
+
+	<div class="cbrt-banner" id="cbrt-banner"></div>
+
+	<div class="cbrt-card" data-card="arp">
+		<div class="cbrt-card-head">
+			<svg class="cbrt-card-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+			<span><%=esc(L("ARP Table", "ARP 表"))%></span>
+			<span class="cbrt-count" data-count>0</span>
+		</div>
+		<div class="cbrt-tablewrap">
+			<table class="cbrt-table">
+				<thead>
+					<tr>
+						<th><%=esc(L("IPv4-Address", "IPv4 地址"))%></th>
+						<th><%=esc(L("MAC-Address", "MAC 地址"))%></th>
+						<th><%=esc(L("Interface", "接口"))%></th>
+					</tr>
+				</thead>
+				<tbody>
+					<% for _, r in ipairs(arp) do %>
+					<tr data-row>
+						<td class="cbrt-mono"><button type="button" class="cbrt-copy" data-copy="<%=esc(r.dest)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.dest)%></span></button></td>
+						<td class="cbrt-mono"><button type="button" class="cbrt-copy" data-copy="<%=esc(r.mac)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.mac)%></span></button></td>
+						<td><%=esc(r.dev)%></td>
+					</tr>
+					<% end %>
+					<tr class="cbrt-emptyrow" data-empty><td colspan="3"><%=esc(L("No entries.", "暂无表项。"))%></td></tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<div class="cbrt-card" data-card="routes4">
+		<div class="cbrt-card-head">
+			<svg class="cbrt-card-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h6a5 5 0 0 0 5-5V7"/><path d="m12 10 3-3 3 3"/><circle cx="4" cy="18" r="1.6"/></svg>
+			<span><%=esc(L("Active IPv4 Routes", "活动 IPv4 路由"))%></span>
+			<span class="cbrt-count" data-count>0</span>
+		</div>
+		<div class="cbrt-tablewrap">
+			<table class="cbrt-table">
+				<thead>
+					<tr>
+						<th><%=esc(L("Network", "网络"))%></th>
+						<th><%=esc(L("Target", "目标"))%></th>
+						<th><%=esc(L("IPv4-Gateway", "IPv4 网关"))%></th>
+						<th><%=esc(L("Metric", "跃点数"))%></th>
+						<th><%=esc(L("Table", "路由表"))%></th>
+					</tr>
+				</thead>
+				<tbody>
+					<% for _, r in ipairs(routes4) do %>
+					<tr data-row>
+						<td><%=esc(r.net)%></td>
+						<td class="cbrt-mono"><button type="button" class="cbrt-copy" data-copy="<%=esc(r.dest)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.dest)%></span></button></td>
+						<td class="cbrt-mono"><% if r.gw ~= "" then %><button type="button" class="cbrt-copy" data-copy="<%=esc(r.gw)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.gw)%></span></button><% else %><span class="cbrt-muted">—</span><% end %></td>
+						<td class="cbrt-mono"><%=esc(r.metric)%></td>
+						<td><%=esc(r.table)%></td>
+					</tr>
+					<% end %>
+					<tr class="cbrt-emptyrow" data-empty><td colspan="5"><%=esc(L("No entries.", "暂无表项。"))%></td></tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<% if has_v6 then %>
+	<div class="cbrt-card" data-card="routes6">
+		<div class="cbrt-card-head">
+			<svg class="cbrt-card-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h6a5 5 0 0 0 5-5V7"/><path d="m12 10 3-3 3 3"/><circle cx="4" cy="18" r="1.6"/></svg>
+			<span><%=esc(L("Active IPv6 Routes", "活动 IPv6 路由"))%></span>
+			<span class="cbrt-count" data-count>0</span>
+		</div>
+		<div class="cbrt-tablewrap">
+			<table class="cbrt-table">
+				<thead>
+					<tr>
+						<th><%=esc(L("Network", "网络"))%></th>
+						<th><%=esc(L("Target", "目标"))%></th>
+						<th><%=esc(L("Source", "源地址"))%></th>
+						<th><%=esc(L("Metric", "跃点数"))%></th>
+						<th><%=esc(L("Table", "路由表"))%></th>
+					</tr>
+				</thead>
+				<tbody>
+					<% for _, r in ipairs(routes6) do %>
+					<tr data-row>
+						<td><%=esc(r.net)%></td>
+						<td class="cbrt-mono"><button type="button" class="cbrt-copy" data-copy="<%=esc(r.dest)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.dest)%></span></button></td>
+						<td class="cbrt-mono"><% if r.from ~= "" then %><span><%=esc(r.from)%></span><% else %><span class="cbrt-muted">—</span><% end %></td>
+						<td class="cbrt-mono"><%=esc(r.metric)%></td>
+						<td><%=esc(r.table)%></td>
+					</tr>
+					<% end %>
+					<tr class="cbrt-emptyrow" data-empty><td colspan="5"><%=esc(L("No entries.", "暂无表项。"))%></td></tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+	<div class="cbrt-card" data-card="neigh6">
+		<div class="cbrt-card-head">
+			<svg class="cbrt-card-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>
+			<span><%=esc(L("IPv6 Neighbours", "IPv6 邻居"))%></span>
+			<span class="cbrt-count" data-count>0</span>
+		</div>
+		<div class="cbrt-tablewrap">
+			<table class="cbrt-table">
+				<thead>
+					<tr>
+						<th><%=esc(L("IPv6-Address", "IPv6 地址"))%></th>
+						<th><%=esc(L("MAC-Address", "MAC 地址"))%></th>
+						<th><%=esc(L("Interface", "接口"))%></th>
+					</tr>
+				</thead>
+				<tbody>
+					<% for _, r in ipairs(neigh6) do %>
+					<tr data-row>
+						<td class="cbrt-mono"><button type="button" class="cbrt-copy" data-copy="<%=esc(r.dest)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.dest)%></span></button></td>
+						<td class="cbrt-mono"><button type="button" class="cbrt-copy" data-copy="<%=esc(r.mac)%>" title="<%=esc(L("Click to copy", "点击复制"))%>"><span><%=esc(r.mac)%></span></button></td>
+						<td><%=esc(r.dev)%></td>
+					</tr>
+					<% end %>
+					<tr class="cbrt-emptyrow" data-empty><td colspan="3"><%=esc(L("No entries.", "暂无表项。"))%></td></tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+	<% end %>
+</div>
+
+<script>
+(function () {
+	'use strict';
+	var root = document.getElementById('carbon-routes');
+	if (!root) return;
+	var I18N = {
+		noMatch: <%=zh and "\"没有匹配的表项。\"" or "\"No matching entries.\""%>,
+		filtering: <%=zh and "\"筛选结果：%d 条匹配\"" or "\"%d entries match the current filter\""%>
+	};
+	var input = document.getElementById('cbrt-q');
+	var clearBtn = document.getElementById('cbrt-clear');
+	var banner = document.getElementById('cbrt-banner');
+	var cards = Array.prototype.slice.call(root.querySelectorAll('.cbrt-card'));
+	cards.forEach(function (card) {
+		var cell = card.querySelector('tr[data-empty] td');
+		if (cell) cell.setAttribute('data-empty-label', cell.textContent);
+	});
+	var refreshBtn = document.getElementById('cbrt-refresh');
+	var filterTimer = null;
+
+	function applyFilter() {
+		var q = (input.value || '').replace(/^\s+|\s+$/g, '').toLowerCase();
+		var totalVisible = 0;
+		cards.forEach(function (card) {
+			var rows = card.querySelectorAll('tbody tr[data-row]');
+			var visible = 0;
+			for (var i = 0; i < rows.length; i++) {
+				var row = rows[i];
+				var match = !q || (row.textContent || '').toLowerCase().indexOf(q) !== -1;
+				row.hidden = !match;
+				if (match) visible++;
+			}
+			var empty = card.querySelector('tr[data-empty]');
+			if (empty) {
+				empty.hidden = visible > 0;
+				var cell = empty.querySelector('td');
+				if (cell && visible === 0) {
+					cell.textContent = q ? I18N.noMatch : (cell.getAttribute('data-empty-label') || '');
+				}
+			}
+			var badge = card.querySelector('[data-count]');
+			if (badge) badge.textContent = String(visible);
+			totalVisible += visible;
+		});
+		root.classList.toggle('is-filtering', !!q);
+		clearBtn.hidden = !q;
+		banner.textContent = q ? I18N.filtering.replace('%d', String(totalVisible)) : '';
+	}
+
+	input.addEventListener('input', function () {
+		if (filterTimer) window.clearTimeout(filterTimer);
+		filterTimer = window.setTimeout(function () { filterTimer = null; applyFilter(); }, 110);
+	});
+	clearBtn.addEventListener('click', function () {
+		input.value = '';
+		applyFilter();
+		input.focus();
+	});
+	document.addEventListener('keydown', function (ev) {
+		var tag = (ev.target && ev.target.tagName) || '';
+		if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+		if (ev.key === '/' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+			ev.preventDefault();
+			input.focus();
+			input.select();
+		}
+	});
+	if (refreshBtn) refreshBtn.addEventListener('click', function () { window.location.reload(); });
+
+	function doCopy(text, btn) {
+		function done(ok) {
+			if (!ok) return;
+			btn.classList.add('is-copied');
+			window.setTimeout(function () { btn.classList.remove('is-copied'); }, 1300);
+		}
+		function fallback() {
+			try {
+				var ta = document.createElement('textarea');
+				ta.value = text;
+				ta.setAttribute('readonly', '');
+				ta.style.position = 'fixed';
+				ta.style.top = '-1000px';
+				ta.style.opacity = '0';
+				document.body.appendChild(ta);
+				ta.select();
+				ta.setSelectionRange(0, ta.value.length);
+				var ok = document.execCommand('copy');
+				document.body.removeChild(ta);
+				done(ok);
+			} catch (e) {}
+		}
+		if (window.navigator && window.navigator.clipboard && window.navigator.clipboard.writeText) {
+			window.navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+		} else {
+			fallback();
+		}
+	}
+	root.addEventListener('click', function (ev) {
+		var btn = ev.target && ev.target.closest ? ev.target.closest('.cbrt-copy') : null;
+		if (!btn) return;
+		var text = btn.getAttribute('data-copy') || '';
+		if (text) doCopy(text, btn);
+	});
+
+	/* Initialize empty-row labels and counts. */
+	cards.forEach(function (card) {
+		var empty = card.querySelector('tr[data-empty]');
+		if (empty) {
+			var cell = empty.querySelector('td');
+			if (cell) {
+				cell.setAttribute('data-empty', cell.textContent);
+			}
+		}
+	});
+	applyFilter();
+})();
+</script>
+<%+footer%>

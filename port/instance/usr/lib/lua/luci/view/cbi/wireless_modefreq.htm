@@ -1,0 +1,108 @@
+<%
+local freqlist = type(self.freqlist) == "table" and self.freqlist or {}
+local hwmodes = type(self.hwmodes) == "table" and self.hwmodes or {}
+local htmodes = type(self.htmodes) == "table" and self.htmodes or {}
+local cur_hwmode = tostring(self.map:get(section, "hwmode") or "")
+local cur_channel = tostring(self.map:get(section, "channel") or "auto")
+local cur_htmode = tostring(self.map:get(section, "htmode") or "")
+local cur_band = tostring(self.map:get(section, "band") or "")
+local is_zh = tostring(((require("luci.i18n").context or {}).lang) or ""):match("^zh") ~= nil
+
+local freq_ok = #freqlist > 0 and next(hwmodes) ~= nil and next(htmodes) ~= nil
+
+local mode_names = {
+	["11be"] = "Wi-Fi 7 (802.11be)",
+	["11ax"] = "Wi-Fi 6 (802.11ax)",
+	["11ac"] = "Wi-Fi 5 (802.11ac)",
+	["11n"] = "Wi-Fi 4 (802.11n)",
+	["11a"] = "802.11a",
+	["11g"] = "802.11g",
+	["11b"] = "802.11b",
+}
+local mode_label = mode_names[cur_hwmode] or (cur_hwmode ~= "" and cur_hwmode or "-")
+
+local band_names = { ["2.4G"] = "2.4 GHz", ["5G"] = "5 GHz", ["6G"] = "6 GHz" }
+local band_label = band_names[cur_band] or cur_band
+if band_label == "" and #freqlist > 0 then
+	local max_mhz = 0
+	for _, f in ipairs(freqlist) do
+		if (tonumber(f.mhz) or 0) > max_mhz then max_mhz = tonumber(f.mhz) or 0 end
+	end
+	if max_mhz <= 2484 then band_label = "2.4 GHz"
+	elseif max_mhz < 5925 then band_label = "5 GHz"
+	else band_label = "6 GHz" end
+end
+
+local widths = {}
+for k, v in pairs(htmodes) do
+	if v then widths[#widths + 1] = k end
+end
+if cur_htmode ~= "" and not htmodes[cur_htmode] then widths[#widths + 1] = cur_htmode end
+local order = { NOHT = 0, HT = 1, VHT = 2, HE = 3, EHT = 4 }
+local function width_label(w)
+	if w == "NOHT" then return w .. " (20 MHz)" end
+	local num = w:match("(%d+%+?%d*)$")
+	if num then return w .. " (" .. num .. " MHz)" end
+	return w
+end
+table.sort(widths, function(a, b)
+	local pa = a:match("^(%a+)") or ""
+	local pb = b:match("^(%a+)") or ""
+	local ra = (order[pa] or 9) * 100000 + (tonumber(a:match("(%d+)")) or 0) * 10 + (a:find("%+") and 1 or 0)
+	local rb = (order[pb] or 9) * 100000 + (tonumber(b:match("(%d+)")) or 0) * 10 + (b:find("%+") and 1 or 0)
+	if ra == rb then return a < b end
+	return ra < rb
+end)
+-%>
+<%+cbi/valueheader%>
+<% if freq_ok then %>
+<div class="cbi-value-description" style="margin:0 0 8px">
+	<%:Mode%>: <strong><%=pcdata(mode_label)%></strong><% if band_label ~= "" then %> · <%:Band%>: <strong><%=pcdata(band_label)%></strong><% end %>
+</div>
+<input type="hidden" name="<%=cbid%>.band" value="<%=pcdata(cur_hwmode)%>" />
+<div style="display:flex; flex-wrap:wrap; gap:10px 16px; align-items:flex-end">
+	<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--cb-text-2)">
+		<%:Channel%>
+		<select style="width:auto" id="<%=cbid%>.channel" name="<%=cbid%>.channel">
+			<option value="auto"<% if cur_channel == "auto" then %> selected="selected"<% end %>>auto</option>
+			<% for _, f in ipairs(freqlist) do
+				local ch = tostring(f.channel or "")
+				local mhz = tonumber(f.mhz) or 0
+				local sel = (cur_channel == ch)
+				if ch ~= "" then %>
+			<option value="<%=pcdata(ch)%>"<% if sel then %> selected="selected"<% end %><% if f.restricted and not sel then %> disabled="disabled"<% end %>><%=pcdata(ch .. " (" .. tostring(mhz) .. " MHz)" .. (f.restricted and not sel and (is_zh and " · 受限" or " · restricted") or ""))%></option>
+			<% end end %>
+			<% if cur_channel ~= "auto" and not cur_channel:match("^%d+$") then %>
+			<option value="<%=pcdata(cur_channel)%>" selected="selected"><%=pcdata(cur_channel)%></option>
+			<% end %>
+		</select>
+	</label>
+	<label style="display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--cb-text-2)">
+		<%:Width%>
+		<select style="width:auto" id="<%=cbid%>.htmode" name="<%=cbid%>.htmode">
+			<% local seen = {}
+			for _, w in ipairs(widths) do
+				if w ~= "" and not seen[w] then
+					seen[w] = true %>
+			<option value="<%=pcdata(w)%>"<% if w == cur_htmode then %> selected="selected"<% end %>><%=pcdata(width_label(w))%></option>
+			<% end end %>
+			<% if cur_htmode == "" and not seen[""] then %>
+			<option value="" selected="selected">-</option>
+			<% end %>
+		</select>
+	</label>
+</div>
+<% else %>
+<input type="hidden" name="<%=cbid%>.band" value="<%=pcdata(cur_hwmode)%>" />
+<input type="hidden" name="<%=cbid%>.channel" value="<%=pcdata(cur_channel)%>" />
+<input type="hidden" name="<%=cbid%>.htmode" value="<%=pcdata(cur_htmode)%>" />
+<div class="cbi-value-description">
+	<%:Mode%>: <strong><%=pcdata(mode_label)%></strong><% if band_label ~= "" then %> · <%:Band%>: <strong><%=pcdata(band_label)%></strong><% end %> ·
+	<%:Channel%>: <strong><%=pcdata(cur_channel)%></strong> ·
+	<%:Width%>: <strong><%=pcdata(cur_htmode ~= "" and cur_htmode or "-")%></strong>
+</div>
+<div class="cbi-value-description">
+	<%= is_zh and "当前无线驱动未向 LuCI 上报可用信道列表，此处射频模式、信道和频宽保持原配置不变。" or "This wireless driver does not report a channel list to LuCI, so the radio mode, channel and width are kept unchanged here." %>
+</div>
+<% end %>
+<%+cbi/valuefooter%>

@@ -1,0 +1,1618 @@
+<%#
+ Copyright 2010 Jo-Philipp Wich <jow@openwrt.org>
+ Licensed to the public under the Apache License 2.0.
+
+ Carbon 10086 — live load dashboard (private instance).
+ Replaces the legacy luci-bwc load SVG view with live KPI cards with
+ sparklines, a 3D ribbon trend stage (perspective floor grid, coloured
+ curtains + end columns, direct value pills, hover details), per-core
+ CPU breakdown and a compact system status panel.
+-%>
+<%
+local cores = 1
+local ok, nfs = pcall(require, "nixio.fs")
+if ok and nfs then
+	local ok2, text = pcall(nfs.readfile, "/proc/cpuinfo")
+	if ok2 and type(text) == "string" then
+		local n = 0
+		for line in text:gmatch("[^\r\n]+") do
+			if line:match("^processor%s*:") then n = n + 1 end
+		end
+		if n > 0 then cores = n end
+	end
+end
+-%>
+<%+header%>
+<style>
+#cb-load {
+	--cbl-l1: var(--cb-blue, #3b82f6);
+	--cbl-l5: var(--cb-green, #16a34a);
+	--cbl-l15: var(--cb-purple, #8b5cf6);
+	--cbl-cpu: var(--cb-orange, #e8870b);
+	--cbl-text-2: var(--cb-text-2, rgba(26, 31, 54, .62));
+	--cbl-solid: var(--cb-card-solid, #ffffff);
+}
+#cb-load .cbl-c1 { --cbl-accent: var(--cbl-l1); }
+#cb-load .cbl-c5 { --cbl-accent: var(--cbl-l5); }
+#cb-load .cbl-c15 { --cbl-accent: var(--cbl-l15); }
+#cb-load .cbl-ccpu { --cbl-accent: var(--cbl-cpu); }
+#cb-load .cbl-cards {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 12px;
+	margin: 14px 0;
+}
+#cb-load .cbl-card {
+	position: relative;
+	min-width: 0;
+	padding: 15px 16px 14px;
+	overflow: hidden;
+	background: var(--cbl-solid);
+	background:
+		radial-gradient(120px 86px at 100% 0%, color-mix(in srgb, var(--cbl-accent, #3b82f6) 18%, transparent) 0%, transparent 72%),
+		linear-gradient(155deg, color-mix(in srgb, var(--cbl-accent, #3b82f6) 12%, var(--cbl-solid)) 0%, var(--cbl-solid) 55%);
+	border: 1px solid var(--cb-sep, rgba(127, 127, 127, .16));
+	border-color: color-mix(in srgb, var(--cbl-accent, #3b82f6) 28%, transparent);
+	box-shadow: 0 12px 28px -22px color-mix(in srgb, var(--cbl-accent, #3b82f6) 70%, transparent);
+}
+#cb-load .cbl-card-top {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 20px;
+	margin-bottom: 6px;
+}
+#cb-load .cbl-dot {
+	display: inline-block;
+	flex: none;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--cbl-accent, var(--cb-blue, #3b82f6));
+}
+#cb-load .cbl-label {
+	min-width: 0;
+	font-size: 12.5px;
+	font-weight: 600;
+	color: var(--cbl-text-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#cb-load .cbl-pill {
+	margin-left: auto;
+	flex: none;
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1.65;
+	white-space: nowrap;
+	color: var(--cbl-text-2);
+	background: var(--cb-fill-2, rgba(127, 127, 127, .09));
+	transition: color .2s ease, background-color .2s ease;
+}
+#cb-load .cbl-pill:empty { display: none; }
+#cb-load .cbl-pill[data-level="low"] { color: var(--cb-green, #16a34a); background: var(--cb-green-t, rgba(22, 163, 74, .13)); }
+#cb-load .cbl-pill[data-level="mid"] { color: var(--cb-orange, #e8870b); background: var(--cb-orange-t, rgba(232, 135, 11, .14)); }
+#cb-load .cbl-pill[data-level="high"] { color: var(--cb-red, #e5484d); background: var(--cb-red-t, rgba(229, 72, 77, .13)); }
+#cb-load .cbl-value-row {
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 6px;
+}
+#cb-load .cbl-value {
+	display: flex;
+	align-items: baseline;
+	gap: 2px;
+	font-size: 30px;
+	font-weight: 750;
+	line-height: 1.12;
+	letter-spacing: -.5px;
+	font-variant-numeric: tabular-nums;
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-value small {
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0;
+	color: var(--cbl-text-2);
+}
+#cb-load .cbl-spark {
+	flex: none;
+	width: 78px;
+	height: 30px;
+	margin-bottom: 2px;
+	color: var(--cbl-accent, var(--cb-blue, #3b82f6));
+	overflow: visible;
+}
+#cb-load .cbl-spark-line {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+#cb-load .cbl-spark-area {
+	fill: currentColor;
+	opacity: .13;
+	stroke: none;
+}
+#cb-load .cbl-sub {
+	margin-top: 5px;
+	font-size: 12px;
+	color: var(--cbl-text-2);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+#cb-load .cbl-track {
+	height: 4px;
+	margin-top: 10px;
+	border-radius: 999px;
+	background: var(--cb-fill-2, rgba(127, 127, 127, .09));
+	overflow: hidden;
+}
+#cb-load .cbl-track > i {
+	display: block;
+	width: 0%;
+	height: 100%;
+	border-radius: inherit;
+	background: var(--cbl-accent, var(--cb-blue, #3b82f6));
+	transition: width .55s cubic-bezier(.22, .8, .3, 1);
+}
+#cb-load .cbl-chart {
+	margin-top: 0;
+	padding: 17px 20px 10px;
+}
+#cb-load .cbl-chart-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 10px 18px;
+}
+#cb-load .cbl-chart-title {
+	font-size: 15.5px;
+	font-weight: 700;
+	line-height: 1.25;
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-chart-sub {
+	margin-top: 3px;
+	font-size: 12px;
+	color: var(--cbl-text-2);
+}
+#cb-load .cbl-tools {
+	margin-left: auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+}
+#cb-load .cbl-legend {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 14px;
+}
+#cb-load .cbl-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 2px 10px 2px 8px;
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--cbl-accent, #3b82f6) 11%, transparent);
+	font-size: 12px;
+	color: var(--cbl-text-2);
+	white-space: nowrap;
+}
+#cb-load .cbl-chip b {
+	font-size: 13px;
+	font-weight: 700;
+	color: var(--cb-text, #1a1f36);
+	font-variant-numeric: tabular-nums;
+}
+#cb-load .cbl-pause {
+	appearance: none;
+	margin: 0;
+	padding: 4px 12px;
+	border: 1px solid var(--cb-border-strong, rgba(127, 127, 127, .28));
+	border-radius: 999px;
+	background: transparent;
+	color: var(--cbl-text-2);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	line-height: 1.5;
+	cursor: pointer;
+	transition: background-color .15s ease, color .15s ease, border-color .15s ease;
+}
+#cb-load .cbl-pause:hover {
+	background: var(--cb-fill-2, rgba(127, 127, 127, .09));
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-pause:focus-visible { outline: 2px solid var(--cb-accent, #4f5bea); outline-offset: 2px; }
+#cb-load .cbl-canvas-wrap {
+	position: relative;
+	height: 300px;
+	margin-top: 4px;
+	touch-action: pan-y;
+}
+#cb-load .cbl-canvas-wrap canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+	cursor: crosshair;
+}
+#cb-load .cbl-tip {
+	position: absolute;
+	z-index: 3;
+	left: 0;
+	top: 0;
+	min-width: 172px;
+	padding: 9px 11px 8px;
+	border-radius: 12px;
+	background: var(--cbl-solid);
+	border: 1px solid var(--cb-border-strong, rgba(127, 127, 127, .2));
+	box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .28);
+	color: var(--cb-text, #1a1f36);
+	font-size: 12px;
+	line-height: 1.45;
+	pointer-events: none;
+}
+#cb-load .cbl-tip[hidden] { display: none; }
+#cb-load .cbl-tip-head {
+	margin-bottom: 5px;
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--cbl-text-2);
+	white-space: nowrap;
+	font-variant-numeric: tabular-nums;
+}
+#cb-load .cbl-tip-row {
+	display: grid;
+	grid-template-columns: 8px 1fr auto auto;
+	align-items: center;
+	gap: 2px 8px;
+	padding: 1px 0;
+}
+#cb-load .cbl-tip-row .cbl-dot { width: 7px; height: 7px; }
+#cb-load .cbl-tip-row span { color: var(--cbl-text-2); white-space: nowrap; }
+#cb-load .cbl-tip-row b {
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-tip-row small {
+	min-width: 32px;
+	text-align: right;
+	font-size: 11px;
+	color: var(--cbl-text-2);
+	font-variant-numeric: tabular-nums;
+}
+#cb-load .cbl-lower {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+	gap: 14px;
+	margin-top: 14px;
+	align-items: stretch;
+}
+#cb-load .cbl-panel { min-width: 0; padding: 16px 18px 14px; }
+#cb-load .cbl-panel-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 6px 12px;
+	margin-bottom: 13px;
+}
+#cb-load .cbl-panel-title {
+	font-size: 14.5px;
+	font-weight: 700;
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-panel-sub { font-size: 12px; color: var(--cbl-text-2); }
+#cb-load .cbl-panel-legend {
+	margin-left: auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 11px;
+	font-size: 11.5px;
+	color: var(--cbl-text-2);
+}
+#cb-load .cbl-panel-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	white-space: nowrap;
+}
+#cb-load .cbl-legend-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 2px;
+	flex: none;
+}
+#cb-load .cbl-dot-l1, #cb-load .cbl-dot-apps { background: var(--cbl-l1); }
+#cb-load .cbl-dot-l5 { background: var(--cbl-l5); }
+#cb-load .cbl-dot-l15, #cb-load .cbl-dot-kernel { background: var(--cbl-l15); }
+#cb-load .cbl-dot-irq { background: var(--cbl-cpu); }
+#cb-load .cbl-core-rows { display: flex; flex-direction: column; gap: 11px; }
+#cb-load .cbl-core-row {
+	display: grid;
+	grid-template-columns: 56px minmax(0, 1fr) 42px;
+	align-items: center;
+	gap: 10px;
+}
+#cb-load .cbl-core-name {
+	font-size: 12px;
+	color: var(--cbl-text-2);
+	white-space: nowrap;
+}
+#cb-load .cbl-core-track {
+	display: flex;
+	height: 9px;
+	border-radius: 999px;
+	background: var(--cb-fill-2, rgba(127, 127, 127, .09));
+	overflow: hidden;
+}
+#cb-load .cbl-core-track i {
+	display: block;
+	width: 0%;
+	height: 100%;
+	transition: width .55s cubic-bezier(.22, .8, .3, 1);
+}
+#cb-load .cbl-seg-apps { background: var(--cbl-l1); }
+#cb-load .cbl-seg-kernel { background: var(--cbl-l15); }
+#cb-load .cbl-seg-irq { background: var(--cbl-cpu); }
+#cb-load .cbl-core-pct {
+	font-size: 12.5px;
+	font-weight: 600;
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-empty {
+	padding: 12px 0 10px;
+	font-size: 12.5px;
+	color: var(--cbl-text-2);
+}
+#cb-load .cbl-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 12.5px;
+}
+#cb-load .cbl-table th {
+	padding: 0 0 8px;
+	border-bottom: 1px solid var(--cb-sep, rgba(127, 127, 127, .15));
+	font-size: 11.5px;
+	font-weight: 600;
+	text-align: right;
+	color: var(--cbl-text-2);
+	white-space: nowrap;
+}
+#cb-load .cbl-table td {
+	padding: 9px 0;
+	border-bottom: 1px solid var(--cb-sep, rgba(127, 127, 127, .15));
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+	color: var(--cb-text, #1a1f36);
+}
+#cb-load .cbl-table tr:last-child td { padding-bottom: 2px; border-bottom: 0; }
+#cb-load .cbl-table th:first-child,
+#cb-load .cbl-table td:first-child { text-align: left; }
+#cb-load .cbl-table td:first-child { color: var(--cbl-text-2); }
+#cb-load .cbl-table th + th,
+#cb-load .cbl-table td + td { padding-left: 12px; }
+#cb-load .cbl-tname {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	white-space: nowrap;
+}
+#cb-load .cbl-sys-rows { display: flex; flex-direction: column; gap: 13px; }
+#cb-load .cbl-sys-row { min-width: 0; }
+#cb-load .cbl-sys-line {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 10px;
+}
+#cb-load .cbl-sys-name { font-size: 12px; color: var(--cbl-text-2); white-space: nowrap; }
+#cb-load .cbl-sys-val {
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--cb-text, #1a1f36);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+#cb-load .cbl-sys-track {
+	height: 6px;
+	margin-top: 7px;
+	border-radius: 999px;
+	background: var(--cb-fill-2, rgba(127, 127, 127, .09));
+	overflow: hidden;
+}
+#cb-load .cbl-sys-track i {
+	display: block;
+	width: 0%;
+	height: 100%;
+	border-radius: inherit;
+	transition: width .55s cubic-bezier(.22, .8, .3, 1), background-color .3s ease;
+}
+#cb-load .cbl-sys-mem { background: var(--cbl-l1); }
+#cb-load .cbl-temp-ok { background: var(--cb-green, #16a34a); }
+#cb-load .cbl-temp-warm { background: var(--cb-orange, #e8870b); }
+#cb-load .cbl-temp-hot { background: var(--cb-red, #e5484d); }
+#cb-load .cbl-sys-note {
+	margin-top: 5px;
+	font-size: 11.5px;
+	color: var(--cbl-text-2);
+	font-variant-numeric: tabular-nums;
+}
+@media (max-width: 1000px) {
+	#cb-load .cbl-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+	#cb-load .cbl-cards { gap: 10px; }
+	#cb-load .cbl-card { padding: 13px 13px 12px; }
+	#cb-load .cbl-value { font-size: 25px; }
+	#cb-load .cbl-spark { width: 60px; height: 26px; }
+	#cb-load .cbl-chart { padding: 15px 12px 8px; }
+	#cb-load .cbl-tools { width: 100%; margin-left: 0; }
+	#cb-load .cbl-canvas-wrap { height: 250px; }
+	#cb-load .cbl-lower { grid-template-columns: 1fr; }
+}
+</style>
+<div class="cbi-map" id="cb-load">
+	<h2 name="content" data-t="Realtime Load"><%:Realtime Load%></h2>
+	<div class="cbi-map-descr" data-t="Live CPU usage and 1/5/15-minute load averages, updated every 2 seconds."><%:Live CPU usage and 1/5/15-minute load averages, updated every 2 seconds.%></div>
+
+	<div class="cbl-cards">
+		<div class="cb-card cbl-card cbl-ccpu">
+			<div class="cbl-card-top">
+				<i class="cbl-dot"></i>
+				<span class="cbl-label" data-t="CPU usage"><%:CPU usage%></span>
+				<span class="cbl-pill" id="cbl-cpu-pill"></span>
+			</div>
+			<div class="cbl-value-row">
+				<div class="cbl-value"><span id="cbl-cpu-value">—</span><small>%</small></div>
+				<svg class="cbl-spark" id="cbl-spark-cpu" viewBox="0 0 84 30" preserveAspectRatio="none" aria-hidden="true"><path class="cbl-spark-area"/><path class="cbl-spark-line"/></svg>
+			</div>
+			<div class="cbl-sub" id="cbl-cpu-sub">—</div>
+			<div class="cbl-track"><i id="cbl-cpu-bar"></i></div>
+		</div>
+
+		<div class="cb-card cbl-card cbl-c1">
+			<div class="cbl-card-top">
+				<i class="cbl-dot"></i>
+				<span class="cbl-label" data-t="1 minute load"><%:1 minute load%></span>
+				<span class="cbl-pill" id="cbl-l1-pill"></span>
+			</div>
+			<div class="cbl-value-row">
+				<div class="cbl-value"><span id="cbl-l1-val">—</span></div>
+				<svg class="cbl-spark" id="cbl-spark-l1" viewBox="0 0 84 30" preserveAspectRatio="none" aria-hidden="true"><path class="cbl-spark-area"/><path class="cbl-spark-line"/></svg>
+			</div>
+			<div class="cbl-sub" id="cbl-l1-sub">—</div>
+			<div class="cbl-track"><i id="cbl-l1-bar"></i></div>
+		</div>
+
+		<div class="cb-card cbl-card cbl-c5">
+			<div class="cbl-card-top">
+				<i class="cbl-dot"></i>
+				<span class="cbl-label" data-t="5 minute load"><%:5 minute load%></span>
+				<span class="cbl-pill" id="cbl-l5-pill"></span>
+			</div>
+			<div class="cbl-value-row">
+				<div class="cbl-value"><span id="cbl-l5-val">—</span></div>
+				<svg class="cbl-spark" id="cbl-spark-l5" viewBox="0 0 84 30" preserveAspectRatio="none" aria-hidden="true"><path class="cbl-spark-area"/><path class="cbl-spark-line"/></svg>
+			</div>
+			<div class="cbl-sub" id="cbl-l5-sub">—</div>
+			<div class="cbl-track"><i id="cbl-l5-bar"></i></div>
+		</div>
+
+		<div class="cb-card cbl-card cbl-c15">
+			<div class="cbl-card-top">
+				<i class="cbl-dot"></i>
+				<span class="cbl-label" data-t="15 minute load"><%:15 minute load%></span>
+				<span class="cbl-pill" id="cbl-l15-pill"></span>
+			</div>
+			<div class="cbl-value-row">
+				<div class="cbl-value"><span id="cbl-l15-val">—</span></div>
+				<svg class="cbl-spark" id="cbl-spark-l15" viewBox="0 0 84 30" preserveAspectRatio="none" aria-hidden="true"><path class="cbl-spark-area"/><path class="cbl-spark-line"/></svg>
+			</div>
+			<div class="cbl-sub" id="cbl-l15-sub">—</div>
+			<div class="cbl-track"><i id="cbl-l15-bar"></i></div>
+		</div>
+	</div>
+
+	<div class="cb-card cbl-chart">
+		<div class="cbl-chart-head">
+			<div>
+				<div class="cbl-chart-title" data-t="Load trend"><%:Load trend%></div>
+				<div class="cbl-chart-sub" data-t="Last 60 seconds · 1 s samples · hover for details"><%:Last 60 seconds · 1 s samples · hover for details%></div>
+			</div>
+			<div class="cbl-tools">
+				<div class="cbl-legend">
+					<span class="cbl-chip cbl-c1"><i class="cbl-dot"></i><span data-t="1 minute"><%:1 minute%></span><b id="cbl-leg-l1">—</b></span>
+					<span class="cbl-chip cbl-c5"><i class="cbl-dot"></i><span data-t="5 minutes"><%:5 minutes%></span><b id="cbl-leg-l5">—</b></span>
+					<span class="cbl-chip cbl-c15"><i class="cbl-dot"></i><span data-t="15 minutes"><%:15 minutes%></span><b id="cbl-leg-l15">—</b></span>
+				</div>
+				<button type="button" class="cbl-pause" id="cbl-pause" aria-pressed="false" data-t="Pause"><%:Pause%></button>
+			</div>
+		</div>
+		<div class="cbl-canvas-wrap">
+			<canvas id="cbl-canvas" role="img"></canvas>
+			<div class="cbl-tip" id="cbl-tip" hidden>
+				<div class="cbl-tip-head" id="cbl-tip-when"></div>
+				<div class="cbl-tip-row cbl-c1"><i class="cbl-dot"></i><span data-t="1 minute"><%:1 minute%></span><b id="cbl-tip-l1">—</b><small id="cbl-tip-l1-pct"></small></div>
+				<div class="cbl-tip-row cbl-c5"><i class="cbl-dot"></i><span data-t="5 minutes"><%:5 minutes%></span><b id="cbl-tip-l5">—</b><small id="cbl-tip-l5-pct"></small></div>
+				<div class="cbl-tip-row cbl-c15"><i class="cbl-dot"></i><span data-t="15 minutes"><%:15 minutes%></span><b id="cbl-tip-l15">—</b><small id="cbl-tip-l15-pct"></small></div>
+			</div>
+		</div>
+	</div>
+
+	<div class="cbl-lower">
+		<div class="cb-card cbl-panel">
+			<div class="cbl-panel-head">
+				<div class="cbl-panel-title" data-t="What each core is busy with"><%:What each core is busy with%></div>
+				<div class="cbl-panel-legend">
+					<span><i class="cbl-legend-dot cbl-dot-apps"></i><span data-t="User"><%:User%></span></span>
+					<span><i class="cbl-legend-dot cbl-dot-kernel"></i><span data-t="Kernel"><%:Kernel%></span></span>
+					<span><i class="cbl-legend-dot cbl-dot-irq"></i><span data-t="Interrupts"><%:Interrupts%></span></span>
+				</div>
+			</div>
+			<div class="cbl-core-rows" id="cbl-core-rows"><div class="cbl-empty" data-t="Sampling…"><%:Sampling…%></div></div>
+		</div>
+
+		<div class="cb-card cbl-panel">
+			<div class="cbl-panel-head">
+				<div class="cbl-panel-title" data-t="Window summary"><%:Window summary%></div>
+				<div class="cbl-panel-sub" data-t="Last 60 seconds"><%:Last 60 seconds%></div>
+			</div>
+			<table class="cbl-table">
+				<thead>
+					<tr>
+						<th data-t="Metric"><%:Metric%></th>
+						<th data-t="Current"><%:Current%></th>
+						<th data-t="Average"><%:Average%></th>
+						<th data-t="Peak"><%:Peak%></th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr>
+						<td><span class="cbl-tname"><i class="cbl-legend-dot cbl-dot-l1"></i><span data-t="1 minute"><%:1 minute%></span></span></td>
+						<td id="cbl-st-l1-cur">—</td><td id="cbl-st-l1-avg">—</td><td id="cbl-st-l1-peak">—</td>
+					</tr>
+					<tr>
+						<td><span class="cbl-tname"><i class="cbl-legend-dot cbl-dot-l5"></i><span data-t="5 minutes"><%:5 minutes%></span></span></td>
+						<td id="cbl-st-l5-cur">—</td><td id="cbl-st-l5-avg">—</td><td id="cbl-st-l5-peak">—</td>
+					</tr>
+					<tr>
+						<td><span class="cbl-tname"><i class="cbl-legend-dot cbl-dot-l15"></i><span data-t="15 minutes"><%:15 minutes%></span></span></td>
+						<td id="cbl-st-l15-cur">—</td><td id="cbl-st-l15-avg">—</td><td id="cbl-st-l15-peak">—</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<div class="cb-card cbl-panel">
+			<div class="cbl-panel-head">
+				<div class="cbl-panel-title" data-t="System status"><%:System status%></div>
+			</div>
+			<div class="cbl-sys-rows">
+				<div class="cbl-sys-line">
+					<span class="cbl-sys-name" data-t="Uptime"><%:Uptime%></span>
+					<span class="cbl-sys-val" id="cbl-sys-uptime">—</span>
+				</div>
+				<div class="cbl-sys-row">
+					<div class="cbl-sys-line">
+						<span class="cbl-sys-name" data-t="Memory"><%:Memory%></span>
+						<span class="cbl-sys-val" id="cbl-sys-mem-val">—</span>
+					</div>
+					<div class="cbl-sys-track"><i class="cbl-sys-mem" id="cbl-sys-mem-bar"></i></div>
+					<div class="cbl-sys-note" id="cbl-sys-mem-note">—</div>
+				</div>
+				<div class="cbl-sys-row">
+					<div class="cbl-sys-line">
+						<span class="cbl-sys-name" data-t="CPU temperature"><%:CPU temperature%></span>
+						<span class="cbl-sys-val" id="cbl-sys-temp-val">—</span>
+					</div>
+					<div class="cbl-sys-track"><i class="cbl-temp-ok" id="cbl-sys-temp-bar"></i></div>
+					<div class="cbl-sys-note" id="cbl-sys-temp-note">—</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<script>
+(function () {
+	'use strict';
+	var t = function (s) { return (window.Carbon && typeof Carbon.t === 'function') ? Carbon.t(s) : s; };
+	var tf = function (s, a, b) {
+		var i = 0, vals = [a, b];
+		return t(s).replace(/%[ds]/g, function () { var v = vals[i]; i++; return v == null ? '' : String(v); });
+	};
+	var root = document.getElementById('cb-load');
+	if (!root) return;
+	root.querySelectorAll('[data-t]').forEach(function (n) { n.textContent = t(n.getAttribute('data-t')); });
+
+	var CORES = Math.max(1, <%=cores%>);
+	var WIN = 60;
+	var API_LOAD = '<%=build_url("admin/status/realtime/load_status")%>';
+	var API_CPU = '/cgi-bin/luci/carbon-api/cpu-stat';
+	var API_INFO = '/cgi-bin/luci/carbon-api/info';
+	var API_TEMP = '/cgi-bin/luci/carbon-api/temperatures';
+	var el = function (id) { return document.getElementById(id); };
+	var clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+	var clamp01 = function (v) { return v < 0 ? 0 : (v > 1 ? 1 : v); };
+	var PI2 = Math.PI * 2;
+
+	/* ---------- theme colors ---------- */
+	function parseColor(str) {
+		var s = String(str || '').trim();
+		var m = /^rgba?\(([^)]+)\)$/i.exec(s);
+		if (m) {
+			var p = m[1].split(',').map(function (x) { return parseFloat(x); });
+			if (p.length >= 3 && isFinite(p[0]) && isFinite(p[1]) && isFinite(p[2])) {
+				return { r: Math.round(p[0]), g: Math.round(p[1]), b: Math.round(p[2]), a: (p.length > 3 && isFinite(p[3])) ? p[3] : 1 };
+			}
+			return null;
+		}
+		var h = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+		if (h) {
+			var v = h[1];
+			if (v.length === 3) v = v.charAt(0) + v.charAt(0) + v.charAt(1) + v.charAt(1) + v.charAt(2) + v.charAt(2);
+			return { r: parseInt(v.slice(0, 2), 16), g: parseInt(v.slice(2, 4), 16), b: parseInt(v.slice(4, 6), 16), a: 1 };
+		}
+		return null;
+	}
+	function readToken(name, fallback) {
+		var s = document.createElement('span');
+		s.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:0;height:0;visibility:hidden;pointer-events:none;';
+		s.style.color = fallback;
+		s.style.color = 'var(' + name + ', ' + fallback + ')';
+		document.body.appendChild(s);
+		var c = parseColor(getComputedStyle(s).color);
+		if (s.parentNode) s.parentNode.removeChild(s);
+		return c || parseColor(fallback) || { r: 128, g: 128, b: 128, a: 1 };
+	}
+	function rgb(c) { return 'rgb(' + c.r + ',' + c.g + ',' + c.b + ')'; }
+	function rgba(c, a) {
+		var alpha = Math.max(0, Math.min(1, a * (c.a == null ? 1 : c.a)));
+		return 'rgba(' + c.r + ',' + c.g + ',' + c.b + ',' + alpha + ')';
+	}
+	var theme = null;
+	function readTheme() {
+		if (theme) return theme;
+		var rootCS = getComputedStyle(document.documentElement);
+		var bodyFont = '';
+		try { bodyFont = getComputedStyle(document.body).fontFamily || ''; } catch (e) {}
+		theme = {
+			blue: readToken('--cb-blue', '#3b82f6'),
+			green: readToken('--cb-green', '#16a34a'),
+			purple: readToken('--cb-purple', '#8b5cf6'),
+			orange: readToken('--cb-orange', '#e8870b'),
+			text: readToken('--cb-text', '#1a1f36'),
+			text2: readToken('--cb-text-2', 'rgba(26,31,54,.62)'),
+			surface: readToken('--cb-card-solid', '#ffffff'),
+			font: (rootCS.getPropertyValue('--cb-font') || '').trim() || bodyFont || 'sans-serif',
+			dark: document.documentElement.getAttribute('data-darkmode') === 'true'
+		};
+		return theme;
+	}
+	if (window.MutationObserver) {
+		new MutationObserver(function () { theme = null; }).observe(document.documentElement, {
+			attributes: true, attributeFilter: ['data-darkmode', 'data-appearance']
+		});
+	}
+
+	/* ---------- helpers ---------- */
+	function setText(id, txt) { var n = el(id); if (n) n.textContent = txt; }
+	function fetchJSON(url) {
+		return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.json();
+		});
+	}
+	function pad2(n) { return (n < 10 ? '0' : '') + n; }
+	function clockOf(ts) {
+		var d = new Date(Math.round(ts * 1000));
+		return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+	}
+
+	/* ---------- load samples ---------- */
+	var samples = [];
+	var sampleByT = {};
+	var clockOffset = null;
+	var lastLatestTs = 0;
+	var loadFailed = false;
+	var chartScale = { top: 1, step: 0.25, dec: 2 };
+
+	function mergeSamples(rows) {
+		if (!Array.isArray(rows)) return false;
+		var changed = false;
+		for (var i = 0; i < rows.length; i++) {
+			var row = rows[i];
+			if (!Array.isArray(row) || row.length < 4) continue;
+			var ts = Number(row[0]), l1 = Number(row[1]), l5 = Number(row[2]), l15 = Number(row[3]);
+			if (!isFinite(ts) || !isFinite(l1) || !isFinite(l5) || !isFinite(l15) || ts <= 0) continue;
+			if (sampleByT[ts]) continue;
+			sampleByT[ts] = { t: ts, l1: l1 / 100, l5: l5 / 100, l15: l15 / 100 };
+			changed = true;
+		}
+		if (!changed) return false;
+		samples = Object.keys(sampleByT).map(function (k) { return sampleByT[k]; }).sort(function (a, b) { return a.t - b.t; });
+		var newest = samples[samples.length - 1].t;
+		var cut = newest - 240;
+		while (samples.length && samples[0].t < cut) {
+			delete sampleByT[samples[0].t];
+			samples.shift();
+		}
+		return true;
+	}
+
+	var STEPS = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 2.5, 5, 10, 20];
+	function updateScale(latest) {
+		if (!latest) return;
+		var minT = latest.t - WIN;
+		var maxV = 0;
+		for (var i = 0; i < samples.length; i++) {
+			var s = samples[i];
+			if (s.t < minT) continue;
+			if (s.l1 > maxV) maxV = s.l1;
+			if (s.l5 > maxV) maxV = s.l5;
+			if (s.l15 > maxV) maxV = s.l15;
+		}
+		var raw = Math.max(maxV * 1.12, 0.2) / 4;
+		var step = STEPS[STEPS.length - 1];
+		for (var j = 0; j < STEPS.length; j++) {
+			if (STEPS[j] >= raw - 1e-9) { step = STEPS[j]; break; }
+		}
+		var ss = String(step);
+		chartScale = {
+			top: step * 4,
+			step: step,
+			dec: ss.indexOf('.') >= 0 ? ss.split('.')[1].length : 0
+		};
+	}
+
+	function valAt(time, key) {
+		if (!samples.length) return 0;
+		if (time <= samples[0].t) return samples[0][key];
+		var last = samples[samples.length - 1];
+		if (time >= last.t) return last[key];
+		var lo = 0, hi = samples.length - 1;
+		while (hi - lo > 1) {
+			var mid = (lo + hi) >> 1;
+			if (samples[mid].t <= time) lo = mid; else hi = mid;
+		}
+		var a = samples[lo], b = samples[hi];
+		var span = b.t - a.t;
+		if (span <= 0) return b[key];
+		var f = (time - a.t) / span;
+		f = f * f * (3 - 2 * f);
+		return a[key] * (1 - f) + b[key] * f;
+	}
+
+	/* ---------- sparklines ---------- */
+	function sparkPaths(points, maxV) {
+		if (!points || points.length < 2) return null;
+		var n = points.length, top = Math.max(maxV || 0, 0.0001);
+		var coords = [], i;
+		for (i = 0; i < n; i++) {
+			var x = 2 + (i / (n - 1)) * 80;
+			var y = 27 - clamp01(points[i] / top) * 23;
+			coords.push(x.toFixed(1) + ',' + y.toFixed(1));
+		}
+		var line = 'M' + coords.join('L');
+		var area = 'M' + (2).toFixed(1) + ',29L' + coords.join('L') + 'L' + (82).toFixed(1) + ',29Z';
+		return { line: line, area: area };
+	}
+	function drawSpark(id, points, maxV) {
+		var svg = el(id);
+		if (!svg) return;
+		var line = svg.querySelector('.cbl-spark-line');
+		var area = svg.querySelector('.cbl-spark-area');
+		var p = sparkPaths(points, maxV);
+		if (!line || !area) return;
+		line.setAttribute('d', p ? p.line : '');
+		area.setAttribute('d', p ? p.area : '');
+	}
+
+	function setLevel(pill, pct, isCpu) {
+		if (!pill) return;
+		var mid = isCpu ? 70 : 50;
+		var high = isCpu ? 90 : 100;
+		var level = pct < mid ? 'low' : (pct < high ? 'mid' : 'high');
+		pill.setAttribute('data-level', level);
+		pill.textContent = t(level === 'low' ? 'Light load' : (level === 'mid' ? 'Moderate load' : 'Heavy load'));
+	}
+
+	function updateLoadUI() {
+		var latest = samples.length ? samples[samples.length - 1] : null;
+		if (!latest) return;
+		updateScale(latest);
+		var keys = ['l1', 'l5', 'l15'];
+		var minT = latest.t - WIN;
+		keys.forEach(function (key) {
+			var v = latest[key];
+			var pct = (v / CORES) * 100;
+			setText('cbl-' + key + '-val', v.toFixed(2));
+			setText('cbl-' + key + '-sub', Math.round(pct) + '% · ' + t('%d cores').replace('%d', CORES));
+			setText('cbl-leg-' + key, v.toFixed(2));
+			var bar = el('cbl-' + key + '-bar');
+			if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+			setLevel(el('cbl-' + key + '-pill'), pct, false);
+
+			var sum = 0, count = 0, peak = 0;
+			for (var i = 0; i < samples.length; i++) {
+				var s = samples[i];
+				if (s.t < minT) continue;
+				sum += s[key]; count++;
+				if (s[key] > peak) peak = s[key];
+			}
+			if (!count) { sum = v; count = 1; peak = v; }
+			setText('cbl-st-' + key + '-cur', v.toFixed(2));
+			setText('cbl-st-' + key + '-avg', (sum / count).toFixed(2));
+			setText('cbl-st-' + key + '-peak', peak.toFixed(2));
+
+			var spark = [];
+			for (var j = 0; j < 32; j++) spark.push(valAt(minT + (j / 31) * WIN, key));
+			drawSpark('cbl-spark-' + key, spark, chartScale.top);
+		});
+	}
+
+	/* ---------- CPU usage from /proc/stat ---------- */
+	var cpuTimer = 0, cpuBusy = false, cpuPrev = null, cpuRowsBuilt = 0, cpuHist = [];
+
+	function parseProcStat(text) {
+		var out = { total: null, cores: [] };
+		String(text || '').split(/\r?\n/).forEach(function (line) {
+			var m = /^(cpu\d*)\s+(.*)$/.exec(line);
+			if (!m) return;
+			var vals = m[2].trim().split(/\s+/).map(Number);
+			if (m[1] === 'cpu') out.total = vals;
+			else out.cores.push({ name: m[1], vals: vals });
+		});
+		return out;
+	}
+	function cpuShare(a, b) {
+		if (!a || !b) return null;
+		var total = 0, d = [];
+		for (var i = 0; i < 8; i++) {
+			var v = (Number(b[i]) || 0) - (Number(a[i]) || 0);
+			if (!(v > 0)) v = 0;
+			d[i] = v;
+			total += v;
+		}
+		if (total <= 0) return null;
+		var idle = d[3] + d[4];
+		return {
+			total: total,
+			pct: Math.max(0, Math.min(100, (total - idle) / total * 100)),
+			apps: d[0] + d[1],
+			kernel: d[2] + (d[7] || 0),
+			irq: d[5] + d[6]
+		};
+	}
+	function updateCpuUI(res) {
+		if (!res || !res.total) return;
+		var pct = res.total.pct;
+		cpuHist.push(pct);
+		if (cpuHist.length > 40) cpuHist.shift();
+		var maxHist = 10;
+		for (var h = 0; h < cpuHist.length; h++) if (cpuHist[h] > maxHist) maxHist = cpuHist[h];
+		drawSpark('cbl-spark-cpu', cpuHist, maxHist * 1.2);
+
+		setText('cbl-cpu-value', String(Math.round(pct)));
+		var bar = el('cbl-cpu-bar');
+		if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+		setLevel(el('cbl-cpu-pill'), pct, true);
+
+		var cores = res.cores.filter(function (c) { return !!c; });
+		var maxCore = 0;
+		cores.forEach(function (c) { if (c.pct > maxCore) maxCore = c.pct; });
+		setText('cbl-cpu-sub', t('%d cores').replace('%d', CORES) + ' · ' + t('busiest %s').replace('%s', Math.round(maxCore) + '%'));
+
+		var rowsEl = el('cbl-core-rows');
+		if (!rowsEl) return;
+		if (!cpuRowsBuilt) {
+			rowsEl.innerHTML = '';
+			cores.forEach(function (c, i) {
+				var row = document.createElement('div');
+				row.className = 'cbl-core-row';
+				var name = document.createElement('span');
+				name.className = 'cbl-core-name';
+				name.textContent = t('Core %d').replace('%d', i + 1);
+				var track = document.createElement('div');
+				track.className = 'cbl-core-track';
+				['cbl-seg-apps', 'cbl-seg-kernel', 'cbl-seg-irq'].forEach(function (cls) {
+					var seg = document.createElement('i');
+					seg.className = cls;
+					track.appendChild(seg);
+				});
+				var p = document.createElement('span');
+				p.className = 'cbl-core-pct';
+				row.appendChild(name);
+				row.appendChild(track);
+				row.appendChild(p);
+				rowsEl.appendChild(row);
+			});
+			cpuRowsBuilt = cores.length;
+			if (!cores.length) {
+				var empty = document.createElement('div');
+				empty.className = 'cbl-empty';
+				empty.textContent = t('Sampling…');
+				rowsEl.appendChild(empty);
+			}
+		}
+		var rows = rowsEl.querySelectorAll('.cbl-core-row');
+		cores.forEach(function (c, i) {
+			if (!rows[i]) return;
+			var segs = rows[i].querySelectorAll('.cbl-core-track i');
+			var scale = c.total > 0 ? 100 / c.total : 0;
+			var appsPct = c.apps * scale, kernelPct = c.kernel * scale, irqPct = c.irq * scale;
+			if (segs[0]) segs[0].style.width = appsPct.toFixed(2) + '%';
+			if (segs[1]) segs[1].style.width = kernelPct.toFixed(2) + '%';
+			if (segs[2]) segs[2].style.width = irqPct.toFixed(2) + '%';
+			var p = rows[i].querySelector('.cbl-core-pct');
+			if (p) p.textContent = Math.round(c.pct) + '%';
+			rows[i].setAttribute('title', t('User') + ' ' + Math.round(appsPct) + '% · ' + t('Kernel') + ' ' + Math.round(kernelPct) + '% · ' + t('Interrupts') + ' ' + Math.round(irqPct) + '%');
+		});
+	}
+	function pollCpu() {
+		if (cpuBusy) return Promise.resolve();
+		cpuBusy = true;
+		return fetch(API_CPU, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+			if (!r.ok) throw new Error('HTTP ' + r.status);
+			return r.json();
+		}).then(function (text) {
+			var cur = parseProcStat(text);
+			if (cpuPrev) {
+				var cores = [];
+				for (var i = 0; i < cur.cores.length; i++) {
+					var prevCore = cpuPrev.cores[i];
+					cores.push(prevCore ? cpuShare(prevCore.vals, cur.cores[i].vals) : null);
+				}
+				updateCpuUI({ total: cpuShare(cpuPrev.total, cur.total), cores: cores });
+			}
+			cpuPrev = cur;
+		}).catch(function () { /* keep last reading */ }).then(function () { cpuBusy = false; });
+	}
+	function loopCpu(delay) {
+		cpuTimer = window.setTimeout(function () {
+			pollCpu().then(function () { loopCpu(2000); });
+		}, delay);
+	}
+
+	/* ---------- load polling ---------- */
+	var loadBusy = false;
+	function pollLoad() {
+		if (loadBusy) return Promise.resolve();
+		loadBusy = true;
+		return fetchJSON(API_LOAD).then(function (rows) {
+			loadFailed = false;
+			mergeSamples(rows);
+			if (samples.length) {
+				var latest = samples[samples.length - 1];
+				var perfNow = performance.now() / 1000;
+				if (clockOffset === null) {
+					clockOffset = latest.t - perfNow;
+				} else if (latest.t !== lastLatestTs) {
+					var delta = latest.t - (perfNow + clockOffset);
+					if (delta > 0.25) clockOffset += delta;
+				}
+				lastLatestTs = latest.t;
+				updateLoadUI();
+			}
+		}).catch(function () {
+			loadFailed = true;
+		}).then(function () { loadBusy = false; });
+	}
+	function loopLoad() {
+		pollLoad().then(function () { window.setTimeout(loopLoad, 2000); });
+	}
+
+	/* ---------- system status ---------- */
+	var sysBusy = false;
+	function formatUptime(sec) {
+		sec = Math.max(0, Math.floor(Number(sec) || 0));
+		var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+		if (d > 0) return tf('%dd %dh', d, h);
+		if (h > 0) return tf('%dh %dm', h, m);
+		if (m > 0) return tf('%dm', m);
+		return tf('%ds', s);
+	}
+	function mb(bytes) { return Math.round(bytes / 1048576) + ' MB'; }
+	function updateSystem() {
+		if (sysBusy) return Promise.resolve();
+		sysBusy = true;
+		var pInfo = fetchJSON(API_INFO).then(function (info) {
+			if (!info) return;
+			if (typeof info.uptime === 'number') setText('cbl-sys-uptime', formatUptime(info.uptime));
+			if (info.memory && info.memory.total > 0) {
+				var total = info.memory.total;
+				var avail = info.memory.available != null ? info.memory.available : (info.memory.free || 0);
+				var used = Math.max(0, total - avail);
+				var pct = clamp(used / total * 100, 0, 100);
+				setText('cbl-sys-mem-val', Math.round(pct) + '%');
+				var bar = el('cbl-sys-mem-bar');
+				if (bar) bar.style.width = pct.toFixed(1) + '%';
+				setText('cbl-sys-mem-note', mb(used) + ' / ' + mb(total));
+			}
+		}).catch(function () {});
+		var pTemp = fetchJSON(API_TEMP).then(function (rows) {
+			if (!Array.isArray(rows) || !rows.length) return;
+			var pick = null;
+			rows.forEach(function (r) {
+				if (!pick && /cpu|soc|core|package/i.test(String(r.name || ''))) pick = r;
+			});
+			if (!pick) pick = rows[0];
+			var raw = Number(pick.value);
+			if (!isFinite(raw)) return;
+			var temp = raw > 1000 ? raw / 1000 : raw;
+			setText('cbl-sys-temp-val', temp.toFixed(1) + ' °C');
+			var bar = el('cbl-sys-temp-bar');
+			if (bar) {
+				bar.style.width = clamp(temp, 0, 100).toFixed(1) + '%';
+				bar.className = temp >= 85 ? 'cbl-temp-hot' : (temp >= 70 ? 'cbl-temp-warm' : 'cbl-temp-ok');
+			}
+			setText('cbl-sys-temp-note', t(temp >= 85 ? 'Hot' : (temp >= 70 ? 'Warm' : 'Normal')));
+		}).catch(function () {});
+		return Promise.all([pInfo, pTemp]).then(function () { sysBusy = false; });
+	}
+	function loopSystem(delay) {
+		window.setTimeout(function () { updateSystem().then(function () { loopSystem(5000); }); }, delay);
+	}
+	/* ---------- trend chart ---------- */
+	var canvas = el('cbl-canvas');
+	var ctx = canvas ? canvas.getContext('2d') : null;
+	var chart = { w: 0, h: 0, dpr: 1, plot: null };
+	var paused = false, heldT = 0;
+	var hover = null;
+	var tip = el('cbl-tip');
+	var pauseBtn = el('cbl-pause');
+	var SERIES = [
+		{ key: 'l1', name: '1 minute', token: 'blue', back: 0, floorUp: 0, hs: 1, farShift: 0 },
+		{ key: 'l5', name: '5 minutes', token: 'green', back: 24, floorUp: 9, hs: 0.92, farShift: 14 },
+		{ key: 'l15', name: '15 minutes', token: 'purple', back: 48, floorUp: 18, hs: 0.84, farShift: 28 }
+	];
+	if (canvas) canvas.setAttribute('aria-label', t('Load average trend chart'));
+
+	function resizeChart() {
+		if (!canvas) return;
+		var wrap = canvas.parentNode;
+		if (!wrap) return;
+		var w = wrap.clientWidth, h = wrap.clientHeight;
+		if (!w || !h) return;
+		var dpr = Math.min(2, window.devicePixelRatio || 1);
+		var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+		if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+		chart.w = w; chart.h = h; chart.dpr = dpr;
+	}
+	if (canvas && window.ResizeObserver) new ResizeObserver(resizeChart).observe(canvas.parentNode);
+	window.addEventListener('resize', resizeChart, { passive: true });
+
+	if (pauseBtn) {
+		pauseBtn.addEventListener('click', function () {
+			if (clockOffset === null) return;
+			paused = !paused;
+			if (paused) heldT = performance.now() / 1000 + clockOffset;
+			pauseBtn.textContent = t(paused ? 'Resume' : 'Pause');
+			pauseBtn.setAttribute('aria-pressed', paused ? 'true' : 'false');
+		});
+	}
+
+	function roundRect(c, x, y, w, h, r) {
+		r = Math.min(r, w / 2, h / 2);
+		c.beginPath();
+		c.moveTo(x + r, y);
+		c.arcTo(x + w, y, x + w, y + h, r);
+		c.arcTo(x + w, y + h, x, y + h, r);
+		c.arcTo(x, y + h, x, y, r);
+		c.arcTo(x, y, x + w, y, r);
+		c.closePath();
+	}
+	function hideTip() {
+		if (tip && !tip.hidden) tip.hidden = true;
+	}
+	function showTip(ht, tNow, hx, py) {
+		if (!tip) return;
+		var sec = Math.max(0, Math.round(tNow - ht));
+		var rel = sec <= 0 ? t('Now') : t('%ds ago').replace('%d', sec);
+		setText('cbl-tip-when', rel + ' · ' + clockOf(ht));
+		for (var i = 0; i < SERIES.length; i++) {
+			var sr = SERIES[i];
+			var v = valAt(ht, sr.key);
+			setText('cbl-tip-' + sr.key, v.toFixed(2));
+			setText('cbl-tip-' + sr.key + '-pct', Math.round((v / CORES) * 100) + '%');
+		}
+		tip.hidden = false;
+		var wrap = canvas.parentNode;
+		var wrapW = wrap ? wrap.clientWidth : chart.w;
+		var wrapH = wrap ? wrap.clientHeight : chart.h;
+		var tw = tip.offsetWidth, th = tip.offsetHeight;
+		var left = hx + 16;
+		if (left + tw > wrapW - 6) left = hx - tw - 16;
+		left = clamp(left, 6, Math.max(6, wrapW - tw - 6));
+		var top = clamp(py - th - 14, 6, Math.max(6, wrapH - th - 6));
+		tip.style.left = Math.round(left) + 'px';
+		tip.style.top = Math.round(top) + 'px';
+	}
+
+	function mixColor(from, to, f) {
+		f = clamp(f, 0, 1);
+		return {
+			r: Math.round(from.r + (to.r - from.r) * f),
+			g: Math.round(from.g + (to.g - from.g) * f),
+			b: Math.round(from.b + (to.b - from.b) * f),
+			a: 1
+		};
+	}
+
+	function draw(nowSec) {
+		if (!ctx || !chart.w || !chart.h) return;
+		var w = chart.w, h = chart.h;
+		ctx.setTransform(chart.dpr, 0, 0, chart.dpr, 0, 0);
+		ctx.clearRect(0, 0, w, h);
+		var th = readTheme();
+		var tNow = paused ? heldT : (clockOffset === null ? null : nowSec + clockOffset);
+		var fontName = th.font;
+		var compact = w < 560;
+
+		if (tNow === null || !samples.length) {
+			chart.plot = null;
+			hideTip();
+			ctx.fillStyle = rgba(th.text2, 1);
+			ctx.font = '500 12.5px ' + fontName;
+			ctx.textAlign = 'center';
+			ctx.textBaseline = 'middle';
+			ctx.fillText(t(loadFailed ? 'Unable to load realtime data.' : 'Sampling…'), w / 2, h / 2);
+			return;
+		}
+		if (samples[0].t > tNow) tNow = samples[samples.length - 1].t;
+
+		var scale = chartScale;
+
+		/* ---- measure direct labels first so the 3D stage reserves room on the right ---- */
+		var items = SERIES.map(function (sr) {
+			var name = t(sr.name), val = valAt(tNow, sr.key), valText = val.toFixed(2);
+			ctx.font = '600 11px ' + fontName;
+			var nameW = ctx.measureText(name).width;
+			ctx.font = '700 12.5px ' + fontName;
+			var valW = ctx.measureText(valText).width;
+			return {
+				sr: sr, tone: th[sr.token], name: name, val: val, valText: valText,
+				pillW: Math.ceil(12 + 5 + nameW + 6 + valW + 11)
+			};
+		});
+		var maxPill = 0;
+		items.forEach(function (it) { if (it.pillW > maxPill) maxPill = it.pillW; });
+
+		/* ---- 3D stage geometry: right = now (near), left = 60 s ago (far) ---- */
+		var padL = compact ? 30 : 38;
+		var padB = compact ? 40 : 50;
+		var padT = 28;
+		var xL = padL + 6;
+		var xR = Math.max(xL + 130, w - maxPill - 34);
+		var floorY = h - padB;
+		var H0 = Math.max(90, floorY - padT - 8);
+		var DX = 1.75, s1 = 1 / (1 + DX);
+		var farLift = compact ? 26 : 40;
+		var farShrink = 0.15;
+		var apron = compact ? 15 : 22;
+		var nx = function (a) {
+			var s = 1 / (1 + DX * a);
+			return (1 - s) / (1 - s1);
+		};
+		var laneX = function (sr, a) {
+			var near = xR - sr.back * (compact ? 0.62 : 1);
+			var far = xL + sr.farShift * (compact ? 0.55 : 1);
+			return far + (near - far) * (1 - nx(a));
+		};
+		var laneFloorNear = function (sr) { return floorY - sr.floorUp * (compact ? 0.62 : 1); };
+		var laneFloor = function (sr, a) {
+			return laneFloorNear(sr) - (farLift + sr.floorUp * 0.8) * nx(a);
+		};
+		var laneY = function (sr, a, v) {
+			var f = clamp01(v / scale.top);
+			return laneFloor(sr, a) - f * H0 * sr.hs * (1 - farShrink * nx(a));
+		};
+		chart.plot = { x0: xL, x1: xR, y0: 0, y1: h };
+
+		/* ---- perspective floor: tiled apron under the value-0 plane ---- */
+		var px = function (a) { return xL + (xR - xL) * (1 - nx(a)); };
+		var pfloor = function (a) { return floorY - farLift * nx(a); };
+		var py = function (a, f) { return pfloor(a) - f * H0 * (1 - farShrink * nx(a)); };
+		var NT = compact ? 8 : 12, ti, ta, tx, ty;
+		ctx.lineWidth = 1;
+		for (ti = 0; ti <= NT; ti++) {
+			ta = ti / NT;
+			tx = px(ta); ty = pfloor(ta);
+			ctx.strokeStyle = rgba(th.text, th.dark ? 0.10 : 0.08);
+			ctx.beginPath();
+			ctx.moveTo(tx, ty);
+			ctx.lineTo(tx, ty + apron * (1 - 0.3 * nx(ta)));
+			ctx.stroke();
+		}
+		ctx.strokeStyle = rgba(th.text, th.dark ? 0.17 : 0.14);
+		ctx.beginPath();
+		for (ti = 0; ti <= 24; ti++) {
+			ta = ti / 24;
+			var eax = px(ta), eay = pfloor(ta) + apron * (1 - 0.3 * nx(ta));
+			if (ti === 0) ctx.moveTo(eax, eay); else ctx.lineTo(eax, eay);
+		}
+		ctx.stroke();
+		ctx.strokeStyle = rgba(th.text, th.dark ? 0.10 : 0.075);
+		ctx.beginPath();
+		for (ti = 0; ti <= 24; ti++) {
+			ta = ti / 24;
+			var mbx = px(ta), mby = pfloor(ta) + apron * 0.5 * (1 - 0.3 * nx(ta));
+			if (ti === 0) ctx.moveTo(mbx, mby); else ctx.lineTo(mbx, mby);
+		}
+		ctx.stroke();
+
+		/* ---- value planes + left axis labels ---- */
+		var LEVELS = 4;
+		ctx.font = '500 ' + (compact ? 10 : 10.5) + 'px ' + fontName;
+		ctx.textAlign = 'right';
+		ctx.textBaseline = 'middle';
+		for (var gi = 0; gi <= LEVELS; gi++) {
+			var frac = gi / LEVELS;
+			ctx.beginPath();
+			for (var pk = 0; pk <= 30; pk++) {
+				var pa = pk / 30;
+				var gx0 = px(pa), gy0 = py(pa, frac);
+				if (pk === 0) ctx.moveTo(gx0, gy0); else ctx.lineTo(gx0, gy0);
+			}
+			ctx.strokeStyle = rgba(th.text, gi === 0 ? (th.dark ? 0.26 : 0.20) : (th.dark ? 0.10 : 0.085));
+			ctx.lineWidth = gi === 0 ? 1.2 : 1;
+			ctx.stroke();
+			var ly = py(1, frac);
+			ctx.strokeStyle = rgba(th.text, th.dark ? 0.28 : 0.22);
+			ctx.beginPath();
+			ctx.moveTo(xL - 2, ly);
+			ctx.lineTo(xL - 6, ly);
+			ctx.stroke();
+			ctx.fillStyle = rgba(th.text2, 1);
+			ctx.fillText((scale.step * gi).toFixed(scale.dec), xL - 10, ly);
+		}
+		ctx.strokeStyle = rgba(th.text, th.dark ? 0.18 : 0.15);
+		ctx.beginPath();
+		ctx.moveTo(xL, py(1, 0));
+		ctx.lineTo(xL, py(1, 1));
+		ctx.stroke();
+
+		/* axis caption with the full-load reference */
+		ctx.textAlign = 'left';
+		ctx.textBaseline = 'alphabetic';
+		ctx.font = '600 ' + (compact ? 10 : 10.5) + 'px ' + fontName;
+		ctx.fillStyle = rgba(th.text2, 1);
+		ctx.fillText(tf('Load average · full load %s · %d cores', CORES.toFixed(2), CORES), xL, 15);
+
+		/* ---- time ticks + labels below the apron ---- */
+		ctx.font = '500 ' + (compact ? 10 : 10.5) + 'px ' + fontName;
+		ctx.textBaseline = 'top';
+		var tickAs = compact ? [1, 0.5, 0] : [1, 0.75, 0.5, 0.25, 0];
+		tickAs.forEach(function (ta2) {
+			var ttx = px(ta2);
+			var tfloor = pfloor(ta2);
+			var tbase = tfloor + apron * (1 - 0.3 * nx(ta2));
+			var tlabel = ta2 === 0 ? t('Now') : t('%ds ago').replace('%d', Math.round(ta2 * WIN));
+			ctx.strokeStyle = rgba(th.text, th.dark ? 0.28 : 0.22);
+			ctx.lineWidth = 1;
+			ctx.beginPath();
+			ctx.moveTo(ttx, tbase + 1);
+			ctx.lineTo(ttx, tbase + 5);
+			ctx.stroke();
+			ctx.fillStyle = rgba(th.text2, 1);
+			ctx.textAlign = ta2 === 1 ? 'left' : (ta2 === 0 ? 'right' : 'center');
+			ctx.fillText(tlabel, ttx, tbase + 7);
+		});
+
+		/* ---- 3D ribbons: 15m at the back, 5m in the middle, 1m in front (near) ---- */
+		var oldAge = clamp((tNow - samples[0].t) / WIN, 0.02, 1);
+		var N = 84;
+		var rendered = [];
+		var order = [2, 1, 0];
+		for (var oi = 0; oi < order.length; oi++) {
+			var idx = order[oi];
+			var it = items[idx];
+			var sr = it.sr, tone = it.tone;
+			var base = [], top = [], topB = [], k;
+			for (k = 0; k <= N; k++) {
+				var a = oldAge * k / N;
+				var v = valAt(tNow - a * WIN, sr.key);
+				var xx = laneX(sr, a);
+				var yy = laneY(sr, a, v);
+				var sh = 1 - 0.35 * nx(a);
+				base.push([xx, laneFloor(sr, a)]);
+				top.push([xx, yy]);
+				topB.push([xx - (compact ? 5 : 7) * sh, yy - (compact ? 4.5 : 6) * sh]);
+			}
+			var farX = top[N][0], nearX = top[0][0];
+			var nearFloor = base[0][1];
+			var yTop = top[0][1];
+			var colW = compact ? 10 : 14;
+
+			/* soft floor shadow under the column */
+			var shR = colW * 1.9;
+			ctx.save();
+			ctx.translate(nearX + 2, nearFloor + 1);
+			ctx.scale(1, 0.32);
+			var shG = ctx.createRadialGradient(0, 0, 0, 0, 0, shR);
+			shG.addColorStop(0, rgba(tone, th.dark ? 0.34 : 0.26));
+			shG.addColorStop(1, rgba(tone, 0));
+			ctx.fillStyle = shG;
+			ctx.beginPath();
+			ctx.arc(0, 0, shR, 0, PI2);
+			ctx.fill();
+			ctx.restore();
+
+			/* translucent curtain face */
+			var faceG = ctx.createLinearGradient(farX, 0, nearX, 0);
+			faceG.addColorStop(0, rgba(tone, th.dark ? 0.06 : 0.05));
+			faceG.addColorStop(0.45, rgba(tone, th.dark ? 0.20 : 0.17));
+			faceG.addColorStop(1, rgba(tone, th.dark ? 0.52 : 0.44));
+			ctx.beginPath();
+			ctx.moveTo(base[0][0], base[0][1]);
+			for (k = 1; k <= N; k++) ctx.lineTo(base[k][0], base[k][1]);
+			for (k = N; k >= 0; k--) ctx.lineTo(top[k][0], top[k][1]);
+			ctx.closePath();
+			ctx.fillStyle = faceG;
+			ctx.fill();
+
+			/* top ribbon band (depth thickness) */
+			var topG = ctx.createLinearGradient(farX, 0, nearX, 0);
+			topG.addColorStop(0, rgba(tone, th.dark ? 0.30 : 0.24));
+			topG.addColorStop(0.5, rgba(tone, th.dark ? 0.62 : 0.55));
+			topG.addColorStop(1, rgba(tone, th.dark ? 0.92 : 0.88));
+			ctx.beginPath();
+			ctx.moveTo(top[0][0], top[0][1]);
+			for (k = 1; k <= N; k++) ctx.lineTo(top[k][0], top[k][1]);
+			for (k = N; k >= 0; k--) ctx.lineTo(topB[k][0], topB[k][1]);
+			ctx.closePath();
+			ctx.fillStyle = topG;
+			ctx.fill();
+
+			/* back edge of the band */
+			ctx.beginPath();
+			ctx.moveTo(topB[0][0], topB[0][1]);
+			for (k = 1; k <= N; k++) ctx.lineTo(topB[k][0], topB[k][1]);
+			ctx.strokeStyle = rgba(tone, th.dark ? 0.55 : 0.42);
+			ctx.lineWidth = 1;
+			ctx.lineJoin = 'round';
+			ctx.stroke();
+
+			/* glowing value edge */
+			ctx.beginPath();
+			ctx.moveTo(top[0][0], top[0][1]);
+			for (k = 1; k <= N; k++) ctx.lineTo(top[k][0], top[k][1]);
+			ctx.lineJoin = 'round';
+			ctx.lineCap = 'round';
+			ctx.strokeStyle = rgba(tone, th.dark ? 0.22 : 0.16);
+			ctx.lineWidth = compact ? 6 : 8;
+			ctx.stroke();
+			ctx.strokeStyle = rgb(tone);
+			ctx.lineWidth = compact ? 2.1 : 2.5;
+			ctx.stroke();
+
+			/* vertical end column ("now") with a 3D side face */
+			var colL = nearX - colW * 0.42;
+			var colR = colL + colW;
+			var colH = nearFloor - yTop;
+			if (colH > 2) {
+				ctx.beginPath();
+				ctx.moveTo(colR, yTop);
+				ctx.lineTo(colR + 5, yTop - 4);
+				ctx.lineTo(colR + 5, nearFloor - 4);
+				ctx.lineTo(colR, nearFloor);
+				ctx.closePath();
+				ctx.fillStyle = rgba(tone, 0.5);
+				ctx.fill();
+				ctx.beginPath();
+				var cr = Math.min(3, colH / 2);
+				ctx.moveTo(colL, nearFloor);
+				ctx.lineTo(colL, yTop + cr);
+				ctx.quadraticCurveTo(colL, yTop, colL + cr, yTop);
+				ctx.lineTo(colR - cr, yTop);
+				ctx.quadraticCurveTo(colR, yTop, colR, yTop + cr);
+				ctx.lineTo(colR, nearFloor);
+				ctx.closePath();
+				var colG = ctx.createLinearGradient(0, yTop, 0, nearFloor);
+				colG.addColorStop(0, rgba(tone, th.dark ? 0.98 : 0.92));
+				colG.addColorStop(0.5, rgba(tone, th.dark ? 0.72 : 0.62));
+				colG.addColorStop(1, rgba(tone, th.dark ? 0.36 : 0.28));
+				ctx.fillStyle = colG;
+				ctx.fill();
+				ctx.strokeStyle = rgba(tone, 0.85);
+				ctx.lineWidth = 1;
+				ctx.stroke();
+				ctx.fillStyle = 'rgba(255,255,255,' + (th.dark ? 0.34 : 0.42) + ')';
+				roundRect(ctx, colL + 1.5, yTop + 1.5, colW - 3, Math.min(3, colH / 3), 1.2);
+				ctx.fill();
+				ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+				ctx.beginPath();
+				ctx.moveTo(colL + 2, yTop + 5);
+				ctx.lineTo(colL + 2, nearFloor - 2);
+				ctx.stroke();
+			}
+
+			rendered.push({ idx: idx, it: it, tone: tone, endX: nearX, endY: yTop, colL: colL, colW: colW, colH: colH });
+		}
+
+		/* ---- hover slice through the three curtains ---- */
+		var ht = null, hx = null;
+		if (hover && chart.plot) {
+			var nxH = clamp((xR - hover.x) / (xR - xL), 0, 1);
+			var sH = 1 - nxH * (1 - s1);
+			var aHover = clamp((1 / sH - 1) / DX, 0, 1);
+			ht = clamp(tNow - aHover * WIN, samples[0].t, tNow);
+			var aReal = clamp((tNow - ht) / WIN, 0, 1);
+			hx = laneX(SERIES[0], aReal);
+			ctx.save();
+			ctx.setLineDash([4, 3]);
+			ctx.lineWidth = 1.3;
+			for (var hi = 0; hi < SERIES.length; hi++) {
+				var hsr = SERIES[hi];
+				var hTone = th[hsr.token];
+				var hxl = laneX(hsr, aReal);
+				var hyl = laneY(hsr, aReal, valAt(ht, hsr.key));
+				var hfl = laneFloor(hsr, aReal);
+				ctx.strokeStyle = rgba(hTone, 0.62);
+				ctx.beginPath();
+				ctx.moveTo(hxl, hfl);
+				ctx.lineTo(hxl, hyl);
+				ctx.stroke();
+			}
+			ctx.restore();
+			for (hi = SERIES.length - 1; hi >= 0; hi--) {
+				var hs2 = SERIES[hi];
+				var hTone2 = th[hs2.token];
+				var hxd = laneX(hs2, aReal);
+				var hyd = laneY(hs2, aReal, valAt(ht, hs2.key));
+				ctx.beginPath();
+				ctx.arc(hxd, hyd, 4.2, 0, PI2);
+				ctx.fillStyle = rgb(hTone2);
+				ctx.fill();
+				ctx.lineWidth = 2;
+				ctx.strokeStyle = rgb(th.surface);
+				ctx.stroke();
+			}
+		}
+
+		/* ---- animated pulse on each column head ---- */
+		var beat = paused ? 0.35 : (0.5 + 0.5 * Math.sin(nowSec * 3.2));
+		rendered.forEach(function (r) {
+			var cx = r.colL + r.colW * 0.5;
+			var rr = (compact ? 10 : 13) + beat * 5;
+			var gl = ctx.createRadialGradient(cx, r.endY, 0, cx, r.endY, rr);
+			gl.addColorStop(0, rgba(r.tone, 0.5));
+			gl.addColorStop(1, rgba(r.tone, 0));
+			ctx.fillStyle = gl;
+			ctx.beginPath();
+			ctx.arc(cx, r.endY, rr, 0, PI2);
+			ctx.fill();
+			ctx.beginPath();
+			ctx.arc(cx, r.endY, 4 + beat * 3.4, 0, PI2);
+			ctx.strokeStyle = rgba(r.tone, 0.5 * (1 - beat));
+			ctx.lineWidth = 1.4;
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(cx, r.endY, 3.3, 0, PI2);
+			ctx.fillStyle = rgb(r.tone);
+			ctx.fill();
+			ctx.lineWidth = 1.8;
+			ctx.strokeStyle = rgb(th.surface);
+			ctx.stroke();
+		});
+
+		/* ---- direct color-matched label pills with leader lines (no overlaps) ---- */
+		var gap = compact ? 25 : 27;
+		var labels = rendered.map(function (r) { return { r: r, cy: r.endY }; });
+		labels.sort(function (a, b) { return a.cy - b.cy; });
+		var li, padY = 15;
+		for (li = 0; li < labels.length; li++) {
+			var minCy = li === 0 ? padY : labels[li - 1].cy + gap;
+			if (labels[li].cy < minCy) labels[li].cy = minCy;
+		}
+		for (li = labels.length - 1; li >= 0; li--) {
+			var maxCy = li === labels.length - 1 ? h - padY : labels[li + 1].cy - gap;
+			if (labels[li].cy > maxCy) labels[li].cy = maxCy;
+		}
+		for (li = 0; li < labels.length; li++) {
+			var lb = labels[li], ltone = lb.r.tone, lit = lb.r.it;
+			var pw = lit.pillW, ph = compact ? 24 : 26;
+			var pxr = w - 4;
+			var pxl = pxr - pw;
+			var pcy = lb.cy;
+			var ax = lb.r.colL + lb.r.colW + 1.5, ay = lb.r.endY + 1;
+			ctx.strokeStyle = rgba(ltone, 0.72);
+			ctx.lineWidth = 1.5;
+			ctx.beginPath();
+			ctx.moveTo(ax, ay);
+			var c1x = Math.min(pxl - 12, ax + (compact ? 12 : 26));
+			ctx.bezierCurveTo(c1x, ay, pxl - 20, pcy, pxl - 2, pcy);
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(ax, ay, 2.4, 0, PI2);
+			ctx.fillStyle = rgb(ltone);
+			ctx.fill();
+
+			roundRect(ctx, pxl, pcy - ph / 2, pw, ph, ph / 2);
+			ctx.fillStyle = rgb(mixColor(th.surface, ltone, th.dark ? 0.22 : 0.12));
+			ctx.fill();
+			ctx.strokeStyle = rgba(ltone, 0.62);
+			ctx.lineWidth = 1;
+			ctx.stroke();
+
+			ctx.beginPath();
+			ctx.arc(pxl + 12, pcy, 3.6, 0, PI2);
+			ctx.fillStyle = rgb(ltone);
+			ctx.fill();
+
+			ctx.textBaseline = 'middle';
+			ctx.textAlign = 'left';
+			ctx.font = '600 11px ' + fontName;
+			ctx.fillStyle = rgba(th.text2, 1);
+			ctx.fillText(lit.name, pxl + 21, pcy + 0.5);
+			ctx.textAlign = 'right';
+			ctx.font = '700 12.5px ' + fontName;
+			ctx.fillStyle = rgb(th.text);
+			ctx.fillText(lit.valText, pxr - 11, pcy + 0.5);
+		}
+
+		if (ht !== null) showTip(ht, tNow, hx, hover.y);
+		else hideTip();
+	}
+
+	/* ---------- hover interaction ---------- */
+	function hoverAt(e) {
+		if (!canvas || !chart.plot) return;
+		var rect = canvas.getBoundingClientRect();
+		var x = e.clientX - rect.left, y = e.clientY - rect.top;
+		var pl = chart.plot;
+		if (x < pl.x0 - 12 || x > pl.x1 + 10 || y < 0 || y > chart.h) { hover = null; hideTip(); return; }
+		hover = { x: clamp(x, pl.x0, pl.x1), y: clamp(y, 0, chart.h) };
+	}
+	if (canvas) {
+		canvas.addEventListener('pointermove', hoverAt);
+		canvas.addEventListener('pointerdown', function (e) {
+			hoverAt(e);
+			if (e.pointerType !== 'mouse' && canvas.setPointerCapture) {
+				try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+			}
+		});
+		canvas.addEventListener('pointerleave', function () { hover = null; hideTip(); });
+		canvas.addEventListener('pointercancel', function () { hover = null; hideTip(); });
+		canvas.addEventListener('pointerup', function (e) {
+			if (e.pointerType === 'touch') { hover = null; hideTip(); }
+		});
+	}
+
+	var raf = window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : function (fn) {
+		return window.setTimeout(function () { fn(performance.now()); }, 16);
+	};
+	function frame(ts) {
+		raf(frame);
+		if (document.hidden) return;
+		if (!chart.w || !chart.h) resizeChart();
+		draw(ts / 1000);
+	}
+
+	/* ---------- start ---------- */
+	resizeChart();
+	loopLoad();
+	pollCpu().then(function () { loopCpu(1000); });
+	updateSystem();
+	loopSystem(5000);
+	raf(frame);
+})();
+</script>
+<%+footer%>

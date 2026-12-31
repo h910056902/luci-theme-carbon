@@ -1,0 +1,34 @@
+<%
+local lang = ""
+local ok_i, i18n = pcall(require, "luci.i18n")
+if ok_i and i18n and i18n.context then lang = tostring(i18n.context.lang or "") end
+local zh = lang:match("^zh") ~= nil
+local function L(z, e) if zh then return z end return e end
+local function esc(s)
+	s = tostring(s or "")
+	s = s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;")
+	return s
+end
+local ok_d, disp = pcall(require, "luci.dispatcher")
+local overview_url = (ok_d and disp and disp.build_url("admin", "network", "wireless", "luci_overview")) or ""
+-%>
+<fieldset class="cbi-section wifi-a-actions wl-actions"
+	data-overview-url="<%=esc(overview_url)%>"
+	data-msg-reset="<%=esc(L("恢复当前已保存的配置？未保存的修改将丢失。", "Reset to the saved configuration? Unsaved changes will be lost."))%>"
+	data-msg-check="<%=esc(L("部分设置无效，请检查后重试。", "Some settings are invalid. Check them and try again."))%>"
+	data-msg-save="<%=esc(L("无线配置已修改，确定要保存并应用吗？保存后 Wi-Fi 会重启，设备需要重新连接。", "Wi-Fi settings changed. Save and apply? The Wi-Fi network will restart and devices will reconnect."))%>"
+	data-msg-saving="<%=esc(L("正在应用，请稍候…", "Applying changes, please wait…"))%>"
+	data-msg-error="<%=esc(L("应用失败，请稍后重试。", "Apply failed. Please try again."))%>"
+	data-msg-dirty="<%=esc(L("有未保存的修改", "Unsaved changes"))%>"
+	data-msg-on="<%=esc(L("已开启", "On"))%>"
+	data-msg-off="<%=esc(L("已关闭", "Off"))%>"
+	data-msg-show="<%=esc(L("显示密码", "Show password"))%>"
+	data-msg-hide="<%=esc(L("隐藏密码", "Hide password"))%>"
+	role="group"
+	aria-label="<%=esc(L("无线操作", "Wireless actions"))%>">
+	<div class="cbi-page-actions wl-actions-bar">
+		<span id="wifiDirtyNote" class="wl-changes" role="status" hidden><%=esc(L("有未保存的修改", "Unsaved changes"))%></span>
+		<button type="button" class="btn" id="wifiReset"><%=esc(L("重置", "Reset"))%></button>
+		<button type="button" class="btn primary" id="btn-save"><%=esc(L("保存并应用", "Save & Apply"))%></button>
+	</div>
+</fieldset>

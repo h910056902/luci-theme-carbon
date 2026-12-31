@@ -1,0 +1,33 @@
+<%#
+ Carbon login card (replaces the vendor sysauth page in the 10086 instance)
+-%>
+<%+header%>
+<form method="post" action="<%=pcdata(REQUEST_URI)%>">
+	<div class="cbi-map">
+		<h2><%:Login%></h2>
+		<div class="cbi-section">
+			<div class="cbi-section-node">
+				<div class="cbi-value">
+					<label class="cbi-value-title" for="luci_username"><%:Username%></label>
+					<div class="cbi-value-field">
+						<input class="cbi-input-text" type="text" id="luci_username" name="luci_username" value="<%=pcdata(duser or "root")%>" autocomplete="username" autocapitalize="off" spellcheck="false" />
+					</div>
+				</div>
+				<div class="cbi-value">
+					<label class="cbi-value-title" for="luci_password"><%:Password%></label>
+					<div class="cbi-value-field">
+						<input class="cbi-input-text" type="password" id="luci_password" name="luci_password" autocomplete="current-password" autofocus="autofocus" />
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+	<% if fuser then %>
+	<div class="alert-message error"><%:Invalid password! Please try again.%></div>
+	<% end %>
+	<noscript><div class="alert-message warning"><%:JavaScript required!%></div></noscript>
+	<div class="cbi-page-actions">
+		<button type="submit" class="btn cbi-button cbi-button-apply"><%:Login%></button>
+	</div>
+</form>
+<%+footer%>

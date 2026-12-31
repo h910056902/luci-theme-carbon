@@ -1,0 +1,5 @@
+# local secrets and runtime state (never commit)
+.env
+backup/
+shared/
+__pycache__/

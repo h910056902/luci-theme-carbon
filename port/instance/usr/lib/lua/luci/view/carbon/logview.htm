@@ -1,0 +1,137 @@
+<%#
+ Carbon — unified log viewer shared by System Log (syslog) and Kernel Log (dmesg).
+ Loads data from /cgi-bin/luci/carbon-api/logs (rsyslog files + dmesg, no logread).
+-%>
+<%
+	local disp = require "luci.dispatcher"
+	local i18n = require "luci.i18n"
+	local J = require "carbon10086.json"
+
+	local lang = tostring((i18n.context and i18n.context.lang) or "en")
+	local zh = lang:match("^zh") ~= nil
+	local function L(en, cn) if zh then return cn end return en end
+
+	local rp = (disp.context.requestpath or disp.context.path or {})
+	local page = tostring(rp[#rp] or "syslog")
+	local is_dmesg = (page == "dmesg")
+	local default_src = is_dmesg and "kernel" or "messages"
+
+	local I18N = {
+		page = page,
+		tab_messages = L("System Log", "系统日志"),
+		tab_secure = L("Authentication", "认证日志"),
+		tab_cron = L("Scheduled Tasks", "计划任务"),
+		tab_kernel = L("Kernel Log", "内核日志"),
+		search = L("Search logs…", "搜索日志…"),
+		all = L("All", "全部"),
+		err = L("Error", "错误"),
+		warn = L("Warning", "警告"),
+		info = L("Info", "信息"),
+		dbg = L("Debug", "调试"),
+		wrap = L("Wrap lines", "自动换行"),
+		auto = L("Auto refresh", "自动刷新"),
+		refresh = L("Refresh", "刷新"),
+		copy = L("Copy", "复制"),
+		copied = L("Copied", "已复制"),
+		copy_fail = L("Copy failed", "复制失败"),
+		download = L("Download", "下载"),
+		lines = L("Lines", "行数"),
+		load_earlier = L("Load earlier", "加载更早"),
+		loading = L("Loading…", "加载中…"),
+		empty = L("No log entries.", "暂无日志。"),
+		no_match = L("No entries match the current filters.", "没有符合筛选条件的日志。"),
+		unavailable = L("This log source is unavailable or empty on this device.", "此日志来源在当前设备上不可用或为空。"),
+		error = L("Failed to load logs.", "读取日志失败。"),
+		updated = L("Updated at {t}", "更新于 {t}"),
+		stat = L("Showing {loaded} of {total} lines", "显示 {loaded} 条 / 共 {total} 条"),
+		stat_filtered = L("{matched} matched / {loaded} loaded", "匹配 {matched} 条 / 已加载 {loaded} 条"),
+		rotated = L("with rotated log", "含已轮转日志"),
+		session = L("Session expired. Reload the page and sign in again.", "会话已过期，请刷新页面并重新登录。"),
+		file = L("Source", "来源"),
+		ttl_copy = L("Copy to clipboard", "复制到剪贴板"),
+		ttl_refresh = L("Refresh now", "立即刷新"),
+		ttl_download = L("Download visible entries", "下载当前日志"),
+	}
+	local i18n_json = J.encode(I18N)
+	local function esc(s)
+		s = tostring(s or "")
+		return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"):gsub('"', "&quot;"):gsub("'", "&#39;"))
+	end
+	local function attr(s) return esc(s) end
+-%>
+<link rel="stylesheet" href="/luci-static/carbon/logview.css?v=20261231a">
+<div class="cbi-map cblv" id="cb-logview" data-default="<%=attr(default_src)%>" data-i18n="<%=attr(i18n_json)%>">
+	<div class="cblv-head">
+		<div class="cblv-title">
+			<h2><%=esc(is_dmesg and L("Kernel Log", "内核日志") or L("System Log", "系统日志"))%></h2>
+			<div class="cbi-map-descr cblv-descr"><%=esc(is_dmesg
+				and L("Kernel ring buffer messages with search, level filter and live refresh.", "查看内核环形缓冲区日志，支持搜索、级别过滤与实时刷新。")
+				or L("System, authentication, scheduled task and kernel logs with search, level filter and live refresh.", "查看系统、认证、计划任务与内核日志，支持搜索、级别过滤与实时刷新。"))%></div>
+		</div>
+		<div class="cblv-actions">
+			<button type="button" class="cblv-btn" id="cblv-refresh" title="<%=attr(L("Refresh now", "立即刷新"))%>">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.1"/><path d="M20 4v7h-7"/></svg>
+				<span><%=esc(L("Refresh", "刷新"))%></span>
+			</button>
+			<button type="button" class="cblv-btn" id="cblv-copy" title="<%=attr(L("Copy to clipboard", "复制到剪贴板"))%>">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+				<span><%=esc(L("Copy", "复制"))%></span>
+			</button>
+			<button type="button" class="cblv-btn" id="cblv-download" title="<%=attr(L("Download visible entries", "下载当前日志"))%>">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>
+				<span><%=esc(L("Download", "下载"))%></span>
+			</button>
+		</div>
+	</div>
+
+	<div class="cblv-tabs" role="tablist">
+		<button type="button" class="cblv-tab" role="tab" data-src="messages"><span class="cblv-tab-dot dot-messages"></span><%=esc(L("System Log", "系统日志"))%></button>
+		<button type="button" class="cblv-tab" role="tab" data-src="secure"><span class="cblv-tab-dot dot-secure"></span><%=esc(L("Authentication", "认证日志"))%></button>
+		<button type="button" class="cblv-tab" role="tab" data-src="cron"><span class="cblv-tab-dot dot-cron"></span><%=esc(L("Scheduled Tasks", "计划任务"))%></button>
+		<button type="button" class="cblv-tab" role="tab" data-src="kernel"><span class="cblv-tab-dot dot-kernel"></span><%=esc(L("Kernel Log", "内核日志"))%></button>
+	</div>
+
+	<div class="cblv-panel">
+		<div class="cblv-toolbar">
+			<label class="cblv-searchwrap">
+				<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+				<input id="cblv-q" class="cblv-search" type="search" placeholder="<%=attr(L("Search logs…", "搜索日志…"))%>" autocomplete="off" spellcheck="false" aria-label="<%=attr(L("Search logs…", "搜索日志…"))%>">
+			</label>
+			<div class="cblv-levels" role="group">
+				<button type="button" class="cblv-chip is-active" data-level="all"><%=esc(L("All", "全部"))%></button>
+				<button type="button" class="cblv-chip" data-level="err"><i class="cblv-dot err"></i><%=esc(L("Error", "错误"))%></button>
+				<button type="button" class="cblv-chip" data-level="warn"><i class="cblv-dot warn"></i><%=esc(L("Warning", "警告"))%></button>
+				<button type="button" class="cblv-chip" data-level="info"><i class="cblv-dot info"></i><%=esc(L("Info", "信息"))%></button>
+				<button type="button" class="cblv-chip" data-level="dbg"><i class="cblv-dot dbg"></i><%=esc(L("Debug", "调试"))%></button>
+			</div>
+			<div class="cblv-tools">
+				<label class="cblv-check" title="<%=attr(L("Wrap lines", "自动换行"))%>"><input type="checkbox" id="cblv-wrap" checked><span><%=esc(L("Wrap lines", "自动换行"))%></span></label>
+				<label class="cblv-check" title="<%=attr(L("Auto refresh", "自动刷新"))%>"><input type="checkbox" id="cblv-auto" checked><span><%=esc(L("Auto refresh", "自动刷新"))%></span></label>
+				<label class="cblv-linesel"><span><%=esc(L("Lines", "行数"))%></span>
+					<select id="cblv-lines">
+						<option value="100">100</option>
+						<option value="200" selected>200</option>
+						<option value="500">500</option>
+						<option value="1000">1000</option>
+						<option value="2000">2000</option>
+					</select>
+				</label>
+			</div>
+		</div>
+		<div class="cblv-meta">
+			<span id="cblv-stat"></span>
+			<span class="cblv-meta-sep" aria-hidden="true">·</span>
+			<span id="cblv-updated"></span>
+			<span class="cblv-meta-right">
+				<span class="cblv-src" id="cblv-src"></span>
+				<button type="button" class="cblv-linkbtn" id="cblv-more" hidden><%=esc(L("Load earlier", "加载更早"))%></button>
+			</span>
+		</div>
+		<div class="cblv-list" id="cblv-list" tabindex="0" role="log" aria-live="off"></div>
+		<div class="cblv-empty" id="cblv-empty" hidden>
+			<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5z"/><path d="M15 4v4h4"/><path d="M8 12h8M8 16h6"/></svg>
+			<div id="cblv-empty-text"></div>
+		</div>
+	</div>
+</div>
+<script src="/luci-static/carbon/logview.js?v=20261230a"></script>

@@ -1,0 +1,79 @@
+<%#
+ Carbon Theme Switch — choose between Carbon and the stock NRadio theme for this 10086 instance.
+ Rendered by both themes, so it only uses plain LuCI markup and bilingual server-side text.
+-%>
+<%
+local http = require "luci.http"
+local disp = require "luci.dispatcher"
+local i18n = require "luci.i18n"
+local util = require "luci.util"
+
+local is_zh = tostring((i18n.context and i18n.context.lang) or ""):match("^zh") ~= nil
+local function T(en, zh)
+	if is_zh then return zh end
+	return en
+end
+
+local S = require "carbon10086.settings"
+local current = S.get_theme()
+local err
+
+if http.getenv("REQUEST_METHOD") == "POST" then
+	local tok = http.formvalue("token") or ""
+	if tok == "" or tok ~= (disp.context.authtoken or "") then
+		err = T("Invalid security token. Reload the page and try again.", "安全令牌已失效，请刷新页面后重试。")
+	else
+		local choice = http.formvalue("theme") or ""
+		if choice ~= "carbon" and choice ~= "nradio" then
+			err = T("Invalid theme selection.", "无效的主题选择。")
+		else
+			local ok, e = S.set_theme(choice)
+			if ok then
+				http.redirect(disp.build_url("admin", "system", "carbon-theme"))
+				return
+			end
+			err = T("Failed to save the theme setting.", "保存主题设置失败。") .. (e and (" (" .. tostring(e) .. ")") or "")
+		end
+	end
+end
+-%>
+<%+header%>
+<div class="cbi-map" id="carbon-theme-switch">
+	<h2><%=T("Carbon Theme Switch", "Carbon 主题切换")%></h2>
+	<div class="cbi-map-descr"><%=T("Choose the interface theme for this port 10086 instance. Ports 80 and 8080 are not affected.", "选择 10086 端口实例的界面主题，不会影响 80 / 8080 端口。")%></div>
+	<% if err then %>
+	<div class="alert-message error"><%=util.pcdata(err)%></div>
+	<% end %>
+	<form method="post" action="<%=util.pcdata(REQUEST_URI)%>">
+		<input type="hidden" name="token" value="<%=util.pcdata(disp.context.authtoken or "")%>" />
+		<div class="cbi-section">
+			<h3><%=T("Interface theme", "界面主题")%></h3>
+			<div class="cbi-section-node">
+				<div class="cbi-value">
+					<label class="cbi-value-title"><%=T("Theme", "主题")%></label>
+					<div class="cbi-value-field">
+						<label style="display:flex;gap:10px;align-items:flex-start;margin:4px 0 14px;cursor:pointer">
+							<input type="radio" name="theme" value="carbon"<% if current == "carbon" then %> checked="checked"<% end %> style="margin-top:4px" />
+							<span>
+								<strong>Carbon</strong><br />
+								<small><%=T("Modern Apple-style LuCI theme with dashboard and overview", "现代苹果风格 LuCI 主题，含仪表盘与概览")%></small>
+							</span>
+						</label>
+						<label style="display:flex;gap:10px;align-items:flex-start;margin:4px 0;cursor:pointer">
+							<input type="radio" name="theme" value="nradio"<% if current == "nradio" then %> checked="checked"<% end %> style="margin-top:4px" />
+							<span>
+								<strong>NRadio <%=T("stock theme", "原厂主题")%></strong><br />
+								<small><%=T("Vendor original interface used on port 80", "80 端口使用的原厂界面")%></small>
+							</span>
+						</label>
+						<div class="cbi-value-description"><%=T("Switching reloads this page in the selected theme. Carbon settings stay saved and can be managed after switching back.", "切换后页面会以所选主题重新加载；Carbon 的主题设置会保留，切回后仍可继续管理。")%></div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="cbi-page-actions">
+			<button type="submit" class="btn cbi-button cbi-button-apply"><%=T("Save & Apply", "保存并应用")%></button>
+		</div>
+	</form>
+</div>
+<%+footer%>

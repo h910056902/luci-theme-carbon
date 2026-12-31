@@ -1,0 +1,131 @@
+<%#
+ Carbon — network diagnostics (replacement for the missing admin_network/diagnostics CBI model)
+-%>
+<%
+local http = require "luci.http"
+local util = require "luci.util"
+local sys = require "luci.sys"
+local disp = require "luci.dispatcher"
+
+local METHODS = {
+	{ "ping", "Ping (IPv4)" },
+	{ "ping6", "Ping (IPv6)" },
+	{ "traceroute", "Traceroute (IPv4)" },
+	{ "traceroute6", "Traceroute (IPv6)" },
+	{ "nslookup", "Nslookup" },
+}
+
+local method = http.formvalue("method") or "ping"
+local method_ok = false
+for _, m in ipairs(METHODS) do
+	if m[1] == method then method_ok = true end
+end
+if not method_ok then method = "ping" end
+
+local target = util.trim(http.formvalue("target") or "")
+local count = tonumber(http.formvalue("count")) or 4
+if count < 1 then count = 1 elseif count > 10 then count = 10 end
+count = math.floor(count)
+
+local output, err
+if target ~= "" then
+	local tok = http.formvalue("token") or ""
+	if tok ~= (disp.context.authtoken or "") then
+		err = translate("Invalid security token, please reload the page and try again.")
+	elseif #target > 253 or not target:match("^[%w%.%-_:]+$") then
+		err = translate("Invalid target. Use a host name, IPv4 or IPv6 address (letters, digits, dot, dash, colon or underscore only).")
+	else
+		local cmd
+		if method == "ping" then
+			cmd = string.format("ping -c %d -W 2 %s 2>&1", count, target)
+		elseif method == "ping6" then
+			cmd = string.format("ping6 -c %d -W 2 %s 2>&1", count, target)
+		elseif method == "traceroute" then
+			cmd = string.format("traceroute -q 1 -w 2 -n -m 15 %s 2>&1", target)
+		elseif method == "traceroute6" then
+			cmd = string.format("traceroute6 -q 1 -w 2 -n -m 15 %s 2>&1", target)
+		else
+			cmd = string.format("nslookup %s 2>&1", target)
+		end
+		output = sys.exec(cmd) or ""
+		if output == "" then output = translate("No output.") end
+		if #output > 20000 then
+			output = output:sub(1, 20000) .. "\n..."
+		end
+	end
+end
+-%>
+<%+header%>
+<style>
+	.diag-output {
+		margin: 0;
+		padding: 14px 16px;
+		max-height: 460px;
+		overflow: auto;
+		border-radius: 12px;
+		background: rgba(127, 127, 127, .10);
+		font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+		white-space: pre-wrap;
+		word-break: break-word;
+	}
+</style>
+<div class="cbi-map" id="carbon-diagnostics">
+	<h2 data-t="Diagnostics"><%:Diagnostics%></h2>
+	<div class="cbi-map-descr" data-t="Ping, traceroute and DNS lookups executed on the router."><%:Ping, traceroute and DNS lookups executed on the router.%></div>
+
+	<form method="post" action="<%=pcdata(REQUEST_URI)%>">
+		<input type="hidden" name="token" value="<%=pcdata(token)%>" />
+		<div class="cbi-section">
+			<h3 data-t="Network Diagnostics"><%:Network Diagnostics%></h3>
+			<div class="cbi-section-node">
+				<div class="cbi-value">
+					<label class="cbi-value-title" for="diag-method" data-t="Diagnostic"><%:Diagnostic%></label>
+					<div class="cbi-value-field">
+						<select id="diag-method" name="method">
+							<% for _, m in ipairs(METHODS) do %>
+							<option value="<%=m[1]%>" data-t="<%=pcdata(m[2])%>"<% if method == m[1] then %> selected="selected"<% end %>><%=pcdata(translate(m[2]))%></option>
+							<% end %>
+						</select>
+					</div>
+				</div>
+				<div class="cbi-value">
+					<label class="cbi-value-title" for="diag-target" data-t="Target"><%:Target%></label>
+					<div class="cbi-value-field">
+						<input class="cbi-input-text" type="text" id="diag-target" name="target" value="<%=pcdata(target)%>" placeholder="Host name, IPv4 or IPv6 address" data-t-ph="Host name, IPv4 or IPv6 address. Do not include a URL scheme or path." autocapitalize="off" spellcheck="false" />
+						<div class="cbi-value-description" data-t="Host name, IPv4 or IPv6 address. Do not include a URL scheme or path."><%:Host name, IPv4 or IPv6 address. Do not include a URL scheme or path.%></div>
+					</div>
+				</div>
+				<div class="cbi-value">
+					<label class="cbi-value-title" for="diag-count" data-t="Ping count"><%:Ping count%></label>
+					<div class="cbi-value-field">
+						<select id="diag-count" name="count">
+							<% for _, n in ipairs({ 1, 2, 4, 6, 10 }) do %>
+							<option value="<%=n%>"<% if count == n then %> selected="selected"<% end %>><%=n%></option>
+							<% end %>
+						</select>
+					</div>
+				</div>
+			</div>
+		</div>
+		<div class="cbi-page-actions">
+			<button type="submit" class="btn cbi-button cbi-button-action important" data-t="Start"><%:Start%></button>
+		</div>
+	</form>
+
+	<% if err then %>
+	<div class="alert-message error" data-t="<%=pcdata(err)%>"><%=pcdata(err)%></div>
+	<% elseif output then %>
+	<div class="cbi-section">
+		<h3 data-t="Result"><%=pcdata(translate("Result"))%></h3>
+		<pre class="diag-output"><%=pcdata(output)%></pre>
+	</div>
+	<% end %>
+</div>
+<script>
+(function () {
+	if (!window.Carbon || typeof window.Carbon.t !== 'function') return;
+	document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = window.Carbon.t(el.getAttribute('data-t')); });
+	document.querySelectorAll('[data-t-ph]').forEach(function (el) { el.setAttribute('placeholder', window.Carbon.t(el.getAttribute('data-t-ph'))); });
+})();
+</script>
+<%+footer%>

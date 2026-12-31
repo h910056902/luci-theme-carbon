@@ -1,0 +1,33 @@
+<%#
+ Redirect index nodes (/, /admin, /admin/status, ...) to the first visible leaf page.
+-%>
+<%
+local disp = require "luci.dispatcher"
+local http = require "luci.http"
+
+local node = disp.context.dispatched
+local path = {}
+for i, p in ipairs(disp.context.path or {}) do path[i] = tostring(p) end
+
+local cur = node
+if type(cur) == "table" then
+	local guard = 0
+	while guard < 16 do
+		guard = guard + 1
+		local kids = disp.node_childs(cur)
+		if #kids == 0 then break end
+		local k = kids[1]
+		path[#path + 1] = k
+		cur = cur.nodes and cur.nodes[k] or nil
+		if type(cur) ~= "table" or cur.leaf then break end
+	end
+end
+
+if type(cur) == "table" and #path > 0 then
+	http.redirect(disp.build_url(unpack(path)))
+else
+	http.status(404, "Not Found")
+	http.prepare_content("text/plain")
+	http.write("Not Found")
+end
+%>
