@@ -47,10 +47,20 @@
 		var pinch = null;
 		var stars = [];
 
-		/* Live effects driven by the card: an automatic latency sweep over all
-		   markers, a ping on the single node being probed, and a short result
-		   flash when a probe finishes. All are skipped for reduced motion. */
-		var fx = { scanning: false, testKey: null, flash: null };
+		/* Live effects driven by the card: a soft automatic latency sweep over
+		   all markers, a ping on the single node being probed, a short result
+		   flash when a probe finishes, and an arrival ring set when the exit
+		   changes. All are skipped for reduced motion. */
+		var SCAN_PERIOD = 4200;
+		var SCAN_HIT = 1250;
+		var SCAN_FADE = 720;
+		var fx = {
+			scanning: false, testKey: null, flash: null,
+			scanPhase: '', scanPct: null, scanMode: '',
+			scanT0: 0, scanStopAt: 0, scanMix: 0, scanLastT: 0,
+			arrive: null, pillAt: 0
+		};
+		var scanOff = null, scanOffCtx = null;
 		var frameNow = 0;
 
 		var tooltip = document.createElement('div');
@@ -115,6 +125,8 @@
 				graticule: cv('--oce-graticule', dark ? 'rgba(147,197,253,0.15)' : 'rgba(60,90,130,0.14)'),
 				rim: cv('--oce-rim', dark ? 'rgba(125,211,252,0.40)' : 'rgba(70,110,160,0.35)'),
 				markerRing: cv('--oce-marker-ring', dark ? '#0d1320' : '#ffffff'),
+				scanTeal: dark ? '#2dd4bf' : '#0d9488',
+				scanViolet: dark ? '#8b8cff' : '#6d5ce7',
 				text: cv('--oce-text', dark ? '#f5f5f7' : '#1d1d1f'),
 				muted: cv('--oce-muted', dark ? '#a1a1aa' : '#6e6e73'),
 				font: cs.fontFamily || 'sans-serif',
@@ -145,6 +157,45 @@
 			}
 			return 'rgba(10,132,255,' + alpha + ')';
 		}
+
+		function hexToRgb(color) {
+			var c = String(color || '').trim();
+			var m = c.match(/^#([0-9a-f]{3})$/i);
+			if (m) {
+				return {
+					r: parseInt(m[1].charAt(0) + m[1].charAt(0), 16),
+					g: parseInt(m[1].charAt(1) + m[1].charAt(1), 16),
+					b: parseInt(m[1].charAt(2) + m[1].charAt(2), 16)
+				};
+			}
+			m = c.match(/^#([0-9a-f]{6})$/i);
+			if (m) {
+				return {
+					r: parseInt(m[1].slice(0, 2), 16),
+					g: parseInt(m[1].slice(2, 4), 16),
+					b: parseInt(m[1].slice(4, 6), 16)
+				};
+			}
+			m = c.match(/^rgba?\(([^)]+)\)$/i);
+			if (m) {
+				var p = m[1].split(',');
+				if (p.length >= 3) {
+					return { r: parseFloat(p[0]) || 0, g: parseFloat(p[1]) || 0, b: parseFloat(p[2]) || 0 };
+				}
+			}
+			return null;
+		}
+
+		function mixRgb(a, b, t) {
+			t = clamp(t, 0, 1);
+			return { r: a.r + (b.r - a.r) * t, g: a.g + (b.g - a.g) * t, b: a.b + (b.b - a.b) * t };
+		}
+
+		function rgbCss(c, alpha) {
+			return 'rgba(' + Math.round(c.r) + ',' + Math.round(c.g) + ',' + Math.round(c.b) + ',' + (alpha == null ? 1 : alpha) + ')';
+		}
+
+		function clamp01(v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
 
 		function applyProjection() {
 			projection.rotate([-center.lon, -center.lat, 0]);
@@ -286,18 +337,31 @@
 			ctx.globalAlpha = 1;
 		}
 
-		function drawGlobeSurface(radius) {
+		function drawGlobeSurface(radius, now) {
 			var cx = W / 2, cy = H / 2;
-			// Atmosphere halo
-			var haloR = radius * 1.14;
+			var svis = scanVis(now);
+			var breath = 0.5 + 0.5 * Math.sin((now / 3600) * Math.PI * 2);
+			// Atmosphere halo (gently breathes while a scan is running)
+			var haloR = radius * (1.14 + 0.035 * svis * breath);
+			var hk = 1 + 0.30 * svis * breath;
 			var halo = ctx.createRadialGradient(cx, cy, radius * 0.9, cx, cy, haloR);
-			halo.addColorStop(0, hexToRgba(theme.accent, 0.32));
-			halo.addColorStop(0.55, hexToRgba(theme.accent, 0.1));
+			halo.addColorStop(0, hexToRgba(theme.accent, Math.min(0.5, 0.32 * hk)));
+			halo.addColorStop(0.55, hexToRgba(theme.accent, Math.min(0.2, 0.1 * hk)));
 			halo.addColorStop(1, hexToRgba(theme.accent, 0));
 			ctx.fillStyle = halo;
 			ctx.beginPath();
 			ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
 			ctx.fill();
+			if (svis > 0.01 && !reduced) {
+				var ringG = ctx.createRadialGradient(cx, cy, radius * 0.97, cx, cy, radius * 1.22);
+				ringG.addColorStop(0, hexToRgba(theme.accent, 0));
+				ringG.addColorStop(0.3, hexToRgba(theme.accent, 0.08 * svis * (0.6 + 0.4 * breath)));
+				ringG.addColorStop(1, hexToRgba(theme.accent, 0));
+				ctx.fillStyle = ringG;
+				ctx.beginPath();
+				ctx.arc(cx, cy, radius * 1.22, 0, Math.PI * 2);
+				ctx.fill();
+			}
 
 			// Sphere drop shadow + ocean fill
 			ctx.save();
@@ -319,12 +383,15 @@
 			ctx.fillStyle = grad;
 			ctx.fill();
 
-			// Graticule
+			// Graticule (slightly brighter while scanning)
+			ctx.save();
+			if (svis > 0.01) ctx.globalAlpha = 1 + 0.5 * svis;
 			ctx.beginPath();
 			path(graticule);
 			ctx.strokeStyle = theme.graticule;
-			ctx.lineWidth = 0.65;
+			ctx.lineWidth = 0.65 + 0.15 * svis;
 			ctx.stroke();
+			ctx.restore();
 
 			// Land
 			ctx.beginPath();
@@ -347,7 +414,7 @@
 			ctx.beginPath();
 			path(sphere);
 			ctx.strokeStyle = theme.rim;
-			ctx.lineWidth = 1.1;
+			ctx.lineWidth = 1.1 + 0.55 * svis;
 			ctx.stroke();
 		}
 
@@ -411,51 +478,277 @@
 			ctx.restore();
 		}
 
-		/* Rotating radar sweep painted inside the sphere while the card is
-		   running a group-wide latency test. */
-		function drawScan(now) {
-			if (!fx.scanning || reduced) return;
-			var cx = W / 2, cy = H / 2, radius = baseScale * zoom;
-			var ang = ((now % 2300) / 2300) * Math.PI * 2 - Math.PI / 2;
-			ctx.save();
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-			ctx.clip();
-			// Soft trailing wedge: overlapping spokes fade out behind the beam.
-			var spokes = 16;
-			ctx.lineCap = 'butt';
-			for (var i = spokes - 1; i >= 0; i--) {
-				var a = ang - i * 0.042;
-				var k = 1 - i / spokes;
-				ctx.beginPath();
-				ctx.moveTo(cx, cy);
-				ctx.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
-				ctx.strokeStyle = hexToRgba(theme.accent, 0.048 * k * k);
-				ctx.lineWidth = Math.max(2, radius * 0.055);
-				ctx.stroke();
+		/* ---------- Soft scan effect (auto test / group test) ---------- */
+
+		function scanVis(now) {
+			if (fx.scanning) {
+				return clamp((now - fx.scanT0) / 520, 0, 1);
 			}
-			ctx.beginPath();
-			ctx.moveTo(cx, cy);
-			ctx.lineTo(cx + Math.cos(ang) * radius, cy + Math.sin(ang) * radius);
-			ctx.strokeStyle = hexToRgba(theme.accent, 0.62);
-			ctx.lineWidth = 1.5;
-			ctx.stroke();
+			if (fx.scanStopAt) {
+				return clamp(1 - (now - fx.scanStopAt) / SCAN_FADE, 0, 1);
+			}
+			return 0;
+		}
+
+		function scanConverge() {
+			return (typeof fx.scanPct === 'number' && fx.scanPct >= 90) ? clamp01((fx.scanPct - 90) / 10) : 0;
+		}
+
+		function scanColor(now) {
+			var target = 0;
+			var pct = fx.scanPct;
+			if (typeof pct === 'number') {
+				if (pct >= 90) target = 2;
+				else if (pct >= 78) target = 1 + (pct - 78) / 12;
+				else if (pct >= 58) target = (pct - 58) / 20;
+				else target = 0;
+			} else if (fx.scanPhase === 'nodes') target = 1;
+			else if (fx.scanPhase === 'sites') target = 1.6;
+			else if (fx.scanPhase === 'switch') target = 2;
+			if (!fx.scanLastT) {
+				fx.scanMix = target;
+			} else {
+				var dt = clamp(now - fx.scanLastT, 0, 200);
+				fx.scanMix += (target - fx.scanMix) * (1 - Math.exp(-dt / 420));
+			}
+			fx.scanLastT = now;
+			var c0 = hexToRgb(theme.accent) || { r: 10, g: 132, b: 255 };
+			var c1 = hexToRgb(theme.scanTeal) || { r: 45, g: 212, b: 191 };
+			var c2 = hexToRgb(theme.scanViolet) || { r: 109, g: 92, b: 231 };
+			var m = fx.scanMix;
+			if (m <= 1) return mixRgb(c0, c1, clamp01(m));
+			return mixRgb(c1, c2, clamp01(m - 1));
+		}
+
+		/* A wide, feathered aurora-like beam drawn on an offscreen layer, then
+		   radially masked so it fades softly before reaching the globe rim. */
+		function drawScanGlow(now) {
+			if (reduced) return;
+			var vis = scanVis(now);
+			if (vis <= 0.002) return;
+			var cx = W / 2, cy = H / 2, R = baseScale * zoom;
+			if (R <= 0) return;
+			if (!scanOff) {
+				scanOff = document.createElement('canvas');
+				scanOffCtx = scanOff.getContext('2d');
+			}
+			if (!scanOffCtx) return;
+			if (scanOff.width !== canvas.width || scanOff.height !== canvas.height) {
+				scanOff.width = canvas.width;
+				scanOff.height = canvas.height;
+			}
+			var octx = scanOffCtx;
+			var dark = isDark();
+			var col = scanColor(now);
+			var conv = scanConverge();
+			var breath = 0.88 + 0.12 * Math.sin((now / 3600) * Math.PI * 2);
+			var intensity = vis * breath * (dark ? 1.12 : 1.72) * (fx.scanMode === 'group' ? 0.88 : 1) * (1 + 0.18 * conv);
+			var phase = ((((now - fx.scanT0) % SCAN_PERIOD) + SCAN_PERIOD) % SCAN_PERIOD) / SCAN_PERIOD;
+			var beamAng = -Math.PI / 2 + phase * Math.PI * 2;
+			var DEGR = Math.PI / 180;
+
+			octx.setTransform(1, 0, 0, 1, 0, 0);
+			octx.clearRect(0, 0, scanOff.width, scanOff.height);
+			octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			octx.save();
+			octx.beginPath();
+			octx.arc(cx, cy, R, 0, Math.PI * 2);
+			octx.clip();
+			octx.translate(cx, cy);
+			octx.rotate(beamAng);
+
+			if (typeof octx.createConicGradient === 'function') {
+				/* Stops are degrees relative to the leading edge: a soft wide
+				   tail behind it, a gentle peak and a short feather ahead. */
+				var stops = [
+					[-82, 0], [-58, 0.026], [-40, 0.06], [-26, 0.105], [-15, 0.16],
+					[-7, 0.21], [-2, 0.255], [1.5, 0.16], [6, 0.055], [14, 0.015], [24, 0]
+				];
+				var grad = octx.createConicGradient(-82 * DEGR, 0, 0);
+				for (var si = 0; si < stops.length; si++) {
+					var tpos = clamp01((stops[si][0] + 82) / 360);
+					grad.addColorStop(tpos, rgbCss(col, stops[si][1] * intensity));
+				}
+				octx.fillStyle = grad;
+				octx.beginPath();
+				octx.arc(0, 0, R * 1.02, 0, Math.PI * 2);
+				octx.fill();
+			} else {
+				/* Fallback for browsers without conic gradients: many thin
+				   spokes whose alpha follows the same soft angular profile. */
+				var spokes = 96;
+				octx.lineCap = 'butt';
+				for (var k = 0; k < spokes; k++) {
+					var aDeg = -82 + (k / spokes) * 106;
+					var a = aDeg * DEGR;
+					var al;
+					if (aDeg <= 0) {
+						al = 0.255 * Math.exp(-Math.pow(aDeg / 3.4, 2)) +
+							0.135 * Math.exp(-Math.pow((aDeg + 16) / 13, 2)) +
+							0.06 * Math.exp(-Math.pow((aDeg + 44) / 28, 2));
+					} else {
+						al = 0.22 * Math.exp(-Math.pow(aDeg / 5.5, 2));
+					}
+					octx.strokeStyle = rgbCss(col, al * intensity * 0.42);
+					octx.lineWidth = Math.max(3, R * (106 * DEGR / spokes) * 1.6);
+					octx.beginPath();
+					octx.moveTo(0, 0);
+					octx.lineTo(Math.cos(a) * R * 1.02, Math.sin(a) * R * 1.02);
+					octx.stroke();
+				}
+			}
+
+			/* Very soft leading light without a hard white line. */
+			octx.save();
+			octx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+			var core = octx.createLinearGradient(R * 0.08, 0, R * 0.96, 0);
+			core.addColorStop(0, rgbCss(col, 0));
+			core.addColorStop(0.3, rgbCss(col, 0.09 * intensity));
+			core.addColorStop(1, rgbCss(col, 0.2 * intensity));
+			octx.strokeStyle = core;
+			octx.lineWidth = 1.8;
+			octx.shadowColor = rgbCss(col, 0.5 * intensity);
+			octx.shadowBlur = 18;
+			octx.beginPath();
+			octx.moveTo(R * 0.12, 0);
+			octx.lineTo(R * 0.96, 0);
+			octx.stroke();
+			octx.restore();
+			octx.restore();
+
+			/* Radial feather mask: keep the centre soft and fade before the rim. */
+			octx.globalCompositeOperation = 'destination-in';
+			var mask = octx.createRadialGradient(cx, cy, R * 0.03, cx, cy, R * 1.005);
+			mask.addColorStop(0, 'rgba(0,0,0,0.62)');
+			mask.addColorStop(0.38, 'rgba(0,0,0,0.96)');
+			mask.addColorStop(0.52, 'rgba(0,0,0,1)');
+			mask.addColorStop(0.78, 'rgba(0,0,0,0.78)');
+			mask.addColorStop(0.93, 'rgba(0,0,0,0.3)');
+			mask.addColorStop(1, 'rgba(0,0,0,0)');
+			octx.fillStyle = mask;
+			octx.fillRect(0, 0, W, H);
+			octx.globalCompositeOperation = 'source-over';
+
+			/* Composite onto the main canvas at device pixels. */
+			ctx.save();
+			ctx.setTransform(1, 0, 0, 1, 0, 0);
+			ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
+			ctx.drawImage(scanOff, 0, 0);
 			ctx.restore();
 		}
 
-		/* Staggered ripples on every marker while the sweep runs. */
-		function drawScanRipple(it, now) {
-			if (!fx.scanning || reduced) return;
-			var ph = (now / 1250 + it.x * 0.011 + it.y * 0.009) % 1;
-			var rad = it.r + 2 + ph * 13;
+		/* Thin slow sonar rings spreading from the current exit across the globe. */
+		function drawSonarRings(now, sourceItem) {
+			if (reduced) return;
+			var vis = scanVis(now);
+			if (vis <= 0.01) return;
+			var cx = W / 2, cy = H / 2, R = baseScale * zoom;
+			var col = scanColor(now);
+			var conv = scanConverge();
+			var sx = sourceItem ? sourceItem.x : cx;
+			var sy = sourceItem ? sourceItem.y : cy;
+			var maxR = R * 0.97 * (1 - 0.55 * conv);
+			var aK = vis * (0.85 + 0.35 * conv) * (isDark() ? 1.05 : 0.95);
+			var cyc = 4000 - 800 * conv;
 			ctx.save();
-			ctx.globalAlpha = it.alpha;
 			ctx.beginPath();
-			ctx.arc(it.x, it.y, rad, 0, Math.PI * 2);
-			ctx.strokeStyle = hexToRgba(theme.accent, (1 - ph) * 0.55);
-			ctx.lineWidth = 1.4;
-			ctx.stroke();
+			ctx.arc(cx, cy, R, 0, Math.PI * 2);
+			ctx.clip();
+			for (var k = 0; k < 3; k++) {
+				var p = ((((now - fx.scanT0) / cyc) + k / 3) % 1 + 1) % 1;
+				var rad = p * maxR;
+				var a = (1 - p) * (1 - p) * 0.33 * aK;
+				if (rad < 3 || a <= 0.0025) continue;
+				ctx.beginPath();
+				ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+				ctx.strokeStyle = rgbCss(col, a);
+				ctx.lineWidth = 1.2;
+				ctx.stroke();
+			}
 			ctx.restore();
+		}
+
+		/* Soft glow + thin ring on each marker as the sweeping beam passes it. */
+		function drawScanHit(it, now) {
+			if (reduced || !fx.scanning) return;
+			var vis = scanVis(now);
+			if (vis <= 0.01) return;
+			var phase = ((((now - fx.scanT0) % SCAN_PERIOD) + SCAN_PERIOD) % SCAN_PERIOD) / SCAN_PERIOD;
+			var cx = W / 2, cy = H / 2;
+			var ang = Math.atan2(it.y - cy, it.x - cx);
+			var cross = ((((ang + Math.PI / 2) / (Math.PI * 2)) % 1) + 1) % 1;
+			var sinceFrac = ((phase - cross) % 1 + 1) % 1;
+			var ms = sinceFrac * SCAN_PERIOD;
+			if (ms > SCAN_HIT) return;
+			var p = ms / SCAN_HIT;
+			var col = scanColor(now);
+			var a = (1 - p) * (1 - p) * vis * it.alpha;
+			var glowR = it.r + 18 + 10 * p;
+			var gr = ctx.createRadialGradient(it.x, it.y, it.r * 0.2, it.x, it.y, glowR);
+			gr.addColorStop(0, rgbCss(col, 0.46 * a));
+			gr.addColorStop(0.55, rgbCss(col, 0.19 * a));
+			gr.addColorStop(1, rgbCss(col, 0));
+			ctx.beginPath();
+			ctx.arc(it.x, it.y, glowR, 0, Math.PI * 2);
+			ctx.fillStyle = gr;
+			ctx.fill();
+			if (p < 0.68) {
+				var rp = p / 0.68;
+				ctx.beginPath();
+				ctx.arc(it.x, it.y, it.r + 3 + rp * 13, 0, Math.PI * 2);
+				ctx.strokeStyle = rgbCss(col, (1 - rp) * 0.62 * vis * it.alpha);
+				ctx.lineWidth = 1.35;
+				ctx.stroke();
+			}
+		}
+
+		/* One-shot double ripple when the active exit just changed. */
+		function drawArrive(now) {
+			var ar = fx.arrive;
+			if (!ar || reduced) return;
+			var dur = 1250;
+			var el = now - ar.t0;
+			if (el > dur) { fx.arrive = null; return; }
+			if (el < 0) return;
+			var p = clamp(el / dur, 0, 1);
+			var dark = isDark();
+			var col = hexToRgb(theme.ok) || { r: 31, g: 138, b: 59 };
+			var white = dark ? { r: 230, g: 255, b: 240 } : { r: 255, g: 255, b: 255 };
+			for (var i = 0; i < hits.length; i++) {
+				var h = hits[i];
+				var has = (h.m && h.m.key === ar.key) || (h.keys && h.keys.indexOf(ar.key) >= 0);
+				if (!has) continue;
+				var floorR = h.r + 28 + 6 * p;
+				var ga = (1 - p) * (1 - p) * 0.42;
+				var gr = ctx.createRadialGradient(h.x, h.y, h.r * 0.2, h.x, h.y, floorR);
+				gr.addColorStop(0, rgbCss(col, ga));
+				gr.addColorStop(0.5, rgbCss(col, ga * 0.36));
+				gr.addColorStop(1, rgbCss(col, 0));
+				ctx.beginPath();
+				ctx.arc(h.x, h.y, floorR, 0, Math.PI * 2);
+				ctx.fillStyle = gr;
+				ctx.fill();
+				for (var k = 0; k < 2; k++) {
+					var q = (el - k * 230) / 880;
+					if (q < 0) continue;
+					if (q > 1) q = 1;
+					var rr = h.r + 4 + q * (32 + k * 8);
+					var ra = Math.pow(1 - q, 1.5);
+					ctx.beginPath();
+					ctx.arc(h.x, h.y, rr, 0, Math.PI * 2);
+					ctx.strokeStyle = rgbCss(k === 0 ? col : white, ra * (k === 0 ? 0.85 : 0.5));
+					ctx.lineWidth = k === 0 ? (2.2 - 1.2 * q) : 1.2;
+					ctx.stroke();
+				}
+				if (p < 0.45) {
+					var sp = 1 - p / 0.45;
+					ctx.beginPath();
+					ctx.arc(h.x, h.y, h.r + 9 + (1 - sp) * 15, 0, Math.PI * 2);
+					ctx.strokeStyle = rgbCss(white, sp * 0.45);
+					ctx.lineWidth = 1;
+					ctx.stroke();
+				}
+			}
 		}
 
 		/* Expanding ping rings on the region that hosts the node under test. */
@@ -501,7 +794,14 @@
 			}
 		}
 
-		function drawPill(x, y, text) {
+		function pillScale(now) {
+			if (reduced || !fx.pillAt) return 1;
+			var p = (now - fx.pillAt) / 560;
+			if (p < 0 || p >= 1) return 1;
+			return 1 - 0.16 * (1 - p) + 0.2 * Math.sin(p * Math.PI) * (1 - p * 0.45);
+		}
+
+		function drawPill(x, y, text, scale) {
 			ctx.save();
 			ctx.font = '700 10px ' + theme.font;
 			var tw = ctx.measureText(text).width;
@@ -509,6 +809,11 @@
 			var px = clamp(x, 4, Math.max(4, W - w - 4));
 			var py = y - h / 2;
 			var r = h / 2;
+			if (scale && scale !== 1) {
+				ctx.translate(px + w / 2, py + r);
+				ctx.scale(scale, scale);
+				ctx.translate(-(px + w / 2), -(py + r));
+			}
 			ctx.beginPath();
 			ctx.moveTo(px + r, py);
 			ctx.lineTo(px + w - r, py);
@@ -528,7 +833,7 @@
 			ctx.restore();
 		}
 
-		function drawLabel(it) {
+		function drawLabel(it, now) {
 			if (!it) return;
 			if (it.kind === 'cluster') {
 				if (hover && hover.id === it.id) {
@@ -536,7 +841,7 @@
 					labelAt(it.x, it.y + it.r + 13, text, true, true);
 					return;
 				}
-				if (it.isCurrent) drawPill(it.x, it.y + it.r + 15, opts.t('connected'));
+				if (it.isCurrent) drawPill(it.x, it.y + it.r + 15, opts.t('connected'), pillScale(now));
 				return;
 			}
 			var isFocus = markerState.focusKey === it.m.key;
@@ -552,7 +857,7 @@
 			if (it.isCurrent) {
 				/* Two-line tag for the live exit: name above, green "已连接" pill below. */
 				labelAt(lx, it.y - 6, name, true, false);
-				drawPill(lx, it.y + 9, opts.t('connected'));
+				drawPill(lx, it.y + 9, opts.t('connected'), pillScale(now));
 				return;
 			}
 			labelAt(lx, it.y + 0.5, name, !!(hover && hover.id === it.id), false);
@@ -583,27 +888,33 @@
 
 			drawStars();
 			var radius = baseScale * zoom;
-			drawGlobeSurface(radius);
-			drawScan(frameNow);
+			drawGlobeSurface(radius, frameNow);
 
 			var items = buildItems().sort(function (a, b) {
 				return (a.alpha - b.alpha) || ((a.count || 0) - (b.count || 0));
 			});
-			hits = [];
 			var pulseItem = null;
+			for (var pi = 0; pi < items.length; pi++) {
+				if (items[pi].isCurrent) { pulseItem = items[pi]; break; }
+			}
 
+			// Soft scan light sits under the markers so nodes stay crisp.
+			drawScanGlow(frameNow);
+			drawSonarRings(frameNow, pulseItem);
+
+			hits = [];
 			// Draw markers, collect hit areas
 			items.forEach(function (it) {
 				drawMarker(it);
-				drawScanRipple(it, frameNow);
+				drawScanHit(it, frameNow);
 				drawPing(it, frameNow);
 				hits.push(it);
-				if (it.isCurrent && !pulseItem) pulseItem = it;
 			});
 
 			// Labels after markers so they stay readable
-			items.forEach(drawLabel);
+			items.forEach(function (it) { drawLabel(it, frameNow); });
 			drawFlash(frameNow);
+			drawArrive(frameNow);
 
 			if (typeof opts.onFrame === 'function') opts.onFrame();
 
@@ -760,7 +1071,7 @@
 					if (Math.abs(inertia.y) <= 0.004) inertia.y = 0;
 					render();
 					keep = true;
-				} else if (autoRotate && !reduced) {
+				} else if (autoRotate && !reduced && !fx.scanning && !(fx.scanStopAt && now - fx.scanStopAt < SCAN_FADE)) {
 					if (!hover && now >= autoPauseUntil) {
 						// Gentle drift (about 70 seconds per 90 degrees); pauses while
 						// hovering or shortly after any drag / zoom / focus action.
@@ -776,7 +1087,10 @@
 					}
 				}
 			}
-			if (!reduced && active && (fx.scanning || fx.testKey || fx.flash)) {
+			if (!fx.scanning && fx.scanStopAt && now - fx.scanStopAt >= SCAN_FADE) fx.scanStopAt = 0;
+			var pillBusy = fx.pillAt && (now - fx.pillAt) < 600;
+			if (!reduced && active && (fx.scanning || (fx.scanStopAt && now - fx.scanStopAt < SCAN_FADE) ||
+				fx.testKey || fx.flash || fx.arrive || pillBusy)) {
 				render();
 				keep = true;
 			}
@@ -942,11 +1256,28 @@
 		return {
 			setRegions: function (list, state) {
 				markers = Array.isArray(list) ? list : [];
+				var prevCur = markerState.currentKey;
 				markerState = state || { currentKey: null, focusKey: null };
+				fx.scanPhase = markerState.scanPhase || '';
+				fx.scanPct = (typeof markerState.scanPct === 'number' && isFinite(markerState.scanPct)) ? markerState.scanPct : null;
+				fx.scanMode = markerState.scanMode || '';
+				var wasScan = fx.scanning;
 				fx.scanning = !!markerState.scanning;
+				var now = performance.now();
+				if (fx.scanning) {
+					if (!wasScan) { fx.scanT0 = now; fx.scanLastT = 0; }
+					fx.scanStopAt = 0;
+				} else if (wasScan) {
+					fx.scanStopAt = now;
+					fx.scanLastT = 0;
+				}
+				if (!reduced && markerState.currentKey && markerState.currentKey !== prevCur) fx.pillAt = now;
 				fx.testKey = markerState.testKey || null;
 				if (hover && !hitById(hover.id)) { hover = null; hideTooltip(); canvas.classList.remove('oce-pointer'); }
-				if (active && (fx.scanning || fx.testKey)) { lastFrame = 0; schedule(); }
+				if (active && (fx.scanning || wasScan !== fx.scanning || fx.testKey || fx.arrive || fx.pillAt)) {
+					lastFrame = 0;
+					schedule();
+				}
 				render();
 			},
 			/* Screen position (CSS px) of a region marker in the current
@@ -970,6 +1301,15 @@
 				if (active && !reduced) { lastFrame = 0; schedule(); }
 				render();
 			},
+			/* Double ripple + soft glow on the new exit region after a switch. */
+			arrive: function (key) {
+				if (!key || reduced) return;
+				fx.arrive = { key: key, t0: performance.now() };
+				fx.pillAt = performance.now();
+				if (active) { lastFrame = 0; schedule(); }
+				render();
+			},
+			clearArrive: function () { fx.arrive = null; },
 			setAutoRotate: function (v) {
 				autoRotate = !!v && !reduced;
 				if (autoTimer) { window.clearTimeout(autoTimer); autoTimer = 0; }

@@ -10,7 +10,7 @@ Full adaptation guide: [`../PORTING.zh-CN.md`](../PORTING.zh-CN.md) (Chinese) ·
 
 | Path | Tracked | Purpose |
 | --- | --- | --- |
-| `instance/` | yes | Overlay (85 files): docroot `index.html` redirect, private CGI wrapper, `carbon10086.*` Lua modules (incl. the local mihomo client and the read-only `ocspeed` media/status bridge with guarded `speedswitch.sh run|enable|disable` launchers for the OpenClash Earth workbench, synced with the ocspeed page), private views/CBI models, private CSS/JS (incl. the offline Earth workbench with bundled d3/topojson/Natural Earth assets, the OpenClash page skin `openclash-carbon.css` and the iStore layer `istore-carbon.css`), plus a pinned snapshot of the upstream Carbon runtime files the port was verified with |
+| `instance/` | yes | Overlay (85 files): docroot `index.html` redirect, private CGI wrapper, `carbon10086.*` Lua modules (incl. the local mihomo client and the read-only `ocspeed` media/status bridge with guarded `speedswitch.sh run|enable|disable` launchers for the OpenClash Earth workbench, synced with the ocspeed page), private views/CBI models, private CSS/JS (incl. the offline Earth workbench with bundled d3/topojson/Natural Earth assets, soft scan/arrival globe motion, the OpenClash page skin `openclash-carbon.css` and the iStore layer `istore-carbon.css`), plus a pinned snapshot of the upstream Carbon runtime files the port was verified with |
 | `shared/` | no | Unmodified stock firmware assets copied from your own router by `sync_shared.py` (221 files) |
 | `backup/` | no | Local `uhttpd` / `carbon` snapshots taken before every deployment |
 | `.env` | no | Your real connection settings (copy from `.env.example`) |

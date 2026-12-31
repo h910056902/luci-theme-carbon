@@ -51,8 +51,12 @@ Summary of modifications (Carbon 10086 port)
     speedswitch.sh run entry point with live progress and action locking
     (runs started from the ocspeed page or its cron are followed as well),
     a scheduled auto-test switch in the rail/overflow menu that mirrors the
-    ocspeed page "自动测速" toggle through speedswitch.sh enable/disable, a
-    sliding node drawer (latency tests, Selector-only switching, read-only
+    ocspeed page "自动测速" toggle through speedswitch.sh enable/disable,
+    an auto-rotate switch, a soft layered scan while tests run (feathered
+    sweep, sonar rings, marker hit glows and phase colours), and an
+    arrival animation when the exit node changes (fly to the new region,
+    green ripple, highlighted cards and drawer), all skipped under
+    reduced motion; a sliding node drawer (latency tests, Selector-only switching, read-only
     favourite/block marks) through a private Lua module that talks to the
     local mihomo controller (the API secret never reaches the browser), and
     a second "Streaming unlock" page with per-site reachability tiles,

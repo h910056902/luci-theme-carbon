@@ -619,8 +619,8 @@ def main():
     # ---- 10d. OpenClash Earth node picker ----
     st, hs, ocpage, raw = get("/cgi-bin/luci/admin/services/openclash", cookie=ck)
     check("OpenClash page embeds Earth picker script + skin", st == 200 and 'class="oc"' in ocpage
-          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101b" in ocpage
-          and "openclash-carbon.css?v=20270101b" in ocpage
+          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101c" in ocpage
+          and "openclash-carbon.css?v=20270101c" in ocpage
           and "stack traceback" not in ocpage.lower(), (st, ocpage[:160]))
     st, ocj = api_get("openclash", tok)
     ocg = ocj.get("groups") if isinstance(ocj, dict) else None
@@ -665,7 +665,7 @@ def main():
     check("ocspeed-auto round-trips scheduled auto test", st == 200 and isinstance(oaj, dict)
           and oaj.get("ok") is True and oaj.get("enabled") is os_enabled
           and isinstance(oaj.get("interval"), int), (st, str(oaj)[:140]))
-    st, _ohs, _otxt, raw = get("/luci-static/carbon/openclash-earth.js?v=20270101b")
+    st, _ohs, _otxt, raw = get("/luci-static/carbon/openclash-earth.js?v=20270101c")
     check("Earth script wires ocspeed page auto-test bridge", st == 200 and b"ocspeed-auto" in raw
           and b"schedAuto" in raw and b"ocspeed-run" in raw)
 
@@ -686,15 +686,15 @@ def main():
         ("realtime-embed.js", "/luci-static/carbon/realtime-embed.js?v=20261230c"),
         ("shared resources/cbi.js", "/luci-static/resources/cbi.js"),
         ("shared nradio jquery", "/luci-static/nradio/js/jquery.min.js"),
-        ("openclash-earth.css", "/luci-static/carbon/openclash-earth.css?v=20270101b"),
-        ("openclash-earth.js", "/luci-static/carbon/openclash-earth.js?v=20270101b"),
-        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20270101b"),
-        ("openclash-earth globe", "/luci-static/carbon/openclash-earth/openclash-earth-globe.js?v=20270101b"),
-        ("openclash-earth regions", "/luci-static/carbon/openclash-earth/regions.js?v=20270101b"),
-        ("openclash-earth d3-array", "/luci-static/carbon/openclash-earth/vendor/d3-array.min.js?v=20270101b"),
-        ("openclash-earth d3-geo", "/luci-static/carbon/openclash-earth/vendor/d3-geo.min.js?v=20270101b"),
-        ("openclash-earth topojson", "/luci-static/carbon/openclash-earth/vendor/topojson-client.min.js?v=20270101b"),
-        ("openclash-earth world-110m", "/luci-static/carbon/openclash-earth/world-110m.json?v=20270101b"),
+        ("openclash-earth.css", "/luci-static/carbon/openclash-earth.css?v=20270101c"),
+        ("openclash-earth.js", "/luci-static/carbon/openclash-earth.js?v=20270101c"),
+        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20270101c"),
+        ("openclash-earth globe", "/luci-static/carbon/openclash-earth/openclash-earth-globe.js?v=20270101c"),
+        ("openclash-earth regions", "/luci-static/carbon/openclash-earth/regions.js?v=20270101c"),
+        ("openclash-earth d3-array", "/luci-static/carbon/openclash-earth/vendor/d3-array.min.js?v=20270101c"),
+        ("openclash-earth d3-geo", "/luci-static/carbon/openclash-earth/vendor/d3-geo.min.js?v=20270101c"),
+        ("openclash-earth topojson", "/luci-static/carbon/openclash-earth/vendor/topojson-client.min.js?v=20270101c"),
+        ("openclash-earth world-110m", "/luci-static/carbon/openclash-earth/world-110m.json?v=20270101c"),
         ("istore-carbon.css", "/luci-static/carbon/istore-carbon.css?v=20261231a"),
     ]:
         st, hs, txt, raw = get(path)

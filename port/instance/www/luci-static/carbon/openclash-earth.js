@@ -44,6 +44,8 @@
 			schedSync: '与 ocspeed 页面「自动测速」同步', schedTarget: '目标组 {g}',
 			schedAria: '定时自动测速开关（与 ocspeed 页面同步）',
 			schedOnToast: '已开启定时自动测速 · 每 {n} 分钟', schedOffToast: '已关闭定时自动测速', schedFail: '切换定时自动测速失败，请重试',
+			autoRotateTitle: '地球自转', autoRotateOn: '已开启', autoRotateOff: '已关闭', autoRotateAria: '地球自转开关',
+			autoRotateOnToast: '已开启地球自转', autoRotateOffToast: '已关闭地球自转',
 			connected: '已连接', disconnected: '未连接', connecting: '连接中…',
 			current: '当前出口', nodeList: '节点列表', nodeListBtn: '节点列表 · {n} 个区域', regionsCount: '{n} 个区域',
 			testLatency: '测试延迟', testing: '测速中…',
@@ -105,6 +107,8 @@
 			schedSync: 'Synced with the ocspeed page auto test', schedTarget: 'target {g}',
 			schedAria: 'Scheduled auto test switch (synced with the ocspeed page)',
 			schedOnToast: 'Scheduled auto test enabled · every {n} min', schedOffToast: 'Scheduled auto test disabled', schedFail: 'Failed to toggle scheduled auto test, please retry',
+			autoRotateTitle: 'Earth auto-rotate', autoRotateOn: 'On', autoRotateOff: 'Off', autoRotateAria: 'Earth auto-rotate switch',
+			autoRotateOnToast: 'Earth auto-rotate enabled', autoRotateOffToast: 'Earth auto-rotate disabled',
 			connected: 'Connected', disconnected: 'Disconnected', connecting: 'Connecting…',
 			current: 'Current exit', nodeList: 'Node list', nodeListBtn: 'Node list · {n} regions', regionsCount: '{n} regions',
 			testLatency: 'Test latency', testing: 'Testing…',
@@ -365,13 +369,14 @@
 		autoBusy: false, autoByUser: false, autoPct: 0, autoSeenBusy: false, autoStartAt: 0, autoPrevLastRun: 0, autoPrevNow: '',
 		autoNotifiedKey: null, ocsKeyInit: false,
 		schedBusy: false, schedKey: null,
+		pendingSwitch: null,
 		media: null, mediaLoading: false, mediaError: null, mediaLastTry: 0, mediaFetchedAt: 0, mediaQueued: false,
 		matrixOpen: false, matrixScroll: 0,
 		toastTimer: null, toastAction: null, menuOpen: false,
 		marks: { fav: {}, block: {} }
 	};
 	var UI = {};
-	var R = { scripts: {}, globe: null, globeDeps: null, globeStarting: false, globeError: null, regionsP: null };
+	var R = { scripts: {}, globe: null, globeDeps: null, globeStarting: false, globeError: null, regionsP: null, arriveTimer: null };
 
 	function apiRequest(method, ep, body, timeoutMs) {
 		var ctrl = null, timer = null;
@@ -752,10 +757,15 @@
 		if (S.testingNode && S.nodeIndex[S.testingNode] && S.nodeIndex[S.testingNode].parsed.region) {
 			testKey = S.nodeIndex[S.testingNode].parsed.region.id;
 		}
+		var scanning = !!S.autoBusy || !!S.testing;
+		var o = S.ocs || {};
 		R.globe.setRegions(markers, {
 			currentKey: isOnline() ? S.currentRegionKey : null,
 			focusKey: focusKey,
-			scanning: !!S.testing,
+			scanning: scanning,
+			scanMode: S.autoBusy ? 'auto' : (S.testing ? 'group' : ''),
+			scanPhase: S.autoBusy ? String(o.phase || '') : (S.testing ? 'testing' : ''),
+			scanPct: S.autoBusy ? (Number(S.autoPct) || Number(o.pct) || 0) : null,
 			testKey: testKey
 		});
 		R.globe.setActive(!S.collapsed && S.view === 'earth' && !document.hidden);
@@ -993,7 +1003,12 @@
 		html += '<button type="button" class="oce-menu-item oce-menu-sched' + (so ? ' oce-on' : '') + '" data-act="schedAuto" role="menuitemcheckbox" aria-checked="' + (so ? 'true' : 'false') + '"' + (sLock ? ' aria-disabled="true"' : '') + ' title="' + esc(schedSubText()) + '">' +
 			icon('clock', 15) +
 			'<span class="oce-menu-sched-t"><b>' + esc(t('schedTitle')) + '</b><small>' + esc(schedStateText()) + '</small></span>' +
-			'<span class="oce-mini-switch' + (so ? ' oce-on' : '') + (S.schedBusy ? ' oce-busy' : '') + '"><i></i></span></button>' +
+			'<span class="oce-mini-switch' + (so ? ' oce-on' : '') + (S.schedBusy ? ' oce-busy' : '') + '"><i></i></span></button>';
+		var rot = !!S.autoRotate && !REDUCED;
+		html += '<button type="button" class="oce-menu-item oce-menu-sched oce-menu-autorotate' + (rot ? ' oce-on' : '') + '" data-act="autorotate" role="menuitemcheckbox" aria-checked="' + (rot ? 'true' : 'false') + '"' + (REDUCED ? ' aria-disabled="true"' : '') + ' title="' + esc(t('autoRotateAria')) + '">' +
+			icon('globe', 15) +
+			'<span class="oce-menu-sched-t"><b>' + esc(t('autoRotateTitle')) + '</b><small>' + esc(t(rot ? 'autoRotateOn' : 'autoRotateOff')) + '</small></span>' +
+			'<span class="oce-mini-switch' + (rot ? ' oce-on' : '') + '"><i></i></span></button>' +
 			'<div class="oce-menu-sep"></div>';
 		html += '<button type="button" class="oce-menu-item" data-act="refreshState">' +
 			icon('refresh', 15) + '<span>' + esc(t('refreshState')) + '</span></button>';
@@ -1118,7 +1133,7 @@
 		var testIconCls = S.testing ? 'ic-spin' : '';
 		var testLabel = S.testing ? t('testing') : t('testLatency');
 		var canFocus = !!(cur && cur.parsed && cur.parsed.region);
-		var h = '<div class="oce-card">' +
+		var h = '<div class="oce-card" data-oce="currentCard">' +
 			'<div class="rail-label">' + esc(t('current')) + '<button type="button" class="' + cs.cls + '" data-act="conn"' + (canFocus ? '' : ' disabled') + '><i></i>' + esc(cs.text) + '</button></div>' +
 			'<div class="rail-name">' + esc(cur ? cur.label : '—') + '</div>' +
 			'<div class="rail-meta">' + meta + '</div>' +
@@ -1368,6 +1383,81 @@
 			R.globe.focus(reg.lat, reg.lon, Math.max(1.9, Math.min(z, 2.6)));
 		}
 		syncGlobe();
+	}
+
+	/* ---------- Switch arrival effect (auto test / manual switch) ---------- */
+
+	function regionForNode(name) {
+		if (!name) return null;
+		var node = S.nodeIndex[name];
+		if (node && node.parsed && node.parsed.region) return node.parsed.region;
+		var p = parseNode(name);
+		return (p && p.region) ? p.region : null;
+	}
+
+	function replayAnim(el, cls, ms) {
+		if (!el || !el.classList) return;
+		el.classList.remove(cls);
+		void el.offsetWidth;
+		el.classList.add(cls);
+		if (el._oceAnimTimer) clearTimeout(el._oceAnimTimer);
+		el._oceAnimTimer = setTimeout(function () { el.classList.remove(cls); el._oceAnimTimer = null; }, ms || 1300);
+	}
+
+	function flashCurrentUI() {
+		if (UI.rail) replayAnim(UI.rail.querySelector('[data-oce="currentCard"]'), 'oce-flash', 1300);
+		if (UI.connText) replayAnim(UI.connText, 'oce-flash', 1300);
+		if (S.drawer && UI.drawerBody) replayAnim(UI.drawerBody.querySelector('.oce-current'), 'oce-flash', 1300);
+	}
+
+	function playSwitchEffect(fromName, toName) {
+		if (!toName) return;
+		flashCurrentUI();
+		if (REDUCED || !R.globe || S.collapsed || S.view !== 'earth' || document.hidden) return;
+		var reg = regionForNode(toName);
+		if (!reg || reg.lat == null || reg.lon == null) return;
+		var fromReg = regionForNode(fromName);
+		var sameRegion = !!(fromReg && reg.id === fromReg.id);
+		var z = R.globe.getZoom ? R.globe.getZoom() : 1;
+		var targetZ = sameRegion ? Math.min(2.6, Math.max(z + 0.12, 2.0)) : Math.max(2.0, Math.min(z, 2.35));
+		if (R.arriveTimer) { clearTimeout(R.arriveTimer); R.arriveTimer = null; }
+		if (R.globe.clearArrive) R.globe.clearArrive();
+		R.globe.focus(reg.lat, reg.lon, targetZ);
+		R.arriveTimer = setTimeout(function () {
+			R.arriveTimer = null;
+			if (R.globe && S.view === 'earth' && !S.collapsed && !document.hidden) R.globe.arrive(reg.id);
+		}, sameRegion ? 280 : 620);
+		if (S.drawer) {
+			S.open[reg.id] = true;
+			S.regionFocus = reg.id;
+			S.drawerFocusPending = true;
+			renderDrawer();
+			flashCurrentUI();
+		}
+	}
+
+	function currentGroupNow() {
+		var g = S.groupInfo;
+		return (g && typeof g.now === 'string') ? g.now : '';
+	}
+
+	function settlePendingSwitch() {
+		var ps = S.pendingSwitch;
+		if (!ps) return;
+		if (!ps.at || Date.now() - ps.at > 15000) { S.pendingSwitch = null; return; }
+		var now = currentGroupNow();
+		if (!now || now === ps.from) return;
+		S.pendingSwitch = null;
+		if (now === ps.to || !ps.to) playSwitchEffect(ps.from, now);
+	}
+
+	function toggleAutoRotate() {
+		if (REDUCED) return;
+		S.autoRotate = !S.autoRotate;
+		storeSet('autorotate', S.autoRotate ? '1' : '0');
+		if (R.globe) R.globe.setAutoRotate(S.autoRotate);
+		renderMenu();
+		showToast(t(S.autoRotate ? 'autoRotateOnToast' : 'autoRotateOffToast'), { duration: 2200 });
 	}
 
 	function focusCurrent() {
@@ -1803,6 +1893,7 @@
 		renderRail();
 		renderMenu();
 		if (S.drawer) renderDrawer();
+		syncGlobe();
 	}
 
 	function doSchedToggle() {
@@ -1851,6 +1942,7 @@
 				S.autoPct = pct;
 				S.ocs = res;
 				renderHeader();
+				syncGlobe();
 				return;
 			}
 			if (!S.autoSeenBusy && (now - S.autoStartAt) < 2500) {
@@ -1858,6 +1950,7 @@
 				S.autoBusy = true;
 				S.ocs = res;
 				renderHeader();
+				syncGlobe();
 				return;
 			}
 			var prevLast = Number(S.autoPrevLastRun) || 0;
@@ -1874,14 +1967,17 @@
 			S.ocsKeyInit = true;
 			refreshLockUI();
 			if (newLast === prevLast) showToast(t('autoFailed'), { error: true });
-			else if (switched) showToast(t('autoSwitched', { name: nodeShort(res.status_now) }));
-			else showToast(t('autoDoneKeep'));
+			else if (switched) {
+				S.pendingSwitch = { from: currentGroupNow(), to: res.status_now, at: Date.now() };
+				showToast(t('autoSwitched', { name: nodeShort(res.status_now) }));
+			} else showToast(t('autoDoneKeep'));
 			afterAutoRunDone();
 			return;
 		}
 		var wasBusy = !!S.autoBusy;
 		var schedKey = schedKeyOf(res);
 		var schedChanged = S.schedKey !== schedKey;
+		if (rawBusy && !wasBusy) S.pendingSwitch = null;
 		S.autoBusy = rawBusy;
 		S.autoPct = rawBusy ? pct : 100;
 		S.ocs = res;
@@ -1893,12 +1989,14 @@
 			refreshLockUI();
 		} else if (rawBusy) {
 			renderHeader();
+			syncGlobe();
 		} else if (autoChanged || schedChanged) {
 			renderHeader();
 			renderRail();
 			renderMenu();
 		}
 		var keyInit = S.ocsKeyInit;
+		var announced = false;
 		if (!keyInit) {
 			// First poll after opening the page: remember the current run silently.
 			S.ocsKeyInit = true;
@@ -1909,10 +2007,13 @@
 			// key check also covers very short runs that start and finish between
 			// two idle polls.
 			S.autoNotifiedKey = S.ocsAutoKey;
-			if (res.switched === true && res.status_now) showToast(t('autoSwitched', { name: nodeShort(res.status_now) }));
-			else showToast(t('autoDoneKeep'));
+			announced = true;
+			if (res.switched === true && res.status_now) {
+				S.pendingSwitch = { from: currentGroupNow(), to: res.status_now, at: Date.now() };
+				showToast(t('autoSwitched', { name: nodeShort(res.status_now) }));
+			} else showToast(t('autoDoneKeep'));
 		}
-		if (wasBusy && !rawBusy) afterAutoRunDone();
+		if (!rawBusy && (wasBusy || announced)) afterAutoRunDone();
 	}
 
 	function schedKeyOf(res) {
@@ -1966,6 +2067,7 @@
 			if (res && res.ok === true) {
 				S.autoByUser = true;
 				S.autoSeenBusy = false;
+				S.pendingSwitch = null;
 				S.autoStartAt = Date.now();
 				S.autoPrevLastRun = (S.ocs && S.ocs.last_run) || 0;
 				S.autoPrevNow = (S.ocs && S.ocs.status_now) || '';
@@ -2022,6 +2124,7 @@
 		if (S.drawer) renderDrawer();
 		if (S.view === 'media') renderMedia();
 		syncGlobe();
+		settlePendingSwitch();
 	}
 
 	function setView(v) {
@@ -2132,10 +2235,8 @@
 			S.undo = { group: g.name, oldName: prevNow, newName: name };
 			rebuild();
 			renderAll();
-			if (target.parsed && target.parsed.region && R.globe && !S.collapsed && S.view === 'earth') {
-				var z = R.globe.getZoom ? R.globe.getZoom() : 1;
-				R.globe.focus(target.parsed.region.lat, target.parsed.region.lon, Math.max(1.8, z));
-			}
+			S.pendingSwitch = null;
+			playSwitchEffect(prevNow, name);
 			S.mediaFetchedAt = 0;
 			if (S.view === 'media' || S.matrixOpen) fetchMedia(false);
 			showToast(t('switched', { name: nodeShort(name) }), prevNow ? { undo: doUndo, duration: 5000 } : { duration: 4000 });
@@ -2172,6 +2273,8 @@
 			S.undo = null;
 			rebuild();
 			renderAll();
+			S.pendingSwitch = null;
+			playSwitchEffect(u.newName, u.oldName);
 			showToast(t('undone'));
 			fetchSummary(true);
 		});
@@ -2319,6 +2422,7 @@
 			case 'autotest': startAutoTest(); break;
 			case 'collapse': toggleCollapse(); break;
 			case 'schedAuto': closeMenu(); doSchedToggle(); break;
+			case 'autorotate': closeMenu(); toggleAutoRotate(); break;
 			case 'refreshState': closeMenu(); refreshState(); break;
 			case 'tab': setView(el.getAttribute('data-view')); closeMenu(); break;
 			case 'group': onGroupClick(el.getAttribute('data-group')); break;
