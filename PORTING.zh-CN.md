@@ -103,7 +103,7 @@ cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/insta
 | 模块 | 路径 | 说明 |
 | --- | --- | --- |
 | 私有 wrapper | `/cgi-bin/luci`（实例内） | 独立 docroot；主题切换（`carbon`↔`nradio`）；私有视图覆盖；私有 CBI 模型覆盖；菜单树改写；Cookie 改名；`carbon-api` JSON API 入口；字节码缓存与索引缓存自动失效 |
-| 私有 JSON API | `/cgi-bin/luci/carbon-api/*` | 23 个 GET + 14 个 POST 端点，供仪表盘、日志、实时页、设置页和 OpenClash 地球/流媒体工作台调用；校验会话 + `Origin/Referer`；详见[附录](#13-附录api-与工具速查) |
+| 私有 JSON API | `/cgi-bin/luci/carbon-api/*` | 23 个 GET + 15 个 POST 端点，供仪表盘、日志、实时页、设置页和 OpenClash 地球/流媒体工作台调用；校验会话 + `Origin/Referer`；详见[附录](#13-附录api-与工具速查) |
 | 私有 Lua 模块 | `<实例>/usr/lib/lua/carbon10086/*.lua` | `api` `data` `json` `logs` `names` `ocspeed` `openclash` `settings` `topology` `util` `wireless`；其中 `names` / `settings` 由上游 rpcd ucode 移植为 Lua，`openclash` 为本地 mihomo 控制器客户端，`ocspeed` 只读本地状态/流媒体摘要并提供受保护的 `speedswitch.sh run` 启动入口，其余为实例新增 |
 | 主题外壳 | `themes/carbon/{header,header_simple,footer,footer_simple}.htm` | 把上游 Carbon 的 `carbon.css` / `carbon.js` / 私有 `carbon-luci.js` / `carbon-10086.css` 装配到 Lua LuCI 页面 |
 | 登录页 | `view/sysauth.htm` | Carbon 风格登录卡片；NRadio 主题模式下保留原厂登录页 |
@@ -121,7 +121,7 @@ cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/insta
 | Carbon 设置 | `/admin/system/carbon-update` → `carbon/settings.htm` | 界面语言、仪表盘布局、精简菜单、默认首页、内容宽度、Logo 上传/重置、版本信息 |
 | 主题切换 | `/admin/system/carbon-theme` → `carbon/theme.htm` | 本实例在 Carbon 与原厂 NRadio 主题间切换（写入 `/etc/config/carbon` 的 `theme.name`） |
 | 计划任务 | `/admin/system/crontab` | 私有本地化 `admin_system/crontab.lua`，保存逻辑与原版一致 |
-| OpenClash 地球工作台 + 页面皮肤 | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` + `carbon10086/ocspeed.lua` | 在 OpenClash 每个页面顶部注入单张全宽卡片（不改原厂页面文件；仅本实例通过 `body.oce-simplified` 隐藏原厂标签栏/标题/卡片/表单/底部按钮等外壳）：头部含标题、“已连接”状态胶囊、OpenClash 总开关、单一“自动测速”按钮（经 `ocspeed-run` 执行 `speedswitch.sh run`，显示实时进度，运行中锁定节点/分组测速与切换）和“…”溢出菜单（折叠/展开、刷新）；标签页分“地球选节点”和“流媒体解锁”。地球页：离线 Canvas 2D 地球（地区聚合、已连接标记、缩放/旋转）、右侧栏（当前出口、4 项统计、上次自动测速）与滑出式节点抽屉（地区手风琴、延迟测试、仅 Selector 可切换，URLTest/Fallback 只读；屏蔽节点不可选，收藏/屏蔽标记只读）。流媒体页：视频流媒体与 AI 服务的可达性平铺卡片（最佳延迟、可用/池数量、超时数、前 3 名、Gemini 实时徽标）、AI 延迟排行柱状图与全屏“节点 × 服务”延迟矩阵（吸顶表头、节点列固定、热度图例、当前/收藏/屏蔽标记），并注明“延迟仅为节点到站点的可达延迟，不等同于地区解锁能力”。仅读取 `ocspeed` 本地 JSON 文件；支持浅/深色、中/英、桌面/移动端；mihomo API 密钥不离开路由器；离线内置 d3-array/d3-geo/topojson-client 与 Natural Earth 数据（见 `NOTICE`）。`openclash-carbon.css`（作用域限定 `admin-services-openclash*` 且排除 `/ocspeed`）为其余表单/表格/编辑器/日志页换肤；`/ocspeed` 测速应用保持原样 |
+| OpenClash 地球工作台 + 页面皮肤 | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` + `carbon10086/ocspeed.lua` | 在 OpenClash 每个页面顶部注入单张全宽卡片（不改原厂页面文件；仅本实例通过 `body.oce-simplified` 隐藏原厂标签栏/标题/卡片/表单/底部按钮等外壳）：头部含标题、“已连接”状态胶囊、OpenClash 总开关、单一“自动测速”按钮（经 `ocspeed-run` 执行与 ocspeed 页面“测速并切换”相同的 `speedswitch.sh run`，显示实时进度，运行中锁定节点/分组测速与切换；由 ocspeed 页面按钮或定时任务发起的外部测速同样会驱动按钮忙碌/进度并在完成时提示结果）和“…”溢出菜单（定时自动测速开关、折叠/展开、刷新）；右侧“上次自动测速”卡片同时显示并控制 ocspeed 页面的“自动测速”定时状态（每 N 分钟、目标组，经 `ocspeed-auto` 调用 `speedswitch.sh enable|disable`）。标签页分“地球选节点”和“流媒体解锁”。地球页：离线 Canvas 2D 地球（地区聚合、已连接标记、缩放/旋转）、右侧栏（当前出口、4 项统计、上次自动测速 + 定时自动测速开关）与滑出式节点抽屉（地区手风琴、延迟测试、仅 Selector 可切换，URLTest/Fallback 只读；屏蔽节点不可选，收藏/屏蔽标记只读）。流媒体页：视频流媒体与 AI 服务的可达性平铺卡片（最佳延迟、可用/池数量、超时数、前 3 名、Gemini 实时徽标）、AI 延迟排行柱状图与全屏“节点 × 服务”延迟矩阵（吸顶表头、节点列固定、热度图例、当前/收藏/屏蔽标记），并注明“延迟仅为节点到站点的可达延迟，不等同于地区解锁能力”。仅读取 `ocspeed` 本地 JSON 文件；支持浅/深色、中/英、桌面/移动端；mihomo API 密钥不离开路由器；离线内置 d3-array/d3-geo/topojson-client 与 Natural Earth 数据（见 `NOTICE`）。`openclash-carbon.css`（作用域限定 `admin-services-openclash*` 且排除 `/ocspeed`）为其余表单/表格/编辑器/日志页换肤；`/ocspeed` 测速应用保持原样 |
 | iStore 应用商店适配 | `/admin/store/*`（iStore 安装后由 `luci-app-store` 注册）→ `carbon/istore-carbon.css` + 实例内 3 个软链接 | 10086 实例直接复用设备上安装的 iStore：`controller/store.lua`、`view/store/main.htm` 从全局 Lua 目录加载；`/www/luci-static/istore` 与 `resources/{tasks,xterm}` 以软链接共享进实例私有 docroot（未安装 iStore 时不创建）；`istore-carbon.css` 仅在 `admin/store` 路由加载，低调化标题版本链接、把应用卡片统一为 Carbon 卡片表面，并在 ≤640px 隐藏图标下标签行、缩小图标列、允许标题换行；简洁模式菜单默认在「概览」后增加 iStore 入口 |
 | 系统设置 / 管理 | `/admin/system/system`、`/admin/system/admin`、`/admin/system/flash` | 保留原厂 CBI 页面；隐藏重复的 `reset` / `argon-config`，新增 `admin`（密码/SSH 管理）并把 `flash` 指向 `flashops` |
 
@@ -194,7 +194,7 @@ luci-theme-carbon/
     ├── preflight.py              # 仅上传到 /tmp 做 Lua / 模板解析预检（不改路由器）
     ├── deploy_carbon10086.py     # 备份 + 上传 + 配置 uhttpd 段 + 重载 + 探活
     ├── rollback_carbon10086.py   # 恢复首次部署前的 uhttpd / carbon 备份
-    ├── verify_carbon10086.py     # 端到端验证（参考设备基线 200 项）
+    ├── verify_carbon10086.py     # 端到端验证（参考设备基线 203 项）
     └── audit_carbon10086.py      # 遍历菜单页面与静态资源，检查报错 / 坏链
 ```
 
@@ -364,7 +364,7 @@ python port/verify_carbon10086.py      # 端到端：登录 / API / 设置 / 各
 ```
 
 - `audit_carbon10086.py` 在作者设备上输出 37 条路由全部 200、`bad assets: 0`。
-- `verify_carbon10086.py` 在作者设备上 200/200 PASS。注意：
+- `verify_carbon10086.py` 在作者设备上 203/203 PASS。注意：
   - 它包含针对作者参考设备的断言（主机名 `nradio.in`、型号 `HC-WT9500`、LAN IP `192.168.66.1`、若干客户端 MAC / 主机名等），换设备需要按[第 8 节](#8-适配到其他路由器或固件)修改；
   - 它会通过 API 修改并清理设备名、仪表盘布局、精简菜单、默认首页、内容宽度、Logo、语言，并做一次 Carbon↔NRadio 主题切换与恢复；运行后 `luci.main.lang` 会被清理逻辑置为 `auto`（跟随浏览器语言）。如果希望固定中文，请在运行后执行：
 
@@ -595,7 +595,7 @@ git push origin main
 | Carbon 设置（仪表盘 / 精简菜单 / 语言 / 布局 / Logo） | `carbon10086/settings.lua` | 写入 `/etc/config/carbon`，语言写 `luci.main.lang` |
 | 日志读取 | `carbon10086/logs.lua` | 读 `/var/log/*` 轮转文件与 `dmesg` |
 | OpenClash 控制器客户端 | `carbon10086/openclash.lua` | 在本机读取运行时 YAML 的 secret/端口，只连 `127.0.0.1`；提供节点摘要、分组切换、手动延迟测试；密钥与配置路径不离开路由器 |
-| OCSpeed 流媒体摘要 | `carbon10086/ocspeed.lua` | 只读 `/tmp/ocspeed` 与 `/etc/openclash-helper` 下的状态、进度、`sites.json`、`nodes.json` 与分组延迟缓存，并提供受保护的 `speedswitch.sh run` 启动入口（锁与限频，不拼接任何用户输入） |
+| OCSpeed 状态 / 流媒体摘要 | `carbon10086/ocspeed.lua` | 只读 `/tmp/ocspeed` 与 `/etc/openclash-helper` 下的状态、进度、`sites.json`、`nodes.json` 与分组延迟缓存；以固定路径调用 `speedswitch.sh run|enable|disable`（启动带锁与限频；定时自动测速开关与 ocspeed 页面头部开关等价，写入同一 UCI 并重建 cron）；不拼接任何用户输入 |
 | JSON 编解码 | `carbon10086/json.lua` | 纯 Lua 实现，避免固件缺 `cjson` |
 | 工具函数 / 命令执行 / instance_root | `carbon10086/util.lua` | `M.exec` 用 `io.popen`，调用前必须做参数白名单 |
 | 公共 JS / 全局样式 | `www/luci-static/carbon/carbon-luci.js`、`carbon-10086.css` | 所有 Carbon 页面都会加载（由 header/footer 引入） |
@@ -609,7 +609,7 @@ git push origin main
 
 1. 修改**静态资源**（`.css` / `.js` / `i18n/*.js`）后，除了重新部署，还要提高模板里引用处的 `?v=` 版本号，否则浏览器会拿旧缓存。当前引用点：
    - `themes/carbon/header.htm`：`wireless.css?v=20261231d`、`hosts.css?v=20261231b`（以及 Carbon 内建资源）；
-   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20270101a`、`openclash-earth.js?v=20270101a`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；`admin/store` 路由按需加载 `istore-carbon.css?v=20261231a`；
+   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20270101b`、`openclash-earth.js?v=20270101b`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；`admin/store` 路由按需加载 `istore-carbon.css?v=20261231a`；
    - 其他页面级资源在各自私有视图或 `carbon-10086.css` 中引用。
 2. 修改 **wrapper 自身**（`www/cgi-bin/luci`）不需要清模块缓存，但它是 CGI 脚本，权限必须是 `0755`（打包脚本会统一设置）。
 3. 修改 `carbon10086/*.lua`：wrapper 通过文件 `mtime:size` 签名自动清理 `/tmp/luci-modulecache/636172626F6E31303038362E*`。**新增模块**要加入 wrapper 第 48 行的 `names` 列表；仅靠 `require` 不会自动触发清理。
@@ -721,9 +721,9 @@ python port/verify_carbon10086.py
 | 1. 本地 | `instance_tree.py`、`py_compile` | 文件齐全性、叠加层覆盖顺序、tar 打包、脚本语法 | 无 |
 | 2. 预检 | `preflight.py` | 上传到 `/tmp/c10086pf`：14 个 Lua `loadfile`、31 个模板 `luci.template.parser.parse`、11 个 `carbon10086.*` `require`、JSON/设备名/语言自检，结束后清理 | 仅 `/tmp`，不动运行实例 |
 | 3. 部署探活 | `deploy_carbon10086.py` | 备份 → 解包 → 写 `uhttpd.carbon10086` → reload/restart → 本机 `wget` `/cgi-bin/luci/carbon-api/board` 出现 `HTTP/` | 更新实例文件与 uhttpd 段 |
-| 4. 审计 + 端到端 | `audit_carbon10086.py`、`verify_carbon10086.py` | 遍历 37 条可见路由与页面引用的静态资源；执行 200 项行为断言 | 只读审计；verify 会写入并清理测试数据（见下） |
+| 4. 审计 + 端到端 | `audit_carbon10086.py`、`verify_carbon10086.py` | 遍历 37 条可见路由与页面引用的静态资源；执行 203 项行为断言 | 只读审计；verify 会写入并清理测试数据（见下） |
 
-**`verify_carbon10086.py` 覆盖范围**（作者 HC-WT9500 基线 200 项全过）：
+**`verify_carbon10086.py` 覆盖范围**（作者 HC-WT9500 基线 203 项全过）：
 
 - 匿名访问：`/` 302 到总览、未登录 403 登录卡、sysauth-only 旧 Cookie 不被接受、跨 Cookie 隔离、错误密码留在登录页；
 - 登录与外壳：Cookie 改名 `carbon10086_sysauth`、`Path=/cgi-bin/luci/`、菜单树只含 `admin`、Argon 配置/重复菜单隐藏、语言切换与恢复；
@@ -905,10 +905,10 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | `settings` | — | Carbon 设置状态（默认首页、宽度、仪表盘、精简菜单、主题、Logo） |
 | `logs` | `src=messages\|secure\|cron\|kernel`、`lines=100..2000` | 日志行与元信息；`src` 非法回退 `messages` |
 | `openclash` | 可选 `fresh=1` | 归一化的 OpenClash/mihomo 摘要：`{ok, ts, running, mode, groups:[{name,type,now,selectable,all}], nodes:{name:{type,alive,delay,history}}, marks, ods}`；短时缓存（`fresh=1` 跳过缓存）；附带只读收藏/屏蔽标记与 `ocspeed` 延迟兜底（API 延迟优先）；不包含密钥/配置路径 |
-| `ocspeed` | — | 自动测速按钮用的轻量状态：`{ok, busy, phase, msg, pct, enabled, last_run, status_ts, duration, switched, status_now}`；只读本地文件，不返回日志/配置 |
+| `ocspeed` | — | 自动测速按钮用的轻量状态：`{ok, busy, phase, msg, pct, enabled, interval, group, last_run, status_ts, duration, switched, status_now}`；其中 `enabled/interval/group` 镜像 ocspeed 页面的自动测速设置；只读本地文件，不返回日志/配置 |
 | `ocspeed-media` | — | 基于本地 `sites.json`、`nodes.json` 与 `/tmp/ocspeed/gdelay_*.json` 的流媒体/AI 可达性摘要（`≥4900 ms` 视为超时）：`{ok, ready, ts, group, nodes, sites:[{name,cat,host,full,pool,avail,timeout,best,top,ts}], rows:[{n,t,d,fav,block,cur,v,ai,med}], gemini}`；站点只含 `host`，`gemini` 只暴露 `{ok,delay,ts}` |
 
-**POST（14 个）**
+**POST（15 个）**
 
 | 端点 | 请求体 | 说明 |
 | --- | --- | --- |
@@ -925,7 +925,8 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | `openclash-select` | `{group, name}` | 将 Selector 分组切换到 `name`（只读分组返回 `readonly_group`，并校验 `bad_group`/`bad_node`）；使摘要缓存失效 |
 | `openclash-delay` | `{group}` 或 `{group, name}` | 手动测一次延迟（URL `http://www.gstatic.com/generate_204`，超时 5000 ms），支持整组或单节点；分组 3 秒 / 节点 1 秒限频；节点不可用时上游返回 503/408/504，此处归一化为 `{ok:true, delays:{}}`；屏蔽节点返回 `{ok:false, error:"blocked"}` |
 | `openclash-service` | `{op}` 或 `{action}`（`start`/`stop`） | 后台启停 OpenClash 服务，并通过摘要接口轮询状态 |
-| `ocspeed-run` | `{}` | 后台执行一次完整的 `speedswitch.sh run`（固定脚本路径，不拼接用户输入）；运行中返回 `{ok:false, busy:true, error:"busy"}`，短时间重复启动受限频，脚本缺失返回 `{ok:false, error:"unavailable"}` |
+| `ocspeed-run` | `{}` | 后台执行一次完整的 `speedswitch.sh run`（固定脚本路径，不拼接用户输入；与 ocspeed 页面“测速并切换”按钮同一入口）；运行中返回 `{ok:false, busy:true, error:"busy"}`，短时间重复启动受限频，脚本缺失返回 `{ok:false, error:"unavailable"}` |
+| `ocspeed-auto` | `{"enabled":bool}` | 通过 `speedswitch.sh enable` / `disable` 开启或关闭定时自动测速（与 ocspeed 页面“自动测速”开关共用同一 UCI `ocspeed.main.enabled` 与 cron 行）；返回最新的 `ocspeed` 状态（`ok:true`、`enabled`、`interval`、`group` 等），脚本缺失返回 `{ok:false, error:"unavailable"}` |
 
 **错误格式**：`{"error":"denied"}`（403）、`{"error":"not_found"}`（404）、`{"error":"method_not_allowed"}`（405）、`{"error":"invalid_json"}` / `{"error":"too_large"}`（400/413）、`{"error":"internal"}`（500）。业务校验错误以 HTTP 200 + `{"ok":false,"error":"..."}` 返回（如 `logo_unsafe`、`invalid_type`）。
 
@@ -940,7 +941,7 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | `port/preflight.py` | 上传合并树到 `/tmp/c10086pf` 做 Lua / 模板 / 模块预检并清理 | 无 |
 | `port/deploy_carbon10086.py` | 备份、上传解包、写入 `uhttpd.carbon10086`、重载、探活 | `CARBON_REMOTE_ROOT`、`CARBON_LISTEN_HTTP` |
 | `port/rollback_carbon10086.py` | 从 `/tmp/carbon10086-backup` 恢复 `uhttpd` / `carbon` 并重载 | 无 |
-| `port/verify_carbon10086.py` | 端到端回归（参考设备 200 项） | `CARBON_HTTP_HOST`、`CARBON_HTTP_PORT`、`CARBON_LUCI_USER/PASSWORD` |
+| `port/verify_carbon10086.py` | 端到端回归（参考设备 203 项） | `CARBON_HTTP_HOST`、`CARBON_HTTP_PORT`、`CARBON_LUCI_USER/PASSWORD` |
 | `port/audit_carbon10086.py` | 遍历可见菜单页面与页面引用的静态资源，统计失败 / 坏链 | 同上 |
 
 ### 13.3 一键命令（仓库根目录）

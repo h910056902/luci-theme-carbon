@@ -48,7 +48,10 @@ Summary of modifications (Carbon 10086 port)
   * Adds an "Earth workbench" to the OpenClash pages inside the instance: a
     single full-width card with an offline Canvas 2D globe (region clusters,
     drag/zoom, light/dark), one "Auto test" button that runs the existing
-    speedswitch.sh entry point with live progress and action locking, a
+    speedswitch.sh run entry point with live progress and action locking
+    (runs started from the ocspeed page or its cron are followed as well),
+    a scheduled auto-test switch in the rail/overflow menu that mirrors the
+    ocspeed page "自动测速" toggle through speedswitch.sh enable/disable, a
     sliding node drawer (latency tests, Selector-only switching, read-only
     favourite/block marks) through a private Lua module that talks to the
     local mihomo controller (the API secret never reaches the browser), and

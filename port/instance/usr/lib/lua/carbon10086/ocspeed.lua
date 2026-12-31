@@ -136,6 +136,11 @@ function M.status()
 	local dur = tonumber(st and st.duration) or 0
 	local switched = st and (st.switched == 1 or st.switched == true) or false
 	local snow = (st and type(st.now) == "string") and st.now or ""
+	-- Scheduled auto-test settings (same UCI values the ocspeed page edits).
+	local ivs = tostring(uci_get("interval") or "30"):match("^(%d+)$") or "30"
+	local ivn = tonumber(ivs) or 30
+	if ivn < 1 or ivn > 1440 then ivn = 30 end
+	local grp = uci_get("group") or "宝贝云"
 	return {
 		ok = true,
 		busy = busy,
@@ -143,6 +148,8 @@ function M.status()
 		msg = msg,
 		pct = pct,
 		enabled = uci_get("enabled") == "1",
+		interval = ivn,
+		group = grp,
 		ts = os.time(),
 		last_run = math.floor(U.read_num(LAST_RUN_FILE) or 0),
 		status_ts = math.floor(lasts),
@@ -168,8 +175,27 @@ function M.run()
 		return { ok = false, error = "unavailable" }
 	end
 	U.writefile(RUN_STAMP, tostring(now))
-	os.execute("( " .. SCRIPT .. " run >/var/log/ocspeed.log 2>&1 & )")
+	-- Same invocation as the ocspeed page action_run: the script appends its
+	-- own log lines, so do not redirect over /var/log/ocspeed.log (that would
+	-- truncate the history the ocspeed page displays).
+	os.execute("( " .. SCRIPT .. " run >/dev/null 2>&1 & )")
 	return { ok = true, started = true, ts = now }
+end
+
+-- POST /carbon-api/ocspeed-auto: mirror the ocspeed page header "自动测速"
+-- switch by calling the script's fixed enable/disable entry points.
+function M.auto(on)
+	if type(on) == "string" then on = (on == "1" or on == "true") end
+	on = (on == true or on == 1)
+	local fs = require "nixio.fs"
+	if not fs.access(SCRIPT) then
+		return { ok = false, error = "unavailable" }
+	end
+	os.execute(SCRIPT .. (on and " enable" or " disable") .. " >/dev/null 2>&1")
+	local st = M.status()
+	st.ok = true
+	st.action = on and "enable" or "disable"
+	return st
 end
 
 -- ---------- media / AI latency summary ----------

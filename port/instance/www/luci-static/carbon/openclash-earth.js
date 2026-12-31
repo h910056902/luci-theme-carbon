@@ -38,6 +38,12 @@
 			autoTest: '自动测速', autoTesting: '测速中…', autoLocked: '自动测速进行中',
 			autoDoneKeep: '测速完成，保持当前节点', autoSwitched: '已切换到 {name}', autoFailed: '自动测速未完成，请重试',
 			autoUnavailable: '未找到自动测速脚本', autoRate: '测速太频繁，请 {s} 秒后再试',
+			autoBtnTitleOn: '立即测速并切换（与 ocspeed 页面「测速并切换」同一套逻辑）· 定时自动测速已开启：每 {n} 分钟',
+			autoBtnTitleOff: '立即测速并切换（与 ocspeed 页面「测速并切换」同一套逻辑）· 定时自动测速已关闭',
+			schedTitle: '定时自动测速', schedOn: '已开启 · 每 {n} 分钟', schedOff: '已关闭', schedLoading: '读取中…',
+			schedSync: '与 ocspeed 页面「自动测速」同步', schedTarget: '目标组 {g}',
+			schedAria: '定时自动测速开关（与 ocspeed 页面同步）',
+			schedOnToast: '已开启定时自动测速 · 每 {n} 分钟', schedOffToast: '已关闭定时自动测速', schedFail: '切换定时自动测速失败，请重试',
 			connected: '已连接', disconnected: '未连接', connecting: '连接中…',
 			current: '当前出口', nodeList: '节点列表', nodeListBtn: '节点列表 · {n} 个区域', regionsCount: '{n} 个区域',
 			testLatency: '测试延迟', testing: '测速中…',
@@ -93,6 +99,12 @@
 			autoTest: 'Auto test', autoTesting: 'Testing…', autoLocked: 'Auto test in progress',
 			autoDoneKeep: 'Test finished — keeping the current node', autoSwitched: 'Switched to {name}', autoFailed: 'Auto test did not complete — please retry',
 			autoUnavailable: 'Auto-test script not found', autoRate: 'Testing too often, retry in {s}s',
+			autoBtnTitleOn: 'Run test and switch now (same as the ocspeed page) · scheduled auto test on: every {n} min',
+			autoBtnTitleOff: 'Run test and switch now (same as the ocspeed page) · scheduled auto test off',
+			schedTitle: 'Scheduled auto test', schedOn: 'On · every {n} min', schedOff: 'Off', schedLoading: 'Loading…',
+			schedSync: 'Synced with the ocspeed page auto test', schedTarget: 'target {g}',
+			schedAria: 'Scheduled auto test switch (synced with the ocspeed page)',
+			schedOnToast: 'Scheduled auto test enabled · every {n} min', schedOffToast: 'Scheduled auto test disabled', schedFail: 'Failed to toggle scheduled auto test, please retry',
 			connected: 'Connected', disconnected: 'Disconnected', connecting: 'Connecting…',
 			current: 'Current exit', nodeList: 'Node list', nodeListBtn: 'Node list · {n} regions', regionsCount: '{n} regions',
 			testLatency: 'Test latency', testing: 'Testing…',
@@ -351,6 +363,8 @@
 		autoRotate: storeGet('autorotate') !== '0' && !REDUCED,
 		ocs: null, ocsLoading: false, ocsTimer: null, ocsErr: 0,
 		autoBusy: false, autoByUser: false, autoPct: 0, autoSeenBusy: false, autoStartAt: 0, autoPrevLastRun: 0, autoPrevNow: '',
+		autoNotifiedKey: null, ocsKeyInit: false,
+		schedBusy: false, schedKey: null,
 		media: null, mediaLoading: false, mediaError: null, mediaLastTry: 0, mediaFetchedAt: 0, mediaQueued: false,
 		matrixOpen: false, matrixScroll: 0,
 		toastTimer: null, toastAction: null, menuOpen: false,
@@ -975,6 +989,12 @@
 				'<span>' + esc(t(S.collapsed ? 'expand' : 'collapse')) + '</span></button>' +
 				'<div class="oce-menu-sep"></div>';
 		}
+		var so = schedIsOn(), sLock = S.schedBusy || !S.ocs;
+		html += '<button type="button" class="oce-menu-item oce-menu-sched' + (so ? ' oce-on' : '') + '" data-act="schedAuto" role="menuitemcheckbox" aria-checked="' + (so ? 'true' : 'false') + '"' + (sLock ? ' aria-disabled="true"' : '') + ' title="' + esc(schedSubText()) + '">' +
+			icon('clock', 15) +
+			'<span class="oce-menu-sched-t"><b>' + esc(t('schedTitle')) + '</b><small>' + esc(schedStateText()) + '</small></span>' +
+			'<span class="oce-mini-switch' + (so ? ' oce-on' : '') + (S.schedBusy ? ' oce-busy' : '') + '"><i></i></span></button>' +
+			'<div class="oce-menu-sep"></div>';
 		html += '<button type="button" class="oce-menu-item" data-act="refreshState">' +
 			icon('refresh', 15) + '<span>' + esc(t('refreshState')) + '</span></button>';
 		UI.menu.innerHTML = html;
@@ -1006,6 +1026,8 @@
 			UI.autoBtn.removeAttribute('aria-disabled');
 			UI.autoBtn.innerHTML = icon('bolt', 14) + esc(t('autoTest'));
 		}
+		if (S.ocs) UI.autoBtn.title = schedIsOn() ? t('autoBtnTitleOn', { n: schedInterval() }) : t('autoBtnTitleOff');
+		else UI.autoBtn.removeAttribute('title');
 		UI.card.classList.toggle('oce-collapsed', !!S.collapsed && !isSub);
 	}
 
@@ -1061,6 +1083,20 @@
 		return t('lastAutoKeep', { name: name, s: dur });
 	}
 
+	function schedIsOn() { return !!(S.ocs && S.ocs.enabled); }
+	function schedInterval() {
+		var n = Number(S.ocs && S.ocs.interval);
+		return (n >= 1 && n <= 1440) ? Math.round(n) : 30;
+	}
+	function schedStateText() {
+		if (!S.ocs) return t('schedLoading');
+		return schedIsOn() ? t('schedOn', { n: schedInterval() }) : t('schedOff');
+	}
+	function schedSubText() {
+		var g = S.ocs && S.ocs.group;
+		return t('schedSync') + (g ? ' · ' + t('schedTarget', { g: g }) : '');
+	}
+
 	function renderRail() {
 		if (!UI.rail) return;
 		var online = isOnline();
@@ -1109,7 +1145,12 @@
 		} else {
 			autoHtml = '<b>' + esc(t('lastAuto')) + '</b><br>' + esc(t('lastAutoNone'));
 		}
-		h += '<div class="oce-card"><div class="rail-mini">' + autoHtml + '</div></div>';
+		var so = schedIsOn(), sLock = S.schedBusy || !S.ocs;
+		var schedHtml = '<div class="rail-sched' + (so ? ' oce-on' : '') + '" data-oce="schedRow">' +
+			'<button type="button" class="oce-mini-switch' + (so ? ' oce-on' : '') + (S.schedBusy ? ' oce-busy' : '') + '" data-act="schedAuto" role="switch" aria-checked="' + (so ? 'true' : 'false') + '" aria-label="' + esc(t('schedAria')) + '"' + (sLock ? ' aria-disabled="true"' : '') + '><i></i></button>' +
+			'<div class="rail-sched-body"><div class="rail-sched-line"><b>' + esc(t('schedTitle')) + '</b><span class="st">' + esc(schedStateText()) + '</span></div>' +
+			'<div class="rail-sched-sub">' + esc(schedSubText()) + '</div></div></div>';
+		h += '<div class="oce-card"><div class="rail-mini">' + autoHtml + '</div>' + schedHtml + '</div>';
 		UI.rail.innerHTML = h;
 	}
 
@@ -1760,7 +1801,33 @@
 	function refreshLockUI() {
 		renderHeader();
 		renderRail();
+		renderMenu();
 		if (S.drawer) renderDrawer();
+	}
+
+	function doSchedToggle() {
+		if (S.schedBusy || !S.ocs) return;
+		var want = !S.ocs.enabled;
+		S.schedBusy = true;
+		renderRail();
+		renderMenu();
+		apiRequest('POST', 'ocspeed-auto', { enabled: want }, 15000).then(function (res) {
+			S.schedBusy = false;
+			if (res && res.ok === true) {
+				S.ocs = res;
+				S.schedKey = schedKeyOf(res);
+				updateOcsAutoKey(res);
+				renderHeader();
+				renderRail();
+				renderMenu();
+				showToast(res.enabled === true ? t('schedOnToast', { n: schedInterval() }) : t('schedOffToast'));
+			} else {
+				renderRail();
+				renderMenu();
+				showToast(t('schedFail'), { error: true });
+				kickOcs(0);
+			}
+		});
 	}
 
 	function applyOcs(res) {
@@ -1801,7 +1868,10 @@
 			S.autoBusy = false;
 			S.autoPct = 100;
 			S.ocs = res;
+			S.schedKey = schedKeyOf(res);
 			updateOcsAutoKey(res);
+			S.autoNotifiedKey = S.ocsAutoKey;
+			S.ocsKeyInit = true;
 			refreshLockUI();
 			if (newLast === prevLast) showToast(t('autoFailed'), { error: true });
 			else if (switched) showToast(t('autoSwitched', { name: nodeShort(res.status_now) }));
@@ -1810,9 +1880,12 @@
 			return;
 		}
 		var wasBusy = !!S.autoBusy;
+		var schedKey = schedKeyOf(res);
+		var schedChanged = S.schedKey !== schedKey;
 		S.autoBusy = rawBusy;
 		S.autoPct = rawBusy ? pct : 100;
 		S.ocs = res;
+		S.schedKey = schedKey;
 		var prevKey = S.ocsAutoKey;
 		updateOcsAutoKey(res);
 		var autoChanged = prevKey !== S.ocsAutoKey;
@@ -1820,10 +1893,30 @@
 			refreshLockUI();
 		} else if (rawBusy) {
 			renderHeader();
-		} else if (autoChanged) {
+		} else if (autoChanged || schedChanged) {
+			renderHeader();
 			renderRail();
+			renderMenu();
+		}
+		var keyInit = S.ocsKeyInit;
+		if (!keyInit) {
+			// First poll after opening the page: remember the current run silently.
+			S.ocsKeyInit = true;
+			S.autoNotifiedKey = S.ocsAutoKey;
+		} else if (!rawBusy && S.ocsAutoKey && S.autoNotifiedKey !== S.ocsAutoKey) {
+			// A run finished that this card did not start itself (ocspeed page
+			// button or its scheduled cron); give the same result feedback. The
+			// key check also covers very short runs that start and finish between
+			// two idle polls.
+			S.autoNotifiedKey = S.ocsAutoKey;
+			if (res.switched === true && res.status_now) showToast(t('autoSwitched', { name: nodeShort(res.status_now) }));
+			else showToast(t('autoDoneKeep'));
 		}
 		if (wasBusy && !rawBusy) afterAutoRunDone();
+	}
+
+	function schedKeyOf(res) {
+		return String(!!(res && res.enabled)) + '|' + String((res && res.interval) || '') + '|' + String((res && res.group) || '');
 	}
 
 	function fetchOcs() {
@@ -1883,6 +1976,7 @@
 				return;
 			}
 			if (res && res.error === 'busy') {
+				S.autoByUser = false;
 				S.autoBusy = true;
 				S.autoPct = clamp(Math.round(Number(res.pct) || 0), 0, 100);
 				refreshLockUI();
@@ -2224,6 +2318,7 @@
 			case 'svc': doServiceToggle(); break;
 			case 'autotest': startAutoTest(); break;
 			case 'collapse': toggleCollapse(); break;
+			case 'schedAuto': closeMenu(); doSchedToggle(); break;
 			case 'refreshState': closeMenu(); refreshState(); break;
 			case 'tab': setView(el.getAttribute('data-view')); closeMenu(); break;
 			case 'group': onGroupClick(el.getAttribute('data-group')); break;
