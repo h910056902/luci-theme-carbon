@@ -606,7 +606,7 @@ git push origin main
 
 1. 修改**静态资源**（`.css` / `.js` / `i18n/*.js`）后，除了重新部署，还要提高模板里引用处的 `?v=` 版本号，否则浏览器会拿旧缓存。当前引用点：
    - `themes/carbon/header.htm`：`wireless.css?v=20261231d`、`hosts.css?v=20261231b`（以及 Carbon 内建资源）；
-   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231c`、`openclash-earth.js?v=20261231d`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；
+   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231d`、`openclash-earth.js?v=20261231e`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；
    - 其他页面级资源在各自私有视图或 `carbon-10086.css` 中引用。
 2. 修改 **wrapper 自身**（`www/cgi-bin/luci`）不需要清模块缓存，但它是 CGI 脚本，权限必须是 `0755`（打包脚本会统一设置）。
 3. 修改 `carbon10086/*.lua`：wrapper 通过文件 `mtime:size` 签名自动清理 `/tmp/luci-modulecache/636172626F6E31303038362E*`。**新增模块**要加入 wrapper 第 48 行的 `names` 列表；仅靠 `require` 不会自动触发清理。

@@ -729,7 +729,7 @@
 			if (node.delay <= 300) return { cls: 'oce-delay-warn', text: t('ms', { n: node.delay }), health: 'warn' };
 			return { cls: 'oce-delay-bad', text: t('ms', { n: node.delay }), health: 'bad' };
 		}
-		if (node.alive === false) return { cls: 'oce-delay-bad', text: t('down'), health: 'bad' };
+		if (node.alive === false) return { cls: 'oce-delay-down', text: t('down'), health: 'bad' };
 		return { cls: 'oce-delay-idle', text: t('untested'), health: 'idle' };
 	}
 
@@ -781,7 +781,7 @@
 		var p = n.parsed;
 		var dv = delayView(n);
 		var isCurrent = g && g.now === n.name;
-		var nodeEl = el('div', 'oce-node' + (isCurrent ? ' oce-current-node' : '') + (S.preview === n.name ? ' oce-preview' : ''));
+		var nodeEl = el('div', 'oce-node' + (isCurrent ? ' oce-current-node' : '') + (S.preview === n.name ? ' oce-preview' : '') + (n.alive === false ? ' oce-down' : ''));
 		nodeEl.setAttribute('data-node', n.name);
 		UI.nodeEls[n.name] = nodeEl;
 		var mainBtn = el('button', 'oce-node-main');
@@ -1526,10 +1526,49 @@
 		});
 	}
 
+	/* OpenClash "contributors" card: avatars are fetched from github.com, which
+	   is often unreachable. While a portrait is missing, data-oce-init drives a
+	   CSS monogram disc (openclash-carbon.css) and the broken <img> is hidden;
+	   both are undone as soon as the real portrait loads. */
+	function initDevAvatars() {
+		var cs = document.querySelectorAll('.developer-avatar-container');
+		for (var i = 0; i < cs.length; i++) {
+			(function (c) {
+				if (c.getAttribute('data-oce-init') !== null) return;
+				var img = c.querySelector('.developer-avatar');
+				var lab = c.querySelector('.developer-label');
+				var name = lab ? String(lab.textContent || '').trim() : '';
+				/* the trailing "more" cell is a generated div, not an <img> */
+				if (!img || !img.tagName || img.tagName.toLowerCase() !== 'img' || !name) return;
+				var init = name.charAt(0).toUpperCase();
+				/* missing: hide the broken <img> (browser alt-text / icon) and let
+				   the CSS monogram disc stand in; loaded: undo both. */
+				var missing = function () {
+					c.setAttribute('data-oce-init', init);
+					img.style.visibility = 'hidden';
+				};
+				var loaded = function () {
+					c.removeAttribute('data-oce-init');
+					img.style.visibility = '';
+				};
+				img.addEventListener('load', function () {
+					if (img.naturalWidth > 0) loaded(); else missing();
+				});
+				img.addEventListener('error', missing);
+				if (img.complete) {
+					if (img.naturalWidth > 0) loaded(); else missing();
+				} else {
+					c.setAttribute('data-oce-init', init);
+				}
+			})(cs[i]);
+		}
+	}
+
 	function boot() {
 		if (window.__carbonOcEarthBooted) return;
 		window.__carbonOcEarthBooted = true;
 		injectCss();
+		initDevAvatars();
 		R.scripts = {};
 		UI.card = buildCard();
 		var anchor = document.querySelector('.oc > .main-cards-container') || document.querySelector('.oc .main-cards-container');

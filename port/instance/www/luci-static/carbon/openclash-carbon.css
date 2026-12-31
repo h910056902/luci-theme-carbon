@@ -1312,6 +1312,77 @@ body[data-page="admin-services-openclash-log"] #maincontent .footer-btn:hover {
 	color: var(--ocb-accent);
 }
 
+/* Contributors card: always show the names under the avatars instead of the
+   hover-only pill, and draw a monogram over the gradient disc while the
+   github.com portrait is still missing (openclash-earth.js sets data-oce-init
+   and clears it once the image really loads). */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .developer-grid {
+	justify-content: center;
+	gap: 10px 4px;
+	padding: 4px 0 2px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .developer-avatar-container {
+	--oc-dev-size: 56px;
+	width: 85px;
+	min-width: 85px;
+	position: relative;
+	align-items: center;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .developer-label {
+	opacity: 1;
+	max-width: 85px;
+	margin-top: 7px;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+	text-shadow: none;
+	color: var(--ocb-muted);
+	font-family: var(--ocb-font);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.3;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	transform: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .developer-avatar-container[data-oce-init]::after {
+	content: attr(data-oce-init);
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: var(--oc-dev-size);
+	height: var(--oc-dev-size);
+	margin-left: calc(var(--oc-dev-size) / -2);
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+	box-shadow: 0 4px 12px rgba(102, 126, 234, 0.28);
+	color: #ffffff;
+	font-family: var(--ocb-font);
+	font-size: 20px;
+	font-weight: 700;
+	line-height: 1;
+	z-index: 2;
+	pointer-events: none;
+}
+
+/* Log page: the bottom action row (停止刷新 / 清空日志 / 下载日志 / 生成日志)
+   ends under the floating Earth launcher; lift the launcher above the row so
+   it never covers the "生成日志" button. */
+
+body[data-page="admin-services-openclash-log"] .oce-launcher {
+	bottom: 92px;
+}
+
 /* Responsive refinements */
 
 @media (max-width: 900px) {

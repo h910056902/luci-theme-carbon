@@ -220,7 +220,10 @@
 	margin-left: auto;
 }
 
-.oce-icon-btn {
+/* `button.` prefix keeps the 34px width: the generic `.oc-earth button`
+   reset above (0,1,1) sets `width: auto` and would otherwise squash these
+   icon buttons into 19px-wide ovals. */
+button.oce-icon-btn {
 	display: inline-grid;
 	place-items: center;
 	width: 34px;
@@ -1058,6 +1061,13 @@
 .oce-delay-warn { color: var(--oce-warn); background: var(--oce-warn-soft); }
 .oce-delay-bad { color: var(--oce-bad); background: var(--oce-bad-soft); }
 .oce-delay-idle { color: var(--oce-muted); background: var(--oce-idle-soft); }
+/* Unavailable node (mihomo marked it dead): keep the fact visible without a
+   wall of red pills — light text chip, row title recedes to muted. */
+.oce-delay-down { color: var(--oce-bad); background: transparent; padding-left: 4px; padding-right: 4px; opacity: 0.86; }
+
+.oce-node.oce-down .oce-node-name { color: var(--oce-muted); font-weight: 600; }
+.oce-node.oce-down:hover .oce-node-name,
+.oce-node.oce-down.oce-preview .oce-node-name { color: var(--oce-text); }
 
 .oce-current-chip {
 	display: inline-flex;

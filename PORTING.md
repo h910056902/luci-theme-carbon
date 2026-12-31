@@ -605,7 +605,7 @@ git push origin main
 
 1. **Static assets** (`.css` / `.js` / `i18n/*.js`): besides redeploying, bump the `?v=` query in the template that references them, or browsers serve stale files. Current references:
    - `themes/carbon/header.htm`: `wireless.css?v=20261231d`, `hosts.css?v=20261231b` (plus Carbon's built-in assets);
-   - `themes/carbon/footer.htm`: `carbon-luci.js?v=20261229e`, `realtime-embed.js?v=20261230c`, `wireless.js?v=20261231f`, `hosts.js?v=20261231b`, `openclash-carbon.css?v=20261231c`, `openclash-earth.js?v=20261231d` (the Earth loader appends its own `?v=` to CSS/globe/vendor assets);
+   - `themes/carbon/footer.htm`: `carbon-luci.js?v=20261229e`, `realtime-embed.js?v=20261230c`, `wireless.js?v=20261231f`, `hosts.js?v=20261231b`, `openclash-carbon.css?v=20261231d`, `openclash-earth.js?v=20261231e` (the Earth loader appends its own `?v=` to CSS/globe/vendor assets);
    - page-level assets are referenced in their private views or `carbon-10086.css`.
 2. **Wrapper** (`www/cgi-bin/luci`) needs no module-cache invalidation, but it is a CGI script and must be mode `0755` (the packager enforces this).
 3. **`carbon10086/*.lua`**: the wrapper clears `/tmp/luci-modulecache/636172626F6E31303038362E*` when the `mtime:size` signature changes. **New modules** must be added to the `names` list at wrapper line 48.
