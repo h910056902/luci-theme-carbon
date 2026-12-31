@@ -1829,16 +1829,14 @@ button.oce-mini-switch {
 	color: var(--oce-ok);
 }
 
-.oce-node.is-blocked {
-	opacity: 0.62;
-	background: var(--oce-bg-deep);
-	background: color-mix(in srgb, var(--oce-bg-deep) 55%, transparent);
-}
-
-.oce-node.is-blocked > .nm {
-	text-decoration: line-through;
-	text-decoration-color: var(--oce-muted);
-	text-decoration-color: color-mix(in srgb, var(--oce-muted) 60%, transparent);
+.blk-ico {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 15px;
+	height: 15px;
+	flex: none;
+	color: var(--oce-warn);
 }
 
 .oce-node.oce-testing-row .delay {

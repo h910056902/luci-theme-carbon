@@ -21,6 +21,11 @@ local GROUP_TYPES = {
 	Selector = true, URLTest = true, Fallback = true,
 	LoadBalance = true, Relay = true, Smart = true,
 }
+-- mihomo accepts PUT /proxies/<group> for these types (URLTest/Fallback get a
+-- manual "fixed" pick); other group types stay read-only.
+local MANUAL_GROUP_TYPES = {
+	Selector = true, URLTest = true, Fallback = true,
+}
 local SKIP_LEAF_TYPES = {
 	Direct = true, Reject = true, RejectDrop = true, Compatible = true,
 	Pass = true, Dns = true, PassRule = true,
@@ -273,7 +278,7 @@ local function normalize(proxies, mode)
 				name = name,
 				type = ptype ~= "" and ptype or "Group",
 				now = type(p.now) == "string" and p.now or J.null,
-				selectable = ptype == "Selector",
+				selectable = MANUAL_GROUP_TYPES[ptype] == true,
 				all = all,
 			}
 		elseif not SKIP_LEAF_TYPES[ptype] then
@@ -423,8 +428,8 @@ function M.select(group, name)
 	if not valid_text(group, 200) or not valid_text(name, 300) then
 		return { ok = false, error = "bad_request" }
 	end
-	local _, block = read_marks()
-	if block[name] then return { ok = false, error = "blocked" } end
+	-- ocspeed's block marks only keep a node out of automatic tests; manual
+	-- selection (including selecting a blocked node) is always allowed.
 	local cfg = api_config()
 	if not cfg then return { ok = false, error = "clash_down" } end
 
@@ -437,7 +442,7 @@ function M.select(group, name)
 
 	local target = proxies[group]
 	if type(target) ~= "table" then return { ok = false, error = "bad_group" } end
-	if target.type ~= "Selector" then return { ok = false, error = "readonly_group" } end
+	if not MANUAL_GROUP_TYPES[target.type] then return { ok = false, error = "readonly_group" } end
 	local member = false
 	if type(target.all) == "table" then
 		for _, m in ipairs(target.all) do
@@ -473,10 +478,7 @@ function M.delay(group, name)
 	else
 		name = nil
 	end
-	if name then
-		local _, block = read_marks()
-		if block[name] then return { ok = false, error = "blocked" } end
-	end
+	-- Manual latency tests work for every node, including blocked ones.
 
 	local stamp = name and STAMP_NODE or STAMP_GROUP
 	local okrate, retry = rate_check(stamp, name and 1 or 3)

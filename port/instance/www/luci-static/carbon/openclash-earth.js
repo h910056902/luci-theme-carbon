@@ -56,6 +56,7 @@
 			lastAutoKeep: '结果：保持当前节点 {name}，耗时 {s} 秒', lastAutoSwitch: '结果：已切换到 {name}，耗时 {s} 秒',
 			drawerTitle: '节点列表', drawerFoot: '收藏 / 屏蔽标记来自 ocspeed（只读）· 点击节点行切换出口',
 			favTitle: '已收藏', blockedTitle: '已屏蔽', blockedTag: '已屏蔽', currentTag: '当前', connectedTag: '已连接',
+			autoBlockedNote: '不参与自动测速（仍可手动切换和测速）',
 			updatedAt: '{t} 更新', updatedNever: '尚未更新', updatedLoading: '读取中…',
 			noNodes: '当前组没有可显示的节点', nodeLoading: '正在读取节点…',
 			other: '未识别地区', otherSub: '名称里没有找到地区',
@@ -119,6 +120,7 @@
 			lastAutoKeep: 'Result: kept {name} · {s}s', lastAutoSwitch: 'Result: switched to {name} · {s}s',
 			drawerTitle: 'Node list', drawerFoot: 'Favorite / blocked marks come from ocspeed (read-only) · click a node row to switch',
 			favTitle: 'Favorite', blockedTitle: 'Blocked', blockedTag: 'Blocked', currentTag: 'Current', connectedTag: 'Connected',
+			autoBlockedNote: 'Excluded from auto test (manual switch and latency test still work)',
 			updatedAt: 'Updated {t}', updatedNever: 'Not updated yet', updatedLoading: 'Loading…',
 			noNodes: 'No nodes to show in this group', nodeLoading: 'Loading nodes…',
 			other: 'Unknown region', otherSub: 'No region found in the name',
@@ -1215,10 +1217,10 @@
 		var p = n.parsed;
 		var isTesting = S.testingNode === n.name || (S.switching && S.switchTarget === n.name);
 		var locked = !!S.autoBusy || !!S.switching || !!S.testing;
-		var clickable = !n.block && !n.current;
+		var clickable = !n.current;
 		var cls = 'oce-node' + (clickable ? ' oce-clickable' : '') + (n.current ? ' is-current' : '') +
 			(n.block ? ' is-blocked' : '') + (isTesting ? ' oce-testing-row' : '');
-		var dot = n.block ? 'd-idle' : (n.current ? 'd-ok' : dotCls(n.delay));
+		var dot = n.current ? 'd-ok' : dotCls(n.delay);
 		var tags = '';
 		if (!p.info) {
 			if (p.route) tags += '<span class="tag">' + esc(p.route) + '</span>';
@@ -1227,15 +1229,14 @@
 		}
 		var dcls = delayCls(n.delay);
 		var dtext = n.delay != null ? n.delay + ' ms' : '–';
+		var ban = n.block ? '<span class="blk-ico" title="' + esc(t('autoBlockedNote')) + '" aria-label="' + esc(t('autoBlockedNote')) + '">' + icon('ban', 12) + '</span>' : '';
 		var end = '';
-		if (n.block) {
-			end = '<span class="end"><span class="tag red">' + icon('ban', 11) + ' ' + esc(t('blockedTag')) + '</span></span>';
-		} else if (n.current) {
-			end = '<span class="end"><span class="delay ' + dcls + '">' + esc(dtext) + '</span>' +
+		if (n.current) {
+			end = '<span class="end">' + ban + '<span class="delay ' + dcls + '">' + esc(dtext) + '</span>' +
 				'<span class="tag green">' + icon('check', 11) + ' ' + esc(t('currentTag')) + '</span></span>';
 		} else {
 			var lockCls = locked ? ' oce-locked' : '';
-			end = '<span class="end">' +
+			end = '<span class="end">' + ban +
 				(n.fav ? '<span class="fav-ico" title="' + esc(t('favTitle')) + '">' + icon('star', 13) + '</span>' : '') +
 				'<span class="delay ' + dcls + '">' + esc(dtext) + '</span>' +
 				'<button type="button" class="oce-icon-btn sm' + lockCls + '" data-act="rowSwitch" data-node="' + esc(n.name) + '" title="' + esc(t('switchNode')) + '" aria-label="' + esc(t('switchNode')) + '">' + icon('swap', 13) + '</button>' +
@@ -2195,10 +2196,6 @@
 		}
 		if (S.switching) return;
 		var node = S.nodeIndex[name];
-		if (node && node.block) {
-			showToast(t('errBlocked'), { error: true });
-			return;
-		}
 		if (!g.selectable) {
 			showToast(t('errReadonly'), { error: true });
 			return;
@@ -2320,10 +2317,6 @@
 			return;
 		}
 		var node = S.nodeIndex[name];
-		if (node && node.block) {
-			showToast(t('errBlocked'), { error: true });
-			return;
-		}
 		if (S.testingNode || S.switching) return;
 		if (!isOnline()) {
 			showToast(t('errClashDown'), { error: true });
@@ -2399,10 +2392,6 @@
 		}
 		var node = findNode(name);
 		if (!node) return;
-		if (node.block) {
-			showToast(t('errBlocked'), { error: true });
-			return;
-		}
 		if (node.current) return;
 		doSwitch(name);
 	}
