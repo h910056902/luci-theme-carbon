@@ -1,5 +1,7 @@
 # port/ — Carbon 10086 isolated LuCI instance
 
+This directory is an addition to the upstream Carbon theme ([mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon), Apache-2.0), not part of upstream. The repository root tracks upstream `main` (`a43fe4d`, `v1.2.6-2`); the Carbon runtime files in `instance/www/luci-static/carbon/` and `instance/usr/share/carbon/version` are a pinned, byte-identical copy of upstream `987f016` (`v1.2.6-1`) used by the isolated instance.
+
 This directory contains the tooling and the tracked overlay for running Carbon as a **separate LuCI instance** (default port 10086) on NRadio HC-WT9500 firmware, without touching the stock LuCI instances on ports 80/8080.
 
 Full adaptation guide: [`../PORTING.zh-CN.md`](../PORTING.zh-CN.md) (Chinese) · [`../PORTING.md`](../PORTING.md) (English). License: Apache-2.0, see [`../LICENSE`](../LICENSE) and [`../NOTICE`](../NOTICE).

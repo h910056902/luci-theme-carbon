@@ -31,7 +31,65 @@ This repository is a modified fork of [mrjoechen/luci-theme-carbon](https://gith
 
 ## 1. What this fork changes
 
-### 1.1 Design
+### 1.1 Relationship to upstream luci-theme-carbon (this repository is based on Carbon)
+
+This repository is **not a theme written from scratch**. It is a modified fork of [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon) ("upstream Carbon"), a complete, independently installable Apache-2.0 OpenWrt LuCI theme. The fork keeps **all upstream source code untouched at the repository root** and adds a `port/` layer beside it that runs Carbon as an isolated LuCI instance (port 10086) on NRadio HC-WT9500 firmware.
+
+**a. The two upstream versions involved**
+
+| Object | Upstream identifier | Upstream commit | Location in this repo | Notes |
+| --- | --- | --- | --- | --- |
+| Repository root (upstream theme source) | `v1.2.6-2-ga43fe4d` (2 commits after `v1.2.6`) | `a43fe4d` | `htdocs/`, `root/`, `ucode/`, `scripts/`, `tests/`, … at the root | Tracks upstream `main`; **zero changes except the fork notice in the two READMEs**; upstream `Makefile`, build scripts, tests and installer still work as-is |
+| Pinned instance runtime snapshot | `v1.2.6-1-g987f016` | `987f016` | `port/instance/www/luci-static/carbon/**` (17 files) and `port/instance/usr/share/carbon/version` (`1.2.6-r1`) | The runtime version actually deployed and verified; **byte-identical** to upstream `987f016` (18/18 blobs equal via `git show`), pinned so the instance stays reproducible |
+
+> Why not use the latest root version inside the instance? Upstream `987f016..a43fe4d` only changed `carbon.js`, `topology.js` (route-filtering fix) and their tests. The instance pins the deployed-and-verified runtime so upstream updates cannot change live behaviour before re-verification. To adopt newer upstream files, follow [8.4](#84-following-upstream).
+
+**b. Which parts of upstream Carbon are reused**
+
+- **Frontend theme assets**: `carbon.css`, `carbon.js`, `topology.js`, `brands.js`, `logo.svg`, `i18n/{de,es,fr,it,ja,ko,pt-br,ru,tr,vi,zh-cn,zh-tw}.js` are loaded by the private shells `themes/carbon/{header,footer}.htm` with `mediaurlbase` fixed to `/luci-static/carbon`; with `theme.name=nradio` the instance switches to the stock NRadio theme and does not load Carbon.
+- **Settings model and naming**: UCI sections/fields `home` / `layout` / `theme` / `dashboard` / `simple_menu` / `device` follow upstream Carbon's design; upstream rpcd modules `luci.carbon_names` and `luci.carbon_update` were ported to Lua (`carbon10086/names.lua`, `carbon10086/settings.lua`) for the Lua LuCI instance.
+- **Interaction and i18n**: upstream `carbon.js` `data-t` text substitution, light/dark switching and sidebar/topbar behaviour are reused unchanged; port-specific strings are appended in `i18n/carbon10086-zh-cn.js` without touching upstream `i18n/*.js`.
+- **Build and packaging**: the root keeps upstream's OpenWrt package build (`Makefile`, `root/`, `ucode/`, `scripts/build-css.py`, `scripts/gen-i18n.py`, `tests/`), so normal OpenWrt users can still install upstream via its README `carbon-install.sh` / opkg / apk; the 10086 instance does not depend on those packages and uses the pinned snapshot directly.
+
+**c. Complete list of changes relative to upstream**
+
+| Kind | Files | Notes |
+| --- | --- | --- |
+| Modified | `README.md`, `README.zh-CN.md` | 4-line fork notice added to each (links to `PORTING*.md`, `NOTICE`, `LICENSE`); rest of the text unchanged |
+| Added (root) | `NOTICE`, `PORTING.zh-CN.md`, `PORTING.md` | License attribution/modification statement and bilingual adaptation guide |
+| Added (`port/`) | `port/*.py` (9 tools), `port/README.md`, `port/.env.example`, `port/.gitignore`, `port/.gitattributes` | Config loader, SSH helper, stock asset sync, tree assembly, preflight, deploy, rollback, audit, end-to-end verify |
+| Added (`port/instance/`) | 68 files | 50 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
+| Untouched | Upstream `LICENSE`, `htdocs/**`, `root/**`, `ucode/**`, `scripts/**`, `tests/**`, `Makefile`, `package.json`, `po/**`, … | `git diff` against upstream `a43fe4d` only shows README / NOTICE / PORTING / port |
+
+**d. What is explicitly NOT upstream Carbon**
+
+- The private wrapper, `carbon10086.*` modules, private views/CBI models, private CSS/JS, tooling and docs under `port/` are new in this project.
+- Some instance pages are adapted from **OpenWrt LuCI** or **NRadio / iStoreOS firmware** (`kp_procmgr.htm`, `nradio_wifi/*`, `admin_network/wifi.lua`, …); see [section 12](#12-license-and-third-party-notices) and `NOTICE`. They are not upstream Carbon either.
+- Stock firmware static assets are not redistributed here (`sync_shared.py` copies them from the user's own device).
+
+**e. How to verify this yourself**
+
+```bash
+# Extra commits this fork adds on top of upstream/main
+git log --oneline upstream/main..main
+
+# Against upstream root sources, only READMEs are modified (plus NOTICE / PORTING / port added)
+git diff --name-status upstream/main..main -- . ':!port'
+
+# LICENSE is identical to upstream (empty output)
+git diff upstream/main main -- LICENSE
+
+# All 17 pinned Carbon snapshot files equal upstream 987f016 byte-for-byte (no DIFF lines)
+for f in $(git ls-tree -r --name-only 987f016 htdocs/luci-static/carbon); do
+  rel="port/instance/www/luci-static/carbon/${f#htdocs/luci-static/carbon/}"
+  cmp <(git show 987f016:$f) <(git show HEAD:$rel) || echo "DIFF $f"
+done
+cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/instance/usr/share/carbon/version) && echo version-ok
+```
+
+(`upstream` points to `https://github.com/mrjoechen/luci-theme-carbon.git`; `origin` points to this fork, `https://github.com/h910056902/luci-theme-carbon.git`.)
+
+### 1.2 Design
 
 A stock Carbon install replaces the system theme and affects the whole of LuCI. This port does the opposite: **the firmware's own LuCI stays untouched** (the NRadio pages on port 80 and the iStoreOS-style LuCI on 8080 keep working), while a separate instance directory plus a separate `uhttpd` section provides a second, "Carbon-only" LuCI:
 
@@ -41,7 +99,7 @@ A stock Carbon install replaces the system theme and affects the whole of LuCI. 
 - Private menu tree, home dashboard and theme settings; the instance can switch itself between Carbon and the stock NRadio theme (`carbon.theme.name`) for comparison without touching the main LuCI theme
 - All enhancements apply only to the port-10086 instance
 
-### 1.2 Feature list
+### 1.3 Feature list
 
 | Module | Path | Description |
 | --- | --- | --- |
@@ -66,7 +124,7 @@ A stock Carbon install replaces the system theme and affects the whole of LuCI. 
 | Crontab | `/admin/system/crontab` | Private localized `admin_system/crontab.lua`; save logic unchanged |
 | System / admin | `/admin/system/system`, `/admin/system/admin`, `/admin/system/flash` | Stock CBI pages; duplicate `reset` / `argon-config` hidden, `admin` injected (password / SSH) and `flash` aliased to `flashops` |
 
-### 1.3 Isolation principles
+### 1.4 Isolation principles
 
 - **Never modify** existing sections in `/etc/config/uhttpd`; only add `uhttpd.carbon10086`. `/etc/config/wireless`, `/etc/config/dhcp` etc. are only changed by normal page usage (saving settings).
 - Every file lives under the instance directory `/overlay/nradio-apps/openwrt-luci-carbon/`, plus `/etc/config/carbon` and `/etc/config/uhttpd`; the instance contains **zero symlinks**.

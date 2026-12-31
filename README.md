@@ -26,6 +26,7 @@ https://github.com/user-attachments/assets/e3786af2-336f-4d6b-86bc-396e26679d6b
 
 > [!IMPORTANT]
 > **Fork notice — Carbon 10086 port (NRadio HC-WT9500).** This repository is a modified fork of [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon). On top of the upstream theme it ships the `port/` layer that runs Carbon as an **isolated LuCI instance** on NRadio firmware (dedicated `uhttpd` section on port 10086, private wrapper/views/API, redesigned wireless, hostnames, logs, routes, load and more) without touching the stock LuCI instances on ports 80/8080.
+> **Based on:** upstream Carbon `main` at `a43fe4d` (`v1.2.6-2`); the instance runtime is pinned to upstream `987f016` (`v1.2.6-1`). Upstream sources at the repository root are unchanged — only these READMEs carry a fork notice.
 > **Adaptation guide:** [PORTING.md](PORTING.md) (English) · [PORTING.zh-CN.md](PORTING.zh-CN.md) (简体中文) · [NOTICE](NOTICE) · [License: Apache-2.0](LICENSE)
 
 ## Screenshots

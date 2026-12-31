@@ -25,6 +25,7 @@ https://github.com/user-attachments/assets/e3786af2-336f-4d6b-86bc-396e26679d6b
 
 > [!IMPORTANT]
 > **Fork 说明 — Carbon 10086 实例移植版（NRadio HC-WT9500）。** 本仓库是 [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon) 的修改版分支。在上游主题之外，仓库通过 `port/` 提供一套**独立 LuCI 实例**方案：在 NRadio 固件上用单独的 `uhttpd` 段（10086 端口）运行 Carbon，内置私有 wrapper / 视图 / API，并重做了无线、主机名、日志、路由、负载等页面，不修改原有 80/8080 端口上的 LuCI。
+> **基于：** 上游 Carbon `main`（`a43fe4d`，`v1.2.6-2`）；实例运行时固定为上游 `987f016`（`v1.2.6-1`）。根目录上游源码未改动，仅本 README 加入 Fork 说明。
 > **适配方法：**[PORTING.zh-CN.md](PORTING.zh-CN.md)（简体中文） · [PORTING.md](PORTING.md)（English） · [NOTICE](NOTICE) · [开源协议：Apache-2.0](LICENSE)
 
 ## 界面预览

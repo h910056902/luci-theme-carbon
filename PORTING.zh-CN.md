@@ -29,7 +29,65 @@
 
 ## 1. 这个版本改了什么
 
-### 1.1 总体思路
+### 1.1 与上游 luci-theme-carbon 的关系（本仓库基于 Carbon）
+
+本仓库**不是从零编写的主题**，而是 [mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon)（下称“上游 Carbon”）的修改版分支（GitHub fork）。上游 Carbon 是完整、可独立安装的 Apache-2.0 OpenWrt LuCI 主题；本仓库把它的**全部源码原样保留在根目录**，只在其旁边增加一个 `port/` 移植层，用来在 NRadio HC-WT9500 固件上以独立 LuCI 实例（10086 端口）的方式运行 Carbon。
+
+**a. 两个上游版本号的关系**
+
+| 对象 | 上游标识 | 上游提交 | 在本仓库的位置 | 说明 |
+| --- | --- | --- | --- | --- |
+| 仓库根目录（上游主题源码） | `v1.2.6-2-ga43fe4d`（`v1.2.6` 之后 2 个提交） | `a43fe4d` | 根目录 `htdocs/`、`root/`、`ucode/`、`scripts/`、`tests/` 等 | 跟随上游 `main` 最新；**除 README 两处 fork 说明外零改动**，上游 `Makefile`、构建脚本、测试、安装脚本仍可直接使用 |
+| 实例运行时快照 | `v1.2.6-1-g987f016` | `987f016` | `port/instance/www/luci-static/carbon/**`（17 个文件）与 `port/instance/usr/share/carbon/version`（`1.2.6-r1`） | 作者实际部署并验证过的运行时版本；与上游 `987f016` 的对应文件**逐字节一致**（`git show` blob 比对 18/18 相同），固定下来保证实例可复现 |
+
+> 为什么实例不直接用根目录最新版？上游 `987f016..a43fe4d` 只改了 `carbon.js`、`topology.js`（路由过滤修复）和对应测试；实例按“已部署验证的快照”固定运行时版本，避免上游更新在未重新验证前改变线上行为。需要跟进时按 [8.4](#84-跟随上游更新) 覆盖并重新验证即可。
+
+**b. 上游 Carbon 的哪些部分被复用**
+
+- **前端主题资源**：`carbon.css`、`carbon.js`、`topology.js`、`brands.js`、`logo.svg`、`i18n/{de,es,fr,it,ja,ko,pt-br,ru,tr,vi,zh-cn,zh-tw}.js` 由私有外壳 `themes/carbon/{header,footer}.htm` 引入，`mediaurlbase` 固定为 `/luci-static/carbon`；`theme.name=nradio` 时整套切换为原厂 NRadio 主题，不加载 Carbon。
+- **设置模型与字段命名**：`home` / `layout` / `theme` / `dashboard` / `simple_menu` / `device` 等 UCI 段名与字段语义沿用上游 Carbon 的设置设计；上游 rpcd ucode 模块 `luci.carbon_names`、`luci.carbon_update` 的逻辑被逐项移植成 Lua（`carbon10086/names.lua`、`carbon10086/settings.lua`），供 Lua LuCI 实例直接调用。
+- **交互与 i18n 机制**：上游 `carbon.js` 的 `data-t` 文案替换、明暗主题切换、侧边栏/顶栏交互原样复用；实例新增文案通过 `i18n/carbon10086-zh-cn.js` 追加，不改上游 `i18n/*.js`。
+- **构建与安装体系**：根目录保留上游 OpenWrt 包构建（`Makefile`、`root/`、`ucode/`、`scripts/build-css.py`、`scripts/gen-i18n.py`、`tests/`），普通 OpenWrt 用户仍可按上游 README 的 `carbon-install.sh` / opkg / apk 方式安装上游主题；10086 实例不依赖这些安装包，直接引用固定快照。
+
+**c. 相对于上游的完整改动清单**
+
+| 类别 | 文件 | 说明 |
+| --- | --- | --- |
+| 修改 | `README.md`、`README.zh-CN.md` | 各增加 4 行 Fork 说明（指向 `PORTING*.md`、`NOTICE`、`LICENSE`），其余正文保持上游原样 |
+| 新增（根目录） | `NOTICE`、`PORTING.zh-CN.md`、`PORTING.md` | 许可证署名/修改声明与中英文适配文档 |
+| 新增（`port/`） | `port/*.py`（9 个工具）、`port/README.md`、`port/.env.example`、`port/.gitignore`、`port/.gitattributes` | 配置读取、SSH、同步原厂资源、实例树打包、预检、部署、回滚、审计、端到端验证 |
+| 新增（`port/instance/`） | 68 个文件 | 50 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`） |
+| 未修改 | 上游 `LICENSE`、`htdocs/**`、`root/**`、`ucode/**`、`scripts/**`、`tests/**`、`Makefile`、`package.json`、`po/**` 等 | 根目录与上游 `a43fe4d` 的 `git diff` 只显示 README / NOTICE / PORTING / port |
+
+**d. 明确不属于上游 Carbon 的部分**
+
+- `port/` 下的私有 wrapper、`carbon10086.*` 模块、私有视图/CBI 模型、私有 CSS/JS、工具脚本与文档：由本项目新增，不是上游 Carbon 的代码。
+- 实例中一些页面改写自 **OpenWrt LuCI** 或 **NRadio / iStoreOS 固件**（如 `kp_procmgr.htm`、`nradio_wifi/*`、`admin_network/wifi.lua` 等），来源与权利见[第 12 节](#12-许可证与第三方声明)与 `NOTICE`；它们也不是上游 Carbon。
+- 原厂固件静态资源不随仓库分发（`sync_shared.py` 从用户设备同步）。
+
+**e. 如何自行核对**
+
+```bash
+# 本 fork 在 upstream/main 之上多了哪些提交
+git log --oneline upstream/main..main
+
+# 相对于上游根目录源码，只改了 README（另新增 NOTICE / PORTING / port）
+git diff --name-status upstream/main..main -- . ':!port'
+
+# LICENSE 与上游完全一致（输出为空）
+git diff upstream/main main -- LICENSE
+
+# 实例内 17 个 Carbon 快照文件与上游 987f016 逐字节一致（无 DIFF 输出即一致）
+for f in $(git ls-tree -r --name-only 987f016 htdocs/luci-static/carbon); do
+  rel="port/instance/www/luci-static/carbon/${f#htdocs/luci-static/carbon/}"
+  cmp <(git show 987f016:$f) <(git show HEAD:$rel) || echo "DIFF $f"
+done
+cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/instance/usr/share/carbon/version) && echo version-ok
+```
+
+（`upstream` 指向上游仓库 `https://github.com/mrjoechen/luci-theme-carbon.git`，`origin` 指向本仓库 `https://github.com/h910056902/luci-theme-carbon.git`。）
+
+### 1.2 总体思路
 
 标准版 Carbon 会替换系统主题目录、影响整个 LuCI。本移植版反过来做：**固件原有 LuCI 原封不动**（80 端口的 NRadio 管理页、8080 端口的 iStoreOS 风格 LuCI 都照常工作），另建一个完全独立的实例目录与 `uhttpd` 段，营造第二个“只属于 Carbon”的 LuCI：
 
@@ -39,7 +97,7 @@
 - 独立菜单树、独立首页、独立主题设置，可一键在本实例内切回原厂 NRadio 主题做对照（`Carbon ↔ NRadio`），不影响主 LuCI 的主题选择
 - 所有增强功能只在 10086 实例内生效
 
-### 1.2 功能清单
+### 1.3 功能清单
 
 | 模块 | 路径 | 说明 |
 | --- | --- | --- |
@@ -64,7 +122,7 @@
 | 计划任务 | `/admin/system/crontab` | 私有本地化 `admin_system/crontab.lua`，保存逻辑与原版一致 |
 | 系统设置 / 管理 | `/admin/system/system`、`/admin/system/admin`、`/admin/system/flash` | 保留原厂 CBI 页面；隐藏重复的 `reset` / `argon-config`，新增 `admin`（密码/SSH 管理）并把 `flash` 指向 `flashops` |
 
-### 1.3 与原厂固件的隔离原则
+### 1.4 与原厂固件的隔离原则
 
 - **不修改** `/etc/config/uhttpd` 里任何已有段，只新增 `uhttpd.carbon10086`；不修改 `/etc/config/wireless`、`/etc/config/dhcp` 等业务配置（页面内保存操作除外，属于正常使用）。
 - 所有文件只落在实例目录 `/overlay/nradio-apps/openwrt-luci-carbon/` 与 `/etc/config/carbon`、`/etc/config/uhttpd` 中；实例内 **0 个符号链接**。

@@ -3,16 +3,30 @@ luci-theme-carbon — Carbon 10086 port
 
 Copyright 2026 h910056902 and contributors
 
-This repository is a modified fork of luci-theme-carbon:
+Upstream origin
+---------------
 
-  https://github.com/mrjoechen/luci-theme-carbon
-  Copyright (c) the luci-theme-carbon authors and contributors
-  Licensed under the Apache License, Version 2.0 (see LICENSE).
+This repository is a modified fork of luci-theme-carbon (Carbon), an
+OpenWrt LuCI theme by mrjoechen and contributors:
 
-The upstream theme files at the repository root track upstream main
-(a43fe4d, v1.2.6-2); a fork notice was added to README.md and
-README.zh-CN.md. The port layer under port/ is licensed under the
+  Upstream         : https://github.com/mrjoechen/luci-theme-carbon
+  Fork             : https://github.com/h910056902/luci-theme-carbon
+  Upstream license : Apache License 2.0 (LICENSE, kept unmodified)
+  Upstream credits : the luci-theme-carbon authors and contributors
+
+The fork keeps all upstream source files at the repository root and
+tracks upstream main at commit a43fe4d (v1.2.6-2-ga43fe4d). The only
+upstream files modified are README.md and README.zh-CN.md (a fork
+notice was added); NOTICE, PORTING.md, PORTING.zh-CN.md and port/ are
+new files added by this fork. The theme runtime files used by the
+isolated instance are a pinned, byte-identical copy of upstream commit
+987f016 (v1.2.6-1-g987f016): 17 files under htdocs/luci-static/carbon/**
+plus root/usr/share/carbon/version, stored under port/instance/. The
+port layer under port/ and its documentation are licensed under the
 Apache License, Version 2.0.
+
+See section 1.1 of PORTING.md / PORTING.zh-CN.md for the complete list
+of reused, added and modified parts and for commands to verify them.
 
 Summary of modifications (Carbon 10086 port)
 --------------------------------------------
