@@ -615,7 +615,7 @@ def main():
     st, hs, ocpage, raw = get("/cgi-bin/luci/admin/services/openclash", cookie=ck)
     check("OpenClash page embeds Earth picker script + skin", st == 200 and 'class="oc"' in ocpage
           and "main-cards-container" in ocpage and "openclash-earth.js?v=20261231g" in ocpage
-          and "openclash-carbon.css?v=20261231e" in ocpage
+          and "openclash-carbon.css?v=20261231f" in ocpage
           and "stack traceback" not in ocpage.lower(), (st, ocpage[:160]))
     st, ocj = api_get("openclash", tok)
     ocg = ocj.get("groups") if isinstance(ocj, dict) else None
@@ -666,7 +666,7 @@ def main():
         ("shared nradio jquery", "/luci-static/nradio/js/jquery.min.js"),
         ("openclash-earth.css", "/luci-static/carbon/openclash-earth.css?v=20261231g"),
         ("openclash-earth.js", "/luci-static/carbon/openclash-earth.js?v=20261231g"),
-        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20261231e"),
+        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20261231f"),
         ("openclash-earth globe", "/luci-static/carbon/openclash-earth/openclash-earth-globe.js?v=20261231g"),
         ("openclash-earth regions", "/luci-static/carbon/openclash-earth/regions.js?v=20261231g"),
         ("openclash-earth d3-array", "/luci-static/carbon/openclash-earth/vendor/d3-array.min.js?v=20261231g"),

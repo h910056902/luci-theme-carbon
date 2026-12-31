@@ -325,6 +325,18 @@ body[data-page^="admin-services-openclash"] #maincontent .oc .stats-grid {
 	gap: 10px;
 }
 
+/* Overview "运行模式" grid: four control tiles sit in one row on desktop and
+   each gets only ~118px. The 3-option switch group (大陆 / 海外 / 停用) is
+   ~140px wide, so its labels wrapped to one character per line. Give any
+   stats-grid row that hosts a segmented radio group two columns instead. */
+body[data-page^="admin-services-openclash"] #maincontent .oc .card-row.stats-grid:has(.cbi-button-group) {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .cbi-button-group .cbi-button-option {
+	white-space: nowrap;
+}
+
 body[data-page^="admin-services-openclash"] #maincontent .oc .card-title,
 body[data-page^="admin-services-openclash"] #maincontent .oc .stats-title {
 	height: auto;
@@ -1438,49 +1450,182 @@ body[data-page="admin-services-openclash-log"] .oce-launcher {
 	body[data-page^="admin-services-openclash"] #maincontent .oc .myip-ip-section .myip-section-title {
 		margin-right: 146px;
 	}
-	/* Subscription table: auto layout squeezed the columns to one character
-	   per line on phones (the switch column grabbed most of the width).
-	   Pin the column widths, keep a usable minimum width and let the vendor
-	   .table-box scroll it horizontally. This page content is not wrapped in
-	   .oc, so the selector stays unscoped. */
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table {
-		width: 704px;
-		min-width: 704px;
-		table-layout: fixed;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(1),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(1) {
-		width: 52px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(2),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(2) {
-		width: 110px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(3),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(3) {
-		width: 214px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(4),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(4) {
-		width: 96px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(5),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(5) {
-		width: 78px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(6),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(6) {
-		width: 84px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table th:nth-child(7),
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table td:nth-child(7) {
-		width: 70px;
-	}
-	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table textarea.cbi-input-textarea {
-		min-height: 64px;
-	}
+	/* Subscription page on phones: the 7-column table used to be a 704px
+	   horizontal scroller with the save buttons half off-screen. Turn each
+	   config row into a stacked card and lay the bottom save/apply pair side
+	   by side. This page content is not wrapped in .oc, so the selectors stay
+	   unscoped. */
 	body[data-page="admin-services-openclash-config-subscribe"] #maincontent .table-box {
-		-webkit-overflow-scrolling: touch;
+		overflow: visible;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table),
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tbody {
+		display: block;
+		width: 100%;
+		min-width: 0;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) thead {
+		display: none;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 10px;
+		margin: 0 0 10px;
+		padding: 12px;
+		border: 1px solid var(--ocb-border);
+		border-radius: 14px;
+		background: var(--ocb-bg);
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td {
+		display: block;
+		width: auto;
+		padding: 0;
+		border: 0;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(1) {
+		grid-column: 2;
+		grid-row: 1;
+		justify-self: end;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(2) {
+		grid-column: 1;
+		grid-row: 1;
+		min-width: 0;
+		color: var(--ocb-text);
+		font-size: 15px;
+		font-weight: 650;
+		overflow-wrap: anywhere;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(3) {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(4) {
+		grid-column: 1;
+		grid-row: 3;
+		color: var(--ocb-muted);
+		font-size: 12px;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(5) {
+		grid-column: 1;
+		grid-row: 4;
+		justify-self: start;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(6) {
+		grid-column: 2;
+		grid-row: 3;
+		justify-self: end;
+		white-space: nowrap;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) tr.cbi-section-table-row > td:nth-child(7) {
+		grid-column: 2;
+		grid-row: 4;
+		justify-self: end;
+		white-space: nowrap;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table:not(.oc-cbi-table) textarea.cbi-input-textarea {
+		box-sizing: border-box;
+		width: 100%;
+		min-height: 64px;
+		padding: 8px 9px;
+		border: 1px solid var(--ocb-border);
+		border-radius: 10px;
+		background: var(--ocb-bg-soft);
+		color: var(--ocb-text);
+		font-size: 12px;
+		line-height: 1.45;
+		resize: vertical;
+	}
+	/* Bottom save / apply row: two equal buttons instead of a clipped pair. */
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table.oc-cbi-table,
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table.oc-cbi-table tbody {
+		display: block;
+		width: 100%;
+		min-width: 0;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table.oc-cbi-table tr.cbi-section-table-row {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+		padding: 0;
+		border: 0;
+		background: transparent;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table.oc-cbi-table td.cbi-value-field {
+		display: block;
+		padding: 0;
+	}
+	body[data-page="admin-services-openclash-config-subscribe"] #maincontent table.cbi-section-table.oc-cbi-table td.cbi-value-field .cbi-input-apply {
+		width: 100%;
+	}
+	/* Config file toolbar: the select + five action buttons overflowed the
+	   card on phones (the trailing "+" button was clipped). Stack the select
+	   above an evenly spread action row. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-bottom {
+		flex-wrap: wrap;
+		row-gap: 8px;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-bottom .config-selector {
+		flex: 1 1 100%;
+		min-width: 0;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-bottom .config-select {
+		width: 100%;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-bottom .card-actions {
+		flex: 1 1 100%;
+		justify-content: space-between;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-bottom .card-actions .icon-btn {
+		flex: 1 1 0;
+		width: auto;
+		min-width: 0;
+		height: 36px;
+	}
+	/* Config file header: the name wrapper grabbed half the row and clipped
+	   the update time; let the date show in full. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .subscription-info-header .config-file-name-wrapper {
+		flex: 0 1 auto;
+		min-width: 0;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .subscription-info-header .file-info {
+		flex: 0 0 auto;
+		max-width: none;
+		margin-left: auto;
+		overflow: visible;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .subscription-info-header .file-info-item {
+		flex: 0 0 auto;
+		overflow: visible;
+	}
+	/* Core version chip: it was 2px short of the full hostname; reclaim padding. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .version-display {
+		padding: 0 7px;
+	}
+	/* Core status action row: the "Powered by Mihomo" pill lost its last
+	   letters at 390px. Keep its logo as a compact icon button and drop the
+	   caption (the button keeps its title/link) so the row stays tidy. */
+	body[data-page^="admin-services-openclash"] #maincontent .oc .core-status-row .card-actions {
+		gap: 4px;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .core-status-row .card-actions #logo_btn {
+		width: 32px;
+		padding: 0;
+		justify-content: center;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .core-status-row .card-actions #logo_btn .logo-text {
+		display: none;
+	}
+	/* Config editor: 15px code is too wide for a phone; 12px keeps a useful
+	   amount of YAML on each line without horizontal scrolling. */
+	body[data-page="admin-services-openclash-config"] #maincontent .cm-editor {
+		font-size: 12px;
+	}
+	/* Log viewer: compact line spacing fits more entries on screen. */
+	body[data-page="admin-services-openclash-log"] #maincontent #tab-content .cm-line {
+		line-height: 1.66;
 	}
 	body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li {
 		height: 32px;
