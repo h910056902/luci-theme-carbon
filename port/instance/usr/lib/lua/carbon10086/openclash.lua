@@ -464,4 +464,32 @@ function M.delay(group, name)
 	return { ok = true, delays = delays, testedAt = os.time() }
 end
 
+local SERVICE_STAMP = "/tmp/carbon10086-oc-svc.stamp"
+
+-- Start / stop the local OpenClash service (the switch on the Earth card).
+-- The init script runs in the background so the request returns at once; the
+-- browser then polls /openclash until `running` matches the requested state.
+function M.service(op)
+	op = trim(op)
+	if op ~= "start" and op ~= "stop" then
+		return { ok = false, error = "bad_request" }
+	end
+	local now = os.time()
+	-- Throttle repeated requests of the same action only, so flipping the
+	-- switch off and straight back on is never rejected as "busy".
+	local stamp = SERVICE_STAMP .. "." .. op
+	local last = U.read_num(stamp)
+	if last and now - last < 10 then
+		return { ok = false, error = "busy", retry_after = 10 - (now - last) }
+	end
+	U.writefile(stamp, tostring(now))
+	local enable = (op == "start") and "1" or "0"
+	local cmd = string.format(
+		"( uci -q set openclash.config.enable=%s && uci -q commit openclash && /etc/init.d/openclash %s ) >/tmp/carbon10086-oc-svc.log 2>&1 &",
+		enable, op)
+	os.execute(cmd)
+	invalidate_cache()
+	return { ok = true, action = op, pending = true }
+end
+
 return M

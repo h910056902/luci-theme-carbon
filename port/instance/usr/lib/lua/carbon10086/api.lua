@@ -147,6 +147,7 @@ function M.handle(sub, method)
 			["logo-reset"] = function() return S.reset_logo() end,
 			["openclash-select"] = function() return O.select(body.group, body.name) end,
 			["openclash-delay"] = function() return O.delay(body.group, body.name) end,
+			["openclash-service"] = function() return O.service(body.op or body.action) end,
 		}
 		local handler = handlers[sub]
 		if not handler then return json_reply(404, { error = "not_found" }) end

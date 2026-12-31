@@ -46,7 +46,7 @@
 			testDone: '测速完成：{n} 个节点有结果', testNodeDone: '{name}：{v}', testNodeFail: '{name}：超时或不可用',
 			aliveOk: '可用', aliveNo: 'API 标记为不可用',
 			noResults: '没有匹配的节点', noResultsSub: '换个关键词或筛选条件试试', noNodes: '当前组没有可显示的节点',
-			offlineDown: 'OpenClash 未运行，启动后即可选择节点', offlineNoCfg: '没有找到 OpenClash 配置，请先在 OpenClash 中启动一次',
+			offlineDown: 'OpenClash 已停止，打开右上角开关即可启动', offlineNoCfg: '没有找到 OpenClash 配置，请先在 OpenClash 中启动一次',
 			offlineTimeout: '读取 OpenClash 状态超时，请重试', offlineUpstream: '本机 Clash API 返回异常，请检查 OpenClash 日志',
 			offlineNetwork: '连接路由器接口失败，请检查网络后重试', offlineDenied: '登录已过期，请刷新页面重新登录',
 			retry: '重试', loading: '正在连接 OpenClash…', globeLoading: '正在加载地球…',
@@ -57,7 +57,12 @@
 			errClashDown: 'OpenClash 未运行或无法连接，请稍后重试', errTimeout: '请求超时，请重试', errRate: '测速太频繁，请 {s} 秒后再试',
 			errBadNode: '该节点不在当前组中，请刷新后重试', errBadGroup: '代理组不存在，请刷新后重试', errReadonly: '该组是自动选择组，不能手动指定节点',
 			errUpstream: 'Clash API 返回异常，请重试', errDenied: '登录已过期，请刷新页面重新登录', errNetwork: '网络请求失败，请重试', errUnknown: '操作失败，请重试',
-			moreNodes: '+{n} 个', ariaList: '地区与节点列表'
+			moreNodes: '+{n} 个', ariaList: '地区与节点列表',
+			connected: '已连接', disconnected: '未连接', updatedAt: '{t} 更新',
+			serviceStarting: '启动中…', serviceStopping: '停止中…', svcOn: '运行中', svcOff: '已停止', svcAria: 'OpenClash 总开关',
+			svcStartOk: 'OpenClash 已启动', svcStopOk: 'OpenClash 已停止',
+			svcStartFail: '启动超时，请查看 OpenClash 日志', svcStopFail: '停止超时，请稍后重试', svcBusy: '操作太快了，请稍等片刻',
+			popBest: '最低 {v}', popHint: '已展开右侧节点列表'
 		},
 		en: {
 			title: 'Earth Node Picker', subtitle: 'OpenClash · pick nodes by region', badge: 'Earth view',
@@ -72,7 +77,7 @@
 			testDone: 'Test finished: {n} nodes responded', testNodeDone: '{name}: {v}', testNodeFail: '{name}: timeout or unavailable',
 			aliveOk: 'Alive', aliveNo: 'Marked unavailable by API',
 			noResults: 'No matching nodes', noResultsSub: 'Try another keyword or filter', noNodes: 'This group has no nodes to show',
-			offlineDown: 'OpenClash is not running — start it to pick nodes', offlineNoCfg: 'No OpenClash configuration found. Start OpenClash once first.',
+			offlineDown: 'OpenClash is stopped — use the switch above to start it', offlineNoCfg: 'No OpenClash configuration found. Start OpenClash once first.',
 			offlineTimeout: 'Reading OpenClash state timed out, please retry', offlineUpstream: 'Local Clash API returned an error, check OpenClash logs',
 			offlineNetwork: 'Cannot reach the router API, check the network and retry', offlineDenied: 'Session expired, reload the page and sign in again',
 			retry: 'Retry', loading: 'Connecting to OpenClash…', globeLoading: 'Loading globe…',
@@ -83,7 +88,12 @@
 			errClashDown: 'OpenClash is not running or unreachable, try again later', errTimeout: 'Request timed out, please retry', errRate: 'Testing too often, retry in {s}s',
 			errBadNode: 'Node is not in the current group, refresh and retry', errBadGroup: 'Proxy group no longer exists, refresh and retry', errReadonly: 'This is an automatic group; nodes cannot be set manually',
 			errUpstream: 'Clash API returned an error, please retry', errDenied: 'Session expired, reload the page and sign in again', errNetwork: 'Network request failed, please retry', errUnknown: 'Operation failed, please retry',
-			moreNodes: '+{n} more', ariaList: 'Regions and nodes'
+			moreNodes: '+{n} more', ariaList: 'Regions and nodes',
+			connected: 'Connected', disconnected: 'Disconnected', updatedAt: 'Updated {t}',
+			serviceStarting: 'Starting…', serviceStopping: 'Stopping…', svcOn: 'Running', svcOff: 'Stopped', svcAria: 'OpenClash master switch',
+			svcStartOk: 'OpenClash started', svcStopOk: 'OpenClash stopped',
+			svcStartFail: 'Start timed out — check the OpenClash log', svcStopFail: 'Stop timed out, try again later', svcBusy: 'Too fast — give it a moment',
+			popBest: 'best {v}', popHint: 'Region opened in the list'
 		}
 	};
 
@@ -121,6 +131,8 @@
 		zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
 		crosshair: '<circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>',
 		alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/>',
+		check: '<path d="M20 6 9 17l-5-5"/>',
+		power: '<path d="M12 3v9"/><path d="M6.5 6.6a8 8 0 1 0 11 0"/>',
 		close: '<path d="M18 6 6 18M6 6l12 12"/>'
 	};
 
@@ -244,10 +256,11 @@
 		open: {}, _openedInit: false, focusRegion: null, preview: null,
 		query: '', filter: 'all', sort: 'default',
 		switching: false, switchTarget: null, testing: false, testNode: null,
+		serviceBusy: false, serviceTarget: null, serviceTimer: null, popRegion: null,
 		lastUpdate: 0, lastAttempt: 0, toastTimer: null, undo: null,
 		collapsed: storeGet('collapsed') === '1',
 		autoRotate: storeGet('autorotate') !== '0' && !REDUCED,
-		fullscreen: false, globeError: false, globeReady: false,
+		globeError: false, globeReady: false,
 		hoverKey: null, denied: false
 	};
 
@@ -483,34 +496,55 @@
 		if (S.collapsed) card.classList.add('oce-collapsed');
 		UI.card = card;
 
-		/* Header */
+		/* Header: globe mark + title + live connection pill, then the OpenClash
+		   master switch, the latency test and the collapse chevron. */
 		var head = el('div', 'oce-head');
 		var titleWrap = el('div', 'oce-title');
 		var logo = el('div', 'oce-logo');
-		logo.appendChild(icon('globe', 21));
-		var titles = el('div');
-		var titleMain = el('div', 'oce-title-main');
-		titleMain.appendChild(el('span', null, t('title')));
-		titleMain.appendChild(el('span', 'oce-badge-oc', t('badge')));
-		titles.appendChild(titleMain);
-		titles.appendChild(el('div', 'oce-title-sub', t('subtitle')));
+		logo.appendChild(icon('globe', 20));
+		var titles = el('div', 'oce-title-text');
+		titles.appendChild(el('span', 'oce-title-name', t('title')));
+		UI.status = el('button', 'oce-status oce-status-off');
+		UI.status.type = 'button';
+		UI.statusDot = el('i', 'oce-status-dot');
+		UI.statusText = el('span', 'oce-status-text', t('disconnected'));
+		UI.statusNode = el('span', 'oce-status-node', '');
+		UI.statusNode.hidden = true;
+		UI.status.appendChild(UI.statusDot);
+		UI.status.appendChild(UI.statusText);
+		UI.status.appendChild(UI.statusNode);
+		titles.appendChild(UI.status);
 		titleWrap.appendChild(logo);
 		titleWrap.appendChild(titles);
 
 		var actions = el('div', 'oce-head-actions');
-		UI.btnAuto = iconButton('oce-icon-btn', t('autoRotate'), 'orbit', 17);
-		UI.btnRefresh = iconButton('oce-icon-btn', t('refresh'), 'refresh', 17);
-		UI.btnFull = iconButton('oce-icon-btn', t('fullscreen'), 'maximize', 17);
-		UI.btnCollapse = iconButton('oce-icon-btn', S.collapsed ? t('expand') : t('collapse'), S.collapsed ? 'chevronDown' : 'chevronUp', 17);
+		var sw = el('div', 'oce-switch');
+		UI.switchLabel = el('span', 'oce-switch-label', 'OpenClash');
+		UI.switchBtn = el('button', 'oce-toggle');
+		UI.switchBtn.type = 'button';
+		UI.switchBtn.setAttribute('role', 'switch');
+		UI.switchBtn.setAttribute('aria-checked', 'false');
+		UI.switchBtn.setAttribute('aria-label', t('svcAria'));
+		UI.switchBtn.title = t('svcAria');
+		UI.switchBtn.appendChild(el('span', 'oce-toggle-thumb'));
+		sw.appendChild(UI.switchLabel);
+		sw.appendChild(UI.switchBtn);
+		actions.appendChild(sw);
+
+		UI.btnTest = el('button', 'oce-btn oce-btn-primary oce-btn-test');
+		UI.btnTest.type = 'button';
+		UI.btnTest.appendChild(icon('zap', 14));
+		UI.testLabel = el('span', null, t('test'));
+		UI.btnTest.appendChild(UI.testLabel);
+		actions.appendChild(UI.btnTest);
+
+		UI.btnCollapse = iconButton('oce-icon-btn', S.collapsed ? t('expand') : t('collapse'), 'chevronUp', 17);
+		actions.appendChild(UI.btnCollapse);
+
 		UI.btnClose = iconButton('oce-icon-btn oce-close-btn', t('toastClose'), 'close', 17);
 		UI.btnClose.hidden = true;
-		UI.btnAuto.setAttribute('aria-pressed', S.autoRotate ? 'true' : 'false');
-		if (S.autoRotate) UI.btnAuto.classList.add('oce-on');
-		actions.appendChild(UI.btnAuto);
-		actions.appendChild(UI.btnRefresh);
-		actions.appendChild(UI.btnFull);
-		actions.appendChild(UI.btnCollapse);
 		actions.appendChild(UI.btnClose);
+
 		head.appendChild(titleWrap);
 		head.appendChild(actions);
 		card.appendChild(head);
@@ -527,58 +561,18 @@
 		UI.banner.appendChild(UI.bannerRetry);
 		card.appendChild(UI.banner);
 
-		/* Toolbar */
+		/* Group pills + a single quiet update stamp. Search, sorting and filter
+		   chips were dropped: the card keeps only the globe and the latency list. */
 		var toolbar = el('div', 'oce-toolbar');
 		UI.groups = el('div', 'oce-groups');
 		UI.groups.setAttribute('role', 'tablist');
 		UI.groups.setAttribute('aria-label', t('currentGroup'));
-		var tools = el('div', 'oce-tools');
-		var search = el('label', 'oce-search');
-		search.appendChild(icon('search', 15));
-		UI.search = el('input', 'oce-search-input');
-		UI.search.type = 'search';
-		UI.search.placeholder = t('search');
-		UI.search.setAttribute('aria-label', t('search'));
-		UI.search.autocomplete = 'off';
-		UI.search.spellcheck = false;
-		search.appendChild(UI.search);
-		UI.sort = el('select', 'oce-select');
-		UI.sort.setAttribute('aria-label', t('sortDefault'));
-		[['default', t('sortDefault')], ['delay', t('sortDelay')], ['name', t('sortName')], ['rate', t('sortRate')]].forEach(function (o) {
-			var opt = el('option', null, o[1]);
-			opt.value = o[0];
-			UI.sort.appendChild(opt);
-		});
-		UI.btnTest = el('button', 'oce-btn oce-btn-primary');
-		UI.btnTest.type = 'button';
-		UI.btnTest.appendChild(icon('zap', 14));
-		UI.testLabel = el('span', null, t('test'));
-		UI.btnTest.appendChild(UI.testLabel);
-		tools.appendChild(search);
-		tools.appendChild(UI.sort);
-		tools.appendChild(UI.btnTest);
+		UI.updated = el('span', 'oce-updated', t('updatedNever'));
 		toolbar.appendChild(UI.groups);
-		toolbar.appendChild(tools);
+		toolbar.appendChild(UI.updated);
 		card.appendChild(toolbar);
 
-		/* Filters + update info */
-		var subbar = el('div', 'oce-subbar');
-		UI.chips = el('div', 'oce-chips');
-		UI.chipBtns = {};
-		[['all', t('fAll')], ['alive', t('fAlive')], ['relay', t('fRelay')], ['direct', t('fDirect')], ['media', t('fMedia')], ['lowrate', t('fLow')]].forEach(function (f) {
-			var b = el('button', 'oce-chip' + (S.filter === f[0] ? ' oce-active' : ''), f[1]);
-			b.type = 'button';
-			b.setAttribute('data-filter', f[0]);
-			b.setAttribute('aria-pressed', S.filter === f[0] ? 'true' : 'false');
-			UI.chipBtns[f[0]] = b;
-			UI.chips.appendChild(b);
-		});
-		UI.updated = el('span', 'oce-updated', t('updatedNever'));
-		subbar.appendChild(UI.chips);
-		subbar.appendChild(UI.updated);
-		card.appendChild(subbar);
-
-		/* Main area */
+		/* Main area: globe on the left, auto latency panel on the right */
 		var main = el('div', 'oce-main');
 		UI.wrap = el('div', 'oce-globe-wrap');
 		UI.canvas = el('canvas', 'oce-globe');
@@ -596,6 +590,28 @@
 		UI.fallbackText = el('span', null, t('globeFallback'));
 		UI.fallback.appendChild(UI.fallbackText);
 		UI.wrap.appendChild(UI.fallback);
+
+		/* Click popover: names the region, shows a green "已连接" badge when the
+		   clicked region is the live exit, otherwise the region's best latency. */
+		UI.pop = el('div', 'oce-globe-pop');
+		UI.pop.hidden = true;
+		UI.pop.setAttribute('aria-live', 'polite');
+		var popHead = el('div', 'oce-pop-head');
+		UI.popDot = el('i', 'oce-pop-dot oce-dot-idle');
+		UI.popTitle = el('b', 'oce-pop-title', '');
+		UI.popBadge = el('span', 'oce-pop-badge');
+		UI.popBadge.appendChild(icon('check', 11));
+		UI.popBadge.appendChild(el('span', null, t('connected')));
+		UI.popBadge.hidden = true;
+		popHead.appendChild(UI.popDot);
+		popHead.appendChild(UI.popTitle);
+		popHead.appendChild(UI.popBadge);
+		UI.popMeta = el('div', 'oce-pop-meta', '');
+		UI.popHint = el('div', 'oce-pop-hint', '');
+		UI.pop.appendChild(popHead);
+		UI.pop.appendChild(UI.popMeta);
+		UI.pop.appendChild(UI.popHint);
+		UI.wrap.appendChild(UI.pop);
 
 		var zoom = el('div', 'oce-zoom');
 		UI.btnZoomIn = el('button', null, '+');
@@ -616,26 +632,21 @@
 		zoom.appendChild(UI.btnZoomReset);
 		UI.wrap.appendChild(zoom);
 
-		var legend = el('div', 'oce-legend');
-		[['ok', 'legendOk'], ['warn', 'legendWarn'], ['bad', 'legendBad'], ['idle', 'legendIdle'], ['accent', 'legendCur']].forEach(function (l) {
-			var sp = el('span');
-			sp.appendChild(el('i', 'oce-dot oce-dot-' + l[0]));
-			sp.appendChild(document.createTextNode(t(l[1])));
-			legend.appendChild(sp);
-		});
-		UI.wrap.appendChild(legend);
-
 		UI.panel = el('div', 'oce-panel');
-		UI.current = el('div', 'oce-current');
-		var curLabel = el('div', 'oce-current-label');
-		curLabel.appendChild(el('span', null, t('current')));
-		UI.currentGroup = el('span', 'oce-current-group', '—');
-		curLabel.appendChild(UI.currentGroup);
+		UI.current = el('div', 'oce-current oce-offline');
+		var curTop = el('div', 'oce-current-top');
+		var curState = el('span', 'oce-cur-state');
+		curState.appendChild(el('i', 'oce-cur-dot'));
+		UI.curStateText = el('span', null, t('disconnected'));
+		curState.appendChild(UI.curStateText);
+		UI.currentGroup = el('span', 'oce-current-group', '');
+		curTop.appendChild(curState);
+		curTop.appendChild(UI.currentGroup);
 		UI.currentName = el('div', 'oce-current-name', '—');
 		UI.currentMeta = el('div', 'oce-current-meta');
 		UI.currentRo = el('div', 'oce-current-ro', t('roNote'));
 		UI.currentRo.hidden = true;
-		UI.current.appendChild(curLabel);
+		UI.current.appendChild(curTop);
 		UI.current.appendChild(UI.currentName);
 		UI.current.appendChild(UI.currentMeta);
 		UI.current.appendChild(UI.currentRo);
@@ -663,6 +674,51 @@
 		return card;
 	}
 
+	function isOnline() {
+		return !!(S.data && S.data.ok === true && !S.offline);
+	}
+
+	function renderStatus() {
+		var online = isOnline();
+		var cur = online ? currentInfo() : null;
+		UI.status.classList.toggle('oce-status-off', !online);
+		UI.statusText.textContent = online ? t('connected') : t('disconnected');
+		var show = online && cur && cur.raw && !(cur.parsed && cur.parsed.info);
+		UI.statusNode.hidden = !show;
+		UI.statusNode.textContent = show ? cur.label : '';
+		UI.status.title = online ? (t('connected') + (cur && cur.raw ? ' · ' + cur.raw : '')) : t('disconnected');
+		UI.status.disabled = !online || !cur || !(cur.parsed && cur.parsed.region);
+		if (UI.launcher) UI.launcher.classList.toggle('oce-launcher-on', online);
+	}
+
+	function renderPop() {
+		if (!UI.pop) return;
+		var reg = S.popRegion ? findRegion(S.popRegion) : null;
+		if (!isOnline() || !reg || reg.key === '__other') {
+			UI.pop.hidden = true;
+			return;
+		}
+		UI.pop.hidden = false;
+		UI.popDot.className = 'oce-pop-dot oce-dot-' + (reg.health || 'idle');
+		UI.popTitle.textContent = reg.name;
+		if (reg.isCurrent) {
+			var cur = currentInfo();
+			UI.popBadge.hidden = false;
+			var meta = (cur && cur.raw ? cur.label : '') || t('connected');
+			if (cur && typeof cur.delay === 'number') meta += ' · ' + t('ms', { n: cur.delay });
+			UI.popMeta.textContent = meta;
+			UI.popHint.textContent = '';
+			UI.popHint.hidden = true;
+		} else {
+			UI.popBadge.hidden = true;
+			var line = reg.count + ' ' + t('nodesUnit');
+			if (reg.best != null) line += ' · ' + t('popBest', { v: t('ms', { n: reg.best }) });
+			UI.popMeta.textContent = line;
+			UI.popHint.textContent = t('popHint');
+			UI.popHint.hidden = false;
+		}
+	}
+
 	function offlineKey(code) {
 		var map = {
 			clash_down: 'offlineDown', no_config: 'offlineNoCfg', timeout: 'offlineTimeout',
@@ -683,10 +739,11 @@
 			return;
 		}
 		var code = S.offline;
-		var bad = code === 'clash_down' || code === 'no_config' || code === 'denied';
+		var bad = code === 'no_config' || code === 'denied';
 		UI.banner.hidden = false;
 		UI.banner.className = 'oce-banner ' + (bad ? 'oce-banner-bad' : 'oce-banner-warn');
 		UI.bannerText.textContent = offlineMessage(code);
+		UI.bannerRetry.textContent = S.serviceBusy ? (S.serviceTarget === 'start' ? t('serviceStarting') : t('serviceStopping')) : t('retry');
 		UI.bannerRetry.hidden = code === 'denied';
 	}
 
@@ -706,16 +763,15 @@
 			pill.setAttribute('aria-selected', active ? 'true' : 'false');
 			pill.title = g.name + (g.selectable ? '' : ' · ' + t('auto'));
 			pill.appendChild(el('span', 'oce-group-name', g.name));
-			if (!g.selectable) pill.appendChild(el('span', 'oce-group-tag', t('auto')));
 			pill.addEventListener('click', function () { onGroupClick(g.name); });
 			UI.groups.appendChild(pill);
 		});
 	}
 
-	function appendTags(container, parsed) {
+	function appendTags(container, parsed, skipRoute) {
 		if (!parsed) return;
 		if (parsed.tier) container.appendChild(el('span', 'oce-tag oce-tag-tier', parsed.tier));
-		if (parsed.route) container.appendChild(el('span', 'oce-tag oce-tag-route', parsed.route));
+		if (parsed.route && !skipRoute) container.appendChild(el('span', 'oce-tag oce-tag-route', parsed.route));
 		(parsed.tags || []).forEach(function (tag) {
 			container.appendChild(el('span', 'oce-tag' + (tag === '流媒体' ? ' oce-tag-route' : ''), tag));
 		});
@@ -734,12 +790,17 @@
 	}
 
 	function renderCurrent() {
-		var cur = currentInfo();
-		UI.currentGroup.textContent = cur ? cur.group.name : '—';
+		var online = isOnline();
+		var cur = online ? currentInfo() : null;
+		UI.current.classList.toggle('oce-offline', !cur);
+		UI.curStateText.textContent = cur ? t('connected') : t('disconnected');
+		UI.currentGroup.textContent = cur ? cur.group.name : '';
 		UI.currentGroup.title = cur ? cur.group.name : '';
+		UI.currentGroup.hidden = !cur;
 		UI.currentName.textContent = cur ? cur.label : '—';
 		UI.currentName.title = cur && cur.raw ? cur.raw : '';
 		UI.currentMeta.textContent = '';
+		UI.currentMeta.hidden = !cur;
 		if (cur) {
 			var builtin = !!(cur.parsed && cur.parsed.info);
 			if (!builtin) {
@@ -752,6 +813,7 @@
 			}
 		}
 		UI.currentRo.hidden = !cur || cur.group.selectable;
+		renderStatus();
 	}
 
 	function isRegionOpen(key) {
@@ -768,6 +830,7 @@
 		btn.appendChild(el('i', 'oce-dot oce-dot-' + reg.health));
 		btn.appendChild(el('span', 'oce-region-name', reg.name));
 		if (reg.sub) btn.appendChild(el('span', 'oce-region-en', reg.sub));
+		if (reg.isCurrent) btn.appendChild(el('span', 'oce-region-cur', t('connected')));
 		btn.appendChild(el('span', 'oce-region-spacer'));
 		if (reg.best != null) btn.appendChild(el('span', 'oce-region-best', t('ms', { n: reg.best })));
 		var cnt = el('span', 'oce-region-count', String(reg.count));
@@ -791,12 +854,16 @@
 		var info = el('span', 'oce-node-info');
 		var titleLine = el('span', 'oce-node-titleline');
 		titleLine.appendChild(el('span', 'oce-node-name', nodeLabel(p)));
-		if (isCurrent) titleLine.appendChild(el('span', 'oce-current-chip', t('legendCur')));
+		if (p.route) titleLine.appendChild(el('span', 'oce-node-route', p.route));
+		if (isCurrent) titleLine.appendChild(el('span', 'oce-current-chip', t('connected')));
 		info.appendChild(titleLine);
-		var tags = el('span', 'oce-node-tags');
-		appendTags(tags, p);
-		if (n.type) tags.appendChild(el('span', 'oce-tag oce-tag-type', n.type));
-		if (tags.childNodes.length) info.appendChild(tags);
+		/* Extra tags only on the active or previewed row, keeping the list quiet. */
+		if (isCurrent || S.preview === n.name) {
+			var tags = el('span', 'oce-node-tags');
+			appendTags(tags, p, true);
+			if (n.type) tags.appendChild(el('span', 'oce-tag oce-tag-type', n.type));
+			if (tags.childNodes.length) info.appendChild(tags);
+		}
 		mainBtn.appendChild(info);
 		mainBtn.appendChild(el('span', 'oce-node-delay ' + dv.cls, dv.text));
 		mainBtn.addEventListener('click', function () { previewNode(n.name); });
@@ -888,48 +955,44 @@
 		});
 		UI.list.appendChild(frag);
 		UI.list.scrollTop = top;
+		/* First paint: bring the connected row into view (it usually sits a few
+		   rows down inside its region). */
+		if (!S._scrolledCur && g.now && UI.nodeEls[g.now]) {
+			S._scrolledCur = true;
+			var curEl = UI.nodeEls[g.now];
+			requestAnimationFrame(function () {
+				var lr = UI.list.getBoundingClientRect();
+				var er = curEl.getBoundingClientRect();
+				if (!lr.height || !er.height) return;
+				if (er.top < lr.top + 30 || er.bottom > lr.bottom - 10) {
+					UI.list.scrollTop += (er.top - lr.top) - 44;
+				}
+			});
+		}
 		renderUpdated();
 	}
 
 	function renderUpdated() {
-		var vis = R.vis || [];
-		var nodes = 0;
-		vis.forEach(function (r) { nodes += r.count; });
-		var parts = [];
-		if (S.data && S.data.ok) {
-			parts.push(vis.length + ' ' + t('regionsUnit'));
-			parts.push(nodes + ' ' + t('nodesUnit'));
-		}
-		parts.push(S.lastUpdate ? t('updated', { t: fmtTime(S.lastUpdate) }) : t('updatedNever'));
-		UI.updated.textContent = parts.join(' · ');
+		UI.updated.textContent = (S.lastUpdate && S.data && S.data.ok)
+			? t('updatedAt', { t: fmtTime(S.lastUpdate) })
+			: t('updatedNever');
 	}
 
 	function renderControls() {
-		var off = !S.data || !S.data.ok || !!S.offline;
+		var off = !isOnline();
 		var g = S.groupInfo;
-		UI.search.disabled = off;
-		UI.sort.disabled = off;
-		UI.btnTest.disabled = off || !g || S.testing || S.switching;
+		var busy = !!S.serviceBusy;
+		UI.btnTest.disabled = off || !g || S.testing || S.switching || busy;
 		UI.btnTest.classList.toggle('oce-spinning', !!S.testing);
 		UI.testLabel.textContent = S.testing ? t('testing') : t('test');
-		Object.keys(UI.chipBtns).forEach(function (k) {
-			var b = UI.chipBtns[k];
-			b.disabled = off;
-			b.classList.toggle('oce-active', S.filter === k);
-			b.setAttribute('aria-pressed', S.filter === k ? 'true' : 'false');
-		});
-		UI.btnRefresh.disabled = !!S.loading;
-		UI.btnRefresh.classList.toggle('oce-spinning', !!S.loading);
-		UI.btnAuto.classList.toggle('oce-on', !!S.autoRotate);
-		UI.btnAuto.setAttribute('aria-pressed', S.autoRotate ? 'true' : 'false');
-		UI.btnAuto.disabled = REDUCED;
-		if (REDUCED) UI.btnAuto.title = t('autoRotate') + ' (reduced motion)';
-		UI.btnFull.classList.toggle('oce-on', !!S.fullscreen);
-		UI.btnFull.title = S.fullscreen ? t('exitFullscreen') : t('fullscreen');
-		UI.btnFull.setAttribute('aria-label', UI.btnFull.title);
-		UI.btnFull.textContent = '';
-		UI.btnFull.appendChild(icon(S.fullscreen ? 'minimize' : 'maximize', 17));
-		UI.btnCollapse.hidden = !!S.fullscreen;
+		UI.switchBtn.disabled = busy || S.denied;
+		UI.switchBtn.classList.toggle('oce-on', !off && !(busy && S.serviceTarget === 'stop'));
+		UI.switchBtn.classList.toggle('oce-busy', busy);
+		UI.switchBtn.setAttribute('aria-checked', off ? 'false' : 'true');
+		UI.switchBtn.title = busy
+			? (S.serviceTarget === 'start' ? t('serviceStarting') : t('serviceStopping'))
+			: (off ? t('svcOff') : t('svcOn'));
+		UI.switchLabel.classList.toggle('oce-busy', busy);
 		UI.btnCollapse.textContent = '';
 		UI.btnCollapse.appendChild(icon(S.collapsed ? 'chevronDown' : 'chevronUp', 17));
 		UI.btnCollapse.title = S.collapsed ? t('expand') : t('collapse');
@@ -1007,11 +1070,13 @@
 			S.sig = '';
 			S.preview = null;
 			S.focusRegion = null;
+			S.popRegion = null;
 			S.lastUpdate = 0;
 			S.loaded = true;
 			rebuild();
 			renderAll();
 		}
+		serviceSettle(json);
 	}
 
 	function fetchSummary(force) {
@@ -1019,7 +1084,7 @@
 			if (force) S.refreshQueued = true;
 			return;
 		}
-		if (S.collapsed) return;
+		if (S.collapsed && !S.serviceBusy) return;
 		var epoch = S.epoch || 0;
 		S.loading = true;
 		renderControls();
@@ -1037,6 +1102,81 @@
 	}
 
 	/* ---------- Actions ---------- */
+
+	function stopServicePoll() {
+		if (S.serviceTimer) {
+			clearInterval(S.serviceTimer);
+			S.serviceTimer = null;
+		}
+	}
+
+	function serviceSettle(json) {
+		if (!S.serviceBusy) return;
+		var running = !!(json && json.ok === true);
+		if ((S.serviceTarget === 'start' && running) || (S.serviceTarget === 'stop' && !running)) {
+			var was = S.serviceTarget;
+			stopServicePoll();
+			S.serviceBusy = false;
+			S.serviceTarget = null;
+			renderBanner();
+			renderControls();
+			renderStatus();
+			showToast(was === 'start' ? t('svcStartOk') : t('svcStopOk'));
+		}
+	}
+
+	/* OpenClash master switch: POST the service action, then poll /openclash
+	   until the reported running state matches what was asked for. */
+	function doServiceToggle() {
+		if (S.serviceBusy) return;
+		var op = isOnline() ? 'stop' : 'start';
+		S.serviceBusy = true;
+		S.serviceTarget = op;
+		renderControls();
+		apiRequest('POST', 'openclash-service', { op: op }).then(function (res) {
+			if (!res || res.ok !== true) {
+				S.serviceBusy = false;
+				S.serviceTarget = null;
+				renderControls();
+				if (res && res.error === 'busy') showToast(t('svcBusy'), { error: true });
+				else showToast(errorText(res && res.error, res), { error: true });
+				return;
+			}
+			showToast(op === 'start' ? t('serviceStarting') : t('serviceStopping'), { duration: 2200 });
+			var ticks = 0;
+			stopServicePoll();
+			S.serviceTimer = setInterval(function () {
+				ticks++;
+				fetchSummary(true);
+				if (ticks >= 24 && S.serviceBusy) {
+					var was = S.serviceTarget;
+					stopServicePoll();
+					S.serviceBusy = false;
+					S.serviceTarget = null;
+					renderControls();
+					showToast(was === 'start' ? t('svcStartFail') : t('svcStopFail'), { error: true });
+				}
+			}, 1500);
+		});
+	}
+
+	function focusCurrent() {
+		var cur = currentInfo();
+		if (!cur || !cur.parsed || !cur.parsed.region) return;
+		var key = cur.parsed.region.id;
+		S.focusRegion = key;
+		S.open[key] = true;
+		S.preview = null;
+		S.popRegion = key;
+		renderList();
+		syncGlobe();
+		var elm = UI.regionEls && UI.regionEls[key];
+		if (elm) ensureListVisible(elm, true);
+		if (R.globe && !S.collapsed) {
+			var z = R.globe.getZoom ? R.globe.getZoom() : 1;
+			R.globe.focus(cur.parsed.region.lat, cur.parsed.region.lon, Math.max(1.9, Math.min(z, 2.4)));
+		}
+	}
 
 	function applyDelays(delays) {
 		if (!S.data || !S.data.nodes || !delays || typeof delays !== 'object') return 0;
@@ -1089,10 +1229,17 @@
 			S.data.ts = Math.floor(Date.now() / 1000);
 			S.lastUpdate = S.data.ts;
 			S.preview = null;
-			if (target.parsed && target.parsed.region) S.focusRegion = target.parsed.region.id;
+			if (target.parsed && target.parsed.region) {
+				S.focusRegion = target.parsed.region.id;
+				S.popRegion = target.parsed.region.id;
+			}
 			S.undo = { group: g.name, oldName: prevNow, newName: name };
 			rebuild();
 			renderAll();
+			if (target.parsed && target.parsed.region && R.globe && !S.collapsed) {
+				var tz = R.globe.getZoom ? R.globe.getZoom() : 1;
+				R.globe.focus(target.parsed.region.lat, target.parsed.region.lon, Math.max(1.8, tz));
+			}
 			showToast(t('switched', { name: label }), prevNow ? { undo: doUndo, duration: 5000 } : { duration: 4000 });
 			fetchSummary(true);
 		});
@@ -1157,7 +1304,17 @@
 		var g = S.groupInfo;
 		if (!g || S.testingNode) return;
 		S.testingNode = name;
+		/* Fly the globe to the node being probed. */
+		var tn = S.nodeIndex[name];
+		if (tn && tn.parsed.region && R.globe && !S.collapsed) {
+			S.focusRegion = tn.parsed.region.id;
+			S.open[S.focusRegion] = true;
+			S.popRegion = S.focusRegion;
+			var tz = R.globe.getZoom ? R.globe.getZoom() : 1;
+			R.globe.focus(tn.parsed.region.lat, tn.parsed.region.lon, Math.max(1.8, Math.min(tz, 2.6)));
+		}
 		renderList();
+		syncGlobe();
 		apiRequest('POST', 'openclash-delay', { group: g.name, name: name }).then(function (res) {
 			S.testingNode = null;
 			if (!res || res.ok !== true) {
@@ -1187,8 +1344,10 @@
 		storeSet('group', name);
 		S.open = {};
 		S._openedInit = false;
+		S._scrolledCur = false;
 		S.preview = null;
 		S.focusRegion = null;
+		S.popRegion = null;
 		rebuild();
 		renderAll();
 		var cur = currentInfo();
@@ -1205,6 +1364,7 @@
 		if (n.parsed.region) {
 			S.focusRegion = n.parsed.region.id;
 			S.open[S.focusRegion] = true;
+			S.popRegion = S.focusRegion;
 		}
 		renderList();
 		syncGlobe();
@@ -1232,9 +1392,19 @@
 	}
 
 	function onRegionToggle(key) {
-		var currentlyOpen = isRegionOpen(key);
-		S.open[key] = !currentlyOpen;
+		var wasOpen = isRegionOpen(key);
+		S.open[key] = !wasOpen;
 		if (!S.open[key] && S.focusRegion === key) S.focusRegion = null;
+		if (S.open[key]) {
+			S.popRegion = key;
+			var reg = findRegion(key);
+			if (reg && reg.lat != null && R.globe && !S.collapsed) {
+				var z = R.globe.getZoom ? R.globe.getZoom() : 1;
+				R.globe.focus(reg.lat, reg.lon, Math.max(1.7, z));
+			}
+		} else if (S.popRegion === key) {
+			S.popRegion = null;
+		}
 		renderList();
 		syncGlobe();
 	}
@@ -1245,10 +1415,15 @@
 		S.focusRegion = key;
 		S.open[key] = true;
 		S.preview = null;
+		S.popRegion = key;
 		renderList();
 		syncGlobe();
 		var elm = UI.regionEls && UI.regionEls[key];
 		if (elm) ensureListVisible(elm, true);
+		if (reg.lat != null && R.globe && !S.collapsed) {
+			var z = R.globe.getZoom ? R.globe.getZoom() : 1;
+			R.globe.focus(reg.lat, reg.lon, Math.max(1.9, Math.min(z, 2.6)));
+		}
 	}
 
 	/* ---------- Toast ---------- */
@@ -1303,6 +1478,7 @@
 		else if (S.focusRegion) focusKey = S.focusRegion;
 		R.globe.setRegions(markers, { currentKey: err ? null : S.currentRegionKey, focusKey: focusKey });
 		R.globe.setActive(!S.collapsed && !document.hidden);
+		renderPop();
 	}
 
 	function injectCss() {
@@ -1388,10 +1564,13 @@
 	/* ---------- Layout toggles & events ---------- */
 
 	function toggleCollapse() {
-		if (S.fullscreen) return;
 		S.collapsed = !S.collapsed;
 		storeSet('collapsed', S.collapsed ? '1' : '0');
 		UI.card.classList.toggle('oce-collapsed', S.collapsed);
+		if (S.collapsed) {
+			S.popRegion = null;
+			renderPop();
+		}
 		renderControls();
 		if (R.globe) R.globe.setActive(!S.collapsed && !document.hidden);
 		if (!S.collapsed) {
@@ -1402,56 +1581,11 @@
 		}
 	}
 
-	function toggleFullscreen(force) {
-		var next = typeof force === 'boolean' ? force : !S.fullscreen;
-		if (next === S.fullscreen) return;
-		if (next && S.collapsed) {
-			S.collapsed = false;
-			storeSet('collapsed', '0');
-			UI.card.classList.remove('oce-collapsed');
-		}
-		S.fullscreen = next;
-		UI.card.classList.toggle('oce-fullscreen', next);
-		document.documentElement.classList.toggle('oce-lock', next);
-		renderControls();
-		if (R.globe) {
-			R.globe.resize();
-			R.globe.setActive(!S.collapsed && !document.hidden);
-		}
-		if (!next) renderList();
-		syncGlobe();
-	}
-
 	function bindEvents() {
 		UI.btnCollapse.addEventListener('click', toggleCollapse);
-		UI.btnFull.addEventListener('click', function () { toggleFullscreen(); });
-		UI.btnAuto.addEventListener('click', function () {
-			if (REDUCED) return;
-			S.autoRotate = !S.autoRotate;
-			storeSet('autorotate', S.autoRotate ? '1' : '0');
-			if (R.globe) R.globe.setAutoRotate(S.autoRotate);
-			renderControls();
-		});
-		UI.btnRefresh.addEventListener('click', function () { fetchSummary(true); });
+		UI.switchBtn.addEventListener('click', doServiceToggle);
+		UI.status.addEventListener('click', focusCurrent);
 		UI.bannerRetry.addEventListener('click', function () { fetchSummary(true); });
-		UI.search.addEventListener('input', function () {
-			S.query = String(UI.search.value || '').trim().toLowerCase();
-			renderList();
-			syncGlobe();
-		});
-		UI.sort.addEventListener('change', function () {
-			S.sort = UI.sort.value || 'default';
-			renderList();
-		});
-		Object.keys(UI.chipBtns).forEach(function (k) {
-			UI.chipBtns[k].addEventListener('click', function () {
-				if (S.filter === k) return;
-				S.filter = k;
-				renderList();
-				syncGlobe();
-				renderControls();
-			});
-		});
 		UI.btnTest.addEventListener('click', doTestGroup);
 		UI.toastBtn.addEventListener('click', function () {
 			var fn = S.toastAction;
@@ -1463,21 +1597,32 @@
 		UI.btnZoomIn.addEventListener('click', function () { if (R.globe) R.globe.zoomBy(1.35); });
 		UI.btnZoomOut.addEventListener('click', function () { if (R.globe) R.globe.zoomBy(1 / 1.35); });
 		UI.btnZoomReset.addEventListener('click', function () { if (R.globe) R.globe.resetView(); });
+		/* Dragging or clicking empty ocean dismisses the region popover. */
+		UI.canvas.addEventListener('pointerdown', function () {
+			if (S.popRegion) {
+				S.popRegion = null;
+				renderPop();
+			}
+		});
 		document.addEventListener('keydown', function (ev) {
 			if (ev.key !== 'Escape' && ev.key !== 'Esc') return;
-			if (S.fullscreen) {
-				ev.preventDefault();
-				toggleFullscreen(false);
+			if (S.popRegion) {
+				S.popRegion = null;
+				renderPop();
 				return;
 			}
 			if (UI.mounted === 'floating' && UI.card && !UI.card.hidden) {
 				ev.preventDefault();
 				setStandaloneOpen(false);
+				if (UI.launcher) {
+					UI.launcher.setAttribute('aria-expanded', 'false');
+					UI.launcher.focus();
+				}
 			}
 		});
 		document.addEventListener('visibilitychange', function () {
 			if (R.globe) R.globe.setActive(!S.collapsed && !document.hidden);
-			if (!document.hidden && !S.collapsed) fetchSummary(false);
+			if (!document.hidden && (!S.collapsed || S.serviceBusy)) fetchSummary(false);
 		});
 		if (window.MutationObserver) {
 			try {
@@ -1493,8 +1638,12 @@
 	/* ---------- Mount & boot ---------- */
 
 	function setStandaloneOpen(open) {
+		open = !!open;
 		UI.card.hidden = !open;
-		if (UI.launcher) UI.launcher.hidden = !!open;
+		if (UI.launcher) {
+			UI.launcher.hidden = open;
+			UI.launcher.setAttribute('aria-expanded', open ? 'true' : 'false');
+		}
 		if (UI.btnClose) UI.btnClose.hidden = !open;
 		if (open) {
 			if (R.globe) R.globe.resize();
@@ -1509,19 +1658,20 @@
 		launcher.setAttribute('aria-label', t('title'));
 		launcher.setAttribute('aria-expanded', 'false');
 		launcher.appendChild(icon('globe', 18));
-		launcher.appendChild(el('span', null, t('title')));
+		launcher.appendChild(el('span', 'oce-launcher-text', t('title')));
+		/* Live connection dot: green while OpenClash is running. */
+		launcher.appendChild(el('i', 'oce-launcher-dot'));
 		document.body.appendChild(launcher);
 		UI.launcher = launcher;
 		UI.card.classList.add('oce-standalone');
+		if (UI.btnCollapse) UI.btnCollapse.hidden = true;
 		document.body.appendChild(UI.card);
 		setStandaloneOpen(false);
 		launcher.addEventListener('click', function () {
 			setStandaloneOpen(true);
-			launcher.setAttribute('aria-expanded', 'true');
 		});
 		UI.btnClose.addEventListener('click', function () {
 			setStandaloneOpen(false);
-			launcher.setAttribute('aria-expanded', 'false');
 			launcher.focus();
 		});
 	}

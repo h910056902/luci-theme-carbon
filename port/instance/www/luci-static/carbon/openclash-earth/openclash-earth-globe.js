@@ -97,6 +97,7 @@
 				accent2: cv('--oce-accent-2', '#5e5ce6'),
 				accentInk: cv('--oce-accent-ink', '#ffffff'),
 				ok: cv('--oce-ok', '#1f8a3b'),
+				okInk: cv('--oce-ok-ink', dark ? '#04240f' : '#ffffff'),
 				warn: cv('--oce-warn', '#b25e00'),
 				bad: cv('--oce-bad', '#d70015'),
 				idle: cv('--oce-idle', '#8e8e93'),
@@ -355,7 +356,7 @@
 				if (it.isCurrent || isHover) {
 					ctx.beginPath();
 					ctx.arc(it.x, it.y, it.r + 5, 0, Math.PI * 2);
-					ctx.strokeStyle = hexToRgba(accent, isHover ? 0.75 : 0.5);
+					ctx.strokeStyle = hexToRgba(it.isCurrent ? theme.ok : accent, isHover ? 0.75 : 0.55);
 					ctx.lineWidth = 2;
 					ctx.stroke();
 				}
@@ -382,9 +383,9 @@
 			if (it.isCurrent || focused || isHover) {
 				ctx.beginPath();
 				ctx.arc(it.x, it.y, it.r + (isHover ? 5.5 : 4), 0, Math.PI * 2);
-				ctx.fillStyle = hexToRgba(accent, isHover ? 0.2 : 0.14);
+				ctx.fillStyle = hexToRgba(it.isCurrent && !isHover ? theme.ok : accent, isHover ? 0.2 : 0.14);
 				ctx.fill();
-				ctx.strokeStyle = hexToRgba(accent, isHover ? 0.95 : 0.68);
+				ctx.strokeStyle = hexToRgba(it.isCurrent && !isHover ? theme.ok : accent, isHover ? 0.95 : 0.68);
 				ctx.lineWidth = isHover ? 1.8 : 1.4;
 				ctx.stroke();
 			}
@@ -392,8 +393,8 @@
 			ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
 			ctx.fillStyle = color;
 			ctx.fill();
-			ctx.strokeStyle = it.isCurrent ? theme.accent : theme.markerRing;
-			ctx.lineWidth = it.isCurrent ? 2.2 : 1.5;
+			ctx.strokeStyle = it.isCurrent ? theme.ok : theme.markerRing;
+			ctx.lineWidth = it.isCurrent ? 2.4 : 1.5;
 			ctx.stroke();
 			if (it.isCurrent) {
 				ctx.beginPath();
@@ -404,15 +405,46 @@
 			ctx.restore();
 		}
 
+		function drawPill(x, y, text) {
+			ctx.save();
+			ctx.font = '700 10px ' + theme.font;
+			var tw = ctx.measureText(text).width;
+			var w = tw + 16, h = 17;
+			var px = clamp(x, 4, Math.max(4, W - w - 4));
+			var py = y - h / 2;
+			var r = h / 2;
+			ctx.beginPath();
+			ctx.moveTo(px + r, py);
+			ctx.lineTo(px + w - r, py);
+			ctx.arc(px + w - r, py + r, r, -Math.PI / 2, Math.PI / 2);
+			ctx.lineTo(px + r, py + h);
+			ctx.arc(px + r, py + r, r, Math.PI / 2, Math.PI * 1.5);
+			ctx.closePath();
+			ctx.fillStyle = theme.ok;
+			ctx.fill();
+			ctx.strokeStyle = theme.markerRing;
+			ctx.lineWidth = 1.2;
+			ctx.stroke();
+			ctx.fillStyle = theme.okInk;
+			ctx.textBaseline = 'middle';
+			ctx.textAlign = 'center';
+			ctx.fillText(text, px + w / 2, py + r + 0.5);
+			ctx.restore();
+		}
+
 		function drawLabel(it) {
 			if (!it) return;
 			if (it.kind === 'cluster') {
-				if (!(hover && hover.id === it.id)) return;
-				var text = it.regions + ' ' + opts.t('regionsUnit');
-				labelAt(it.x, it.y + it.r + 13, text, true, true);
+				if (hover && hover.id === it.id) {
+					var text = it.regions + ' ' + opts.t('regionsUnit');
+					labelAt(it.x, it.y + it.r + 13, text, true, true);
+					return;
+				}
+				if (it.isCurrent) drawPill(it.x, it.y + it.r + 15, opts.t('connected'));
 				return;
 			}
-			if (!(hover && hover.id === it.id) && markerState.focusKey !== it.m.key && !it.isCurrent && zoom < 2.35) return;
+			var isFocus = markerState.focusKey === it.m.key;
+			if (!(hover && hover.id === it.id) && !isFocus && !it.isCurrent && zoom < 2.35) return;
 			var name = it.m.name;
 			var right = it.x + it.r + 6;
 			ctx.save();
@@ -420,7 +452,14 @@
 			var w = ctx.measureText(name).width;
 			ctx.restore();
 			if (right + w > W - 6) right = it.x - it.r - 6 - w;
-			labelAt(releaseX(right, w), it.y + 0.5, name, !!(hover && hover.id === it.id), false);
+			var lx = releaseX(right, w);
+			if (it.isCurrent) {
+				/* Two-line tag for the live exit: name above, green "已连接" pill below. */
+				labelAt(lx, it.y - 6, name, true, false);
+				drawPill(lx, it.y + 9, opts.t('connected'));
+				return;
+			}
+			labelAt(lx, it.y + 0.5, name, !!(hover && hover.id === it.id), false);
 		}
 
 		function releaseX(x, w) { return clamp(x, 4, Math.max(4, W - w - 4)); }
@@ -509,14 +548,14 @@
 				tipTitle.textContent = shown;
 				var meta = hit.regions + ' ' + t('regionsUnit') + ' · ' + hit.count + ' ' + t('nodesUnit');
 				if (hit.best != null) meta += ' · ' + t('best') + ' ' + hit.best + ' ms';
-				if (hit.isCurrent) meta += ' · ' + t('legendCur');
+				if (hit.isCurrent) meta += ' · ' + t('connected');
 				tipMeta.textContent = meta;
 				tipHint.textContent = t('clusterHint');
 			} else {
 				tipTitle.textContent = hit.m.name;
 				var line = hit.count + ' ' + t('nodesUnit');
 				if (hit.m.best != null) line += ' · ' + t('best') + ' ' + hit.m.best + ' ms';
-				if (hit.isCurrent) line += ' · ' + t('legendCur');
+				if (hit.isCurrent) line += ' · ' + t('connected');
 				tipMeta.textContent = line;
 				tipHint.textContent = t('clickRegion');
 			}
