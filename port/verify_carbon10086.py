@@ -619,16 +619,20 @@ def main():
     # ---- 10d. OpenClash Earth node picker ----
     st, hs, ocpage, raw = get("/cgi-bin/luci/admin/services/openclash", cookie=ck)
     check("OpenClash page embeds Earth picker script + skin", st == 200 and 'class="oc"' in ocpage
-          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101d" in ocpage
-          and "openclash-carbon.css?v=20270101d" in ocpage
+          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101f" in ocpage
+          and "openclash-carbon.css?v=20270101f" in ocpage
           and "stack traceback" not in ocpage.lower(), (st, ocpage[:160]))
     st, ocj = api_get("openclash", tok)
     ocg = ocj.get("groups") if isinstance(ocj, dict) else None
+    ocadv = ocj.get("adv") if isinstance(ocj, dict) else None
     check("openclash API summary", st == 200 and isinstance(ocj, dict) and ocj.get("ok") is True
           and ocj.get("running") is True and isinstance(ocg, list) and len(ocg) >= 2
           and isinstance(ocj.get("nodes"), dict) and len(ocj["nodes"]) >= 1
           and any(g.get("selectable") is True for g in ocg)
-          and all(g.get("selectable") is True for g in ocg if g.get("type") in ("Selector", "URLTest", "Fallback")), (st, str(ocj)[:160]))
+          and all(g.get("selectable") is True for g in ocg if g.get("type") in ("Selector", "URLTest", "Fallback"))
+          and isinstance(ocadv, dict) and ocadv.get("proxy_mode") in ("rule", "global", "direct")
+          and isinstance(ocadv.get("tun"), bool) and ocadv.get("china_ip_route") in ("0", "1", "2")
+          and isinstance(ocadv.get("enable_udp_proxy"), bool), (st, str(ocj)[:160]))
     ocraw = json.dumps(ocj, ensure_ascii=False) if isinstance(ocj, dict) else ""
     check("openclash API never leaks secret or config path", isinstance(ocj, dict) and ocj.get("ok") is True
           and not any(x in ocraw.lower() for x in ("secret", "dashboard_password", "bby.yaml", "/etc/openclash")),
@@ -651,6 +655,21 @@ def main():
           and r.get("ok") is False and r.get("error") == "bad_group"
           and all(g.get("selectable") is True for g in (ocg or [])
                   if g.get("type") in ("Selector", "URLTest", "Fallback")), r)
+    st, advbad = api_post("openclash-advanced", {"proxy_mode": "bogus"}, tok)
+    check("openclash advanced rejects invalid values", st == 200 and isinstance(advbad, dict)
+          and advbad.get("ok") is False and advbad.get("error") == "bad_request", advbad)
+    adv0 = ocadv if isinstance(ocadv, dict) else {}
+    st, advnoop = api_post("openclash-advanced", {
+        "proxy_mode": adv0.get("proxy_mode"), "tun": adv0.get("tun"),
+        "china_ip_route": adv0.get("china_ip_route"),
+        "router_self_proxy": adv0.get("router_self_proxy"),
+        "enable_udp_proxy": adv0.get("enable_udp_proxy"),
+        "disable_udp_quic": adv0.get("disable_udp_quic"),
+        "ipv6_enable": adv0.get("ipv6_enable"),
+    }, tok)
+    check("openclash advanced no-op round-trip", st == 200 and isinstance(advnoop, dict)
+          and advnoop.get("ok") is True and advnoop.get("changed") == 0
+          and advnoop.get("restarting") is False, advnoop)
 
     # ---- 10e. OCSpeed bridge used by the Earth workbench (same entry points as the ocspeed page) ----
     st, osj = api_get("ocspeed", tok)
@@ -665,9 +684,10 @@ def main():
     check("ocspeed-auto round-trips scheduled auto test", st == 200 and isinstance(oaj, dict)
           and oaj.get("ok") is True and oaj.get("enabled") is os_enabled
           and isinstance(oaj.get("interval"), int), (st, str(oaj)[:140]))
-    st, _ohs, _otxt, raw = get("/luci-static/carbon/openclash-earth.js?v=20270101d")
+    st, _ohs, _otxt, raw = get("/luci-static/carbon/openclash-earth.js?v=20270101f")
     check("Earth script wires ocspeed page auto-test bridge", st == 200 and b"ocspeed-auto" in raw
-          and b"schedAuto" in raw and b"ocspeed-run" in raw)
+          and b"schedAuto" in raw and b"ocspeed-run" in raw and b"openclash-advanced" in raw
+          and b"MONO_ALIAS" in raw)
 
     # ---- 11. static assets / symlinks ----
     for name, path in [
@@ -686,15 +706,15 @@ def main():
         ("realtime-embed.js", "/luci-static/carbon/realtime-embed.js?v=20261230c"),
         ("shared resources/cbi.js", "/luci-static/resources/cbi.js"),
         ("shared nradio jquery", "/luci-static/nradio/js/jquery.min.js"),
-        ("openclash-earth.css", "/luci-static/carbon/openclash-earth.css?v=20270101d"),
-        ("openclash-earth.js", "/luci-static/carbon/openclash-earth.js?v=20270101d"),
-        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20270101d"),
-        ("openclash-earth globe", "/luci-static/carbon/openclash-earth/openclash-earth-globe.js?v=20270101d"),
-        ("openclash-earth regions", "/luci-static/carbon/openclash-earth/regions.js?v=20270101d"),
-        ("openclash-earth d3-array", "/luci-static/carbon/openclash-earth/vendor/d3-array.min.js?v=20270101d"),
-        ("openclash-earth d3-geo", "/luci-static/carbon/openclash-earth/vendor/d3-geo.min.js?v=20270101d"),
-        ("openclash-earth topojson", "/luci-static/carbon/openclash-earth/vendor/topojson-client.min.js?v=20270101d"),
-        ("openclash-earth world-110m", "/luci-static/carbon/openclash-earth/world-110m.json?v=20270101d"),
+        ("openclash-earth.css", "/luci-static/carbon/openclash-earth.css?v=20270101f"),
+        ("openclash-earth.js", "/luci-static/carbon/openclash-earth.js?v=20270101f"),
+        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20270101f"),
+        ("openclash-earth globe", "/luci-static/carbon/openclash-earth/openclash-earth-globe.js?v=20270101f"),
+        ("openclash-earth regions", "/luci-static/carbon/openclash-earth/regions.js?v=20270101f"),
+        ("openclash-earth d3-array", "/luci-static/carbon/openclash-earth/vendor/d3-array.min.js?v=20270101f"),
+        ("openclash-earth d3-geo", "/luci-static/carbon/openclash-earth/vendor/d3-geo.min.js?v=20270101f"),
+        ("openclash-earth topojson", "/luci-static/carbon/openclash-earth/vendor/topojson-client.min.js?v=20270101f"),
+        ("openclash-earth world-110m", "/luci-static/carbon/openclash-earth/world-110m.json?v=20270101f"),
         ("istore-carbon.css", "/luci-static/carbon/istore-carbon.css?v=20261231a"),
     ]:
         st, hs, txt, raw = get(path)

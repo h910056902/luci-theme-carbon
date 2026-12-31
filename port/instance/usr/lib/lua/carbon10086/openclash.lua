@@ -359,6 +359,47 @@ local function keys_array(set)
 	return arr
 end
 
+local function uci_cursor()
+	local ok, uci = pcall(require, "luci.model.uci")
+	if ok and type(uci) == "table" and type(uci.cursor) == "function" then
+		local okc, cur = pcall(uci.cursor)
+		if okc and cur then return cur end
+	end
+	return nil
+end
+
+local function oc_bool(option, default)
+	local v = uci_get(option)
+	if v == nil then return default end
+	v = v:lower()
+	return v == "1" or v == "true" or v == "yes" or v == "on"
+end
+
+-- Safe, non-secret OpenClash settings shown on the "Advanced" tab.
+local function adv_status()
+	local en = uci_get("en_mode") or "fake-ip"
+	if not en:match("^fake%-ip") and not en:match("^redir%-host") then en = "fake-ip" end
+	local pm = uci_get("proxy_mode") or "rule"
+	if pm ~= "rule" and pm ~= "global" and pm ~= "direct" then pm = "rule" end
+	local china = uci_get("china_ip_route") or "0"
+	if china ~= "0" and china ~= "1" and china ~= "2" then china = "0" end
+	local is_tun = en:match("%-tun$") ~= nil or en:match("%-mix$") ~= nil
+	local is_mix = en:match("%-mix$") ~= nil
+	return {
+		proxy_mode = pm,
+		en_mode = en,
+		base_mode = en:match("^redir%-host") and "redir-host" or "fake-ip",
+		tun = is_tun,
+		tun_mix = is_mix,
+		stack_type = uci_get("stack_type") or "",
+		china_ip_route = china,
+		router_self_proxy = oc_bool("router_self_proxy", true),
+		enable_udp_proxy = oc_bool("enable_udp_proxy", true),
+		disable_udp_quic = oc_bool("disable_udp_quic", true),
+		ipv6_enable = oc_bool("ipv6_enable", false),
+	}
+end
+
 local function decorate_summary(out)
 	if type(out) ~= "table" then return out end
 	local fav, block = read_marks()
@@ -369,6 +410,7 @@ local function decorate_summary(out)
 			if type(nd) == "table" then nd.ods = ods[name] or J.null end
 		end
 	end
+	out.adv = adv_status()
 	return out
 end
 
@@ -545,6 +587,115 @@ function M.delay(group, name)
 	end
 	invalidate_cache()
 	return { ok = true, delays = delays, testedAt = os.time() }
+end
+
+local ADV_STAMP = "/tmp/carbon10086-oc-adv.stamp"
+local ADV_MODES = { rule = true, global = true, direct = true }
+local ADV_CHINA = { ["0"] = true, ["1"] = true, ["2"] = true }
+local ADV_BOOLS = { "router_self_proxy", "enable_udp_proxy", "disable_udp_quic", "ipv6_enable" }
+
+local function adv_truthy(v)
+	return v == true or v == 1 or v == "1" or v == "true"
+end
+
+local function auto_test_busy()
+	local fs = require "nixio.fs"
+	if fs.access("/tmp/ocspeed/lock") then return true end
+	local raw = U.readfile("/etc/openclash-helper/running")
+	if raw then
+		local ts = tonumber((raw:gsub("%s+", "")))
+		if ts and os.time() - ts <= 900 then return true end
+	end
+	return false
+end
+
+-- POST /carbon-api/openclash-advanced: change a small whitelist of OpenClash
+-- settings. proxy_mode is applied live through the local mihomo API (and
+-- persisted in UCI); TUN / China-IP-route / traffic flags need an OpenClash
+-- restart, which is started in the background (fixed command, no user input).
+function M.advanced(body)
+	if type(body) ~= "table" then return { ok = false, error = "bad_request" } end
+	local cur = uci_cursor()
+	if not cur then return { ok = false, error = "unavailable" } end
+	local before = adv_status()
+	local updates = {}
+	local n = 0
+
+	if body.proxy_mode ~= nil then
+		local v = tostring(body.proxy_mode)
+		if not ADV_MODES[v] then return { ok = false, error = "bad_request" } end
+		if v ~= before.proxy_mode then updates.proxy_mode = v; n = n + 1 end
+	end
+
+	if body.tun ~= nil then
+		local want = adv_truthy(body.tun)
+		local target = want and (before.base_mode .. "-tun") or before.base_mode
+		if target ~= before.en_mode then
+			updates.en_mode = target
+			n = n + 1
+			if want and (before.stack_type == "" or before.stack_type == "mips") then
+				updates.stack_type = "mixed"
+			end
+		end
+	end
+
+	if body.china_ip_route ~= nil then
+		local v = tostring(body.china_ip_route)
+		if not ADV_CHINA[v] then return { ok = false, error = "bad_request" } end
+		if v ~= before.china_ip_route then updates.china_ip_route = v; n = n + 1 end
+	end
+
+	for _, k in ipairs(ADV_BOOLS) do
+		if body[k] ~= nil then
+			local want = adv_truthy(body[k]) and "1" or "0"
+			local has = before[k] and "1" or "0"
+			if want ~= has then updates[k] = want; n = n + 1 end
+		end
+	end
+
+	if n == 0 then
+		return { ok = true, changed = 0, restarting = false, live = false, proxy_mode = before.proxy_mode, adv = before }
+	end
+
+	local need_restart = false
+	for k in pairs(updates) do
+		if k ~= "proxy_mode" then need_restart = true break end
+	end
+
+	if need_restart then
+		if auto_test_busy() then return { ok = false, error = "busy" } end
+		local now = os.time()
+		local last = U.read_num(ADV_STAMP)
+		if last and now - last < 8 then
+			return { ok = false, error = "rate_limited", retry_after = 8 - (now - last) }
+		end
+	end
+
+	for k, v in pairs(updates) do cur:set("openclash", "config", k, v) end
+	local okc = pcall(cur.commit, cur, "openclash")
+	if not okc then return { ok = false, error = "commit_failed" } end
+	invalidate_cache()
+	local after = adv_status()
+
+	if not need_restart then
+		local live = false
+		local cfg = api_config()
+		if cfg and updates.proxy_mode then
+			local r = api_call(cfg, "PATCH", "/configs", { mode = updates.proxy_mode }, 5)
+			if r and (r.status == 204 or r.status == 200) then live = true end
+		end
+		invalidate_cache()
+		return { ok = true, changed = n, restarting = false, live = live, proxy_mode = after.proxy_mode, adv = after }
+	end
+
+	local restarting = false
+	if uci_get("enable") == "1" then
+		U.writefile(ADV_STAMP, tostring(os.time()))
+		os.execute("( /etc/init.d/openclash restart ) >/tmp/carbon10086-oc-adv.log 2>&1 &")
+		restarting = true
+		invalidate_cache()
+	end
+	return { ok = true, changed = n, restarting = restarting, live = false, proxy_mode = after.proxy_mode, adv = after }
 end
 
 local SERVICE_STAMP = "/tmp/carbon10086-oc-svc.stamp"

@@ -56,16 +56,37 @@ Summary of modifications (Carbon 10086 port)
     sweep, sonar rings, marker hit glows and phase colours), and an
     arrival animation when the exit node changes (fly to the new region,
     green ripple, highlighted cards and drawer), all skipped under
-    reduced motion; a sliding node drawer (latency tests, Selector-only switching, read-only
-    favourite/block marks) through a private Lua module that talks to the
-    local mihomo controller (the API secret never reaches the browser), and
-    a second "Streaming unlock" page with per-site reachability tiles,
-    ranked AI latency bars and a full-screen node x service latency matrix
-    built read-only from local ocspeed JSON files. Vendor chrome is hidden
-    only on this instance via a scoped stylesheet (openclash-carbon.css)
-    that also skins remaining OpenClash forms, tables, editor and log
-    pages; the standalone /ocspeed app is untouched and OpenClash's own
-    page files are not modified.
+    reduced motion; a sliding node drawer (latency tests, manual switching in
+    Selector / URLTest / Fallback groups, read-only favourite/block badges
+    where block marks only keep a node out of automatic tests) through a
+    private Lua module that talks to the local mihomo controller (the API
+    secret never reaches the browser), a second "Streaming unlock" page with
+    per-site reachability tiles, ranked AI latency bars and a full-screen
+    node x service latency matrix built read-only from local ocspeed JSON
+    files, and an "Advanced" tab that reads/writes a whitelist of OpenClash
+    settings (proxy mode live, TUN mode, China IP route, router-self/UDP/
+    QUIC/IPv6 flags) and restarts OpenClash in the background when required.
+    Vendor chrome is hidden only on this instance via a scoped stylesheet
+    (openclash-carbon.css) that also skins remaining OpenClash forms, tables,
+    editor and log pages; the standalone /ocspeed app is untouched and
+    OpenClash's own page files are not modified.
+
+Brand icons on the Streaming unlock page
+----------------------------------------
+
+The streaming/AI tiles, AI latency panel headers and matrix column headers
+embed small inline vector brand marks so they render offline. All marks are
+trademarks of their respective owners and are used only to identify the
+corresponding services (no endorsement implied):
+
+  * YouTube, Netflix and Claude icons — "logos" collection by Gil Barbara,
+    obtained via Iconify (https://iconify.design/), CC0 1.0.
+  * Disney+ wordmark — "thesvg-color" collection via Iconify, MIT.
+  * Gemini, ChatGPT, Hulu, Amazon Prime Video, HBO Max, Max, Apple TV, Grok,
+    Microsoft Copilot and Baidu icons — selfh.st/icons
+    (https://selfh.st/icons/) via Iconify, CC BY 4.0.
+  * Bilibili and Perplexity icons — Simple Icons
+    (https://simpleicons.org/), CC0 1.0.
 
 Third-party components bundled for the Earth node picker
 ---------------------------------------------------------
