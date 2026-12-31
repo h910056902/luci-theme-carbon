@@ -611,6 +611,42 @@ def main():
     check("theme settings has customize/manage actions", st == 200 and 'id="cs-dash-open"' in spage and 'id="cs-menu-open"' in spage
           and 'id="cs-names-manage"' in spage and "carbon10086-zh-cn.js" not in spage)
 
+    # ---- 10d. OpenClash Earth node picker ----
+    st, hs, ocpage, raw = get("/cgi-bin/luci/admin/services/openclash", cookie=ck)
+    check("OpenClash page embeds Earth picker script + skin", st == 200 and 'class="oc"' in ocpage
+          and "main-cards-container" in ocpage and "openclash-earth.js?v=20261231d" in ocpage
+          and "openclash-carbon.css?v=20261231c" in ocpage
+          and "stack traceback" not in ocpage.lower(), (st, ocpage[:160]))
+    st, ocj = api_get("openclash", tok)
+    ocg = ocj.get("groups") if isinstance(ocj, dict) else None
+    check("openclash API summary", st == 200 and isinstance(ocj, dict) and ocj.get("ok") is True
+          and ocj.get("running") is True and isinstance(ocg, list) and len(ocg) >= 2
+          and isinstance(ocj.get("nodes"), dict) and len(ocj["nodes"]) >= 1
+          and any(g.get("selectable") is True for g in ocg)
+          and any(g.get("selectable") is False for g in ocg), (st, str(ocj)[:160]))
+    ocraw = json.dumps(ocj, ensure_ascii=False) if isinstance(ocj, dict) else ""
+    check("openclash API never leaks secret or config path", isinstance(ocj, dict) and ocj.get("ok") is True
+          and not any(x in ocraw.lower() for x in ("secret", "dashboard_password", "bby.yaml", "/etc/openclash")),
+          ocraw[:120])
+    st, hs, odeny, raw = get("/cgi-bin/luci/carbon-api/openclash")
+    check("openclash API requires login", st == 403 and "denied" in odeny, st)
+    st, hs, ocsrf, raw = req("POST", "/cgi-bin/luci/carbon-api/openclash-select",
+                             body=json.dumps({"group": "x", "name": "y"}),
+                             headers={"Content-Type": "application/json"}, cookie=ck)
+    check("openclash POST requires CSRF header", st == 403 and "denied" in ocsrf, st)
+    st, r = api_post("openclash-select", {"group": "__no_such_group__", "name": "x"}, tok)
+    check("openclash select validates group", st == 200 and r.get("ok") is False
+          and r.get("error") == "bad_group", r)
+    st, r = api_post("openclash-delay", {"group": "__no_such_group__"}, tok)
+    check("openclash delay validates target", st == 200 and r.get("ok") is False
+          and r.get("error") in ("bad_group", "bad_node"), r)
+    oc_ro = next((g for g in (ocg or []) if g.get("selectable") is False), None)
+    if oc_ro:
+        oc_member = (oc_ro.get("all") or ["x"])[0]
+        st, r = api_post("openclash-select", {"group": oc_ro["name"], "name": oc_member}, tok)
+        check("openclash read-only group refuses switching", st == 200 and r.get("ok") is False
+              and r.get("error") == "readonly_group", r)
+
     # ---- 11. static assets / symlinks ----
     for name, path in [
         ("carbon-luci.js", "/luci-static/carbon/carbon-luci.js"),
@@ -628,6 +664,15 @@ def main():
         ("realtime-embed.js", "/luci-static/carbon/realtime-embed.js?v=20261230c"),
         ("shared resources/cbi.js", "/luci-static/resources/cbi.js"),
         ("shared nradio jquery", "/luci-static/nradio/js/jquery.min.js"),
+        ("openclash-earth.css", "/luci-static/carbon/openclash-earth.css?v=20261231d"),
+        ("openclash-earth.js", "/luci-static/carbon/openclash-earth.js?v=20261231d"),
+        ("openclash-carbon.css", "/luci-static/carbon/openclash-carbon.css?v=20261231c"),
+        ("openclash-earth globe", "/luci-static/carbon/openclash-earth/openclash-earth-globe.js?v=20261231d"),
+        ("openclash-earth regions", "/luci-static/carbon/openclash-earth/regions.js?v=20261231d"),
+        ("openclash-earth d3-array", "/luci-static/carbon/openclash-earth/vendor/d3-array.min.js?v=20261231d"),
+        ("openclash-earth d3-geo", "/luci-static/carbon/openclash-earth/vendor/d3-geo.min.js?v=20261231d"),
+        ("openclash-earth topojson", "/luci-static/carbon/openclash-earth/vendor/topojson-client.min.js?v=20261231d"),
+        ("openclash-earth world-110m", "/luci-static/carbon/openclash-earth/world-110m.json?v=20261231d"),
     ]:
         st, hs, txt, raw = get(path)
         check("static " + name, st == 200 and len(raw) > 100, (st, len(raw)))

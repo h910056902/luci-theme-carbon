@@ -45,6 +45,34 @@ Summary of modifications (Carbon 10086 port)
     route table, firewall page styling, process manager, unified log viewer,
     network diagnostics, Carbon settings (carbon-update), theme switch and
     login card.
+  * Adds an "Earth Node Picker" card to the OpenClash overview page inside
+    the instance: an offline Canvas 2D globe (region clustering, hover,
+    drag/zoom, auto-rotate, light/dark), a searchable/filterable region and
+    node list, latency tests and node switching through a private Lua
+    module that talks to the local mihomo controller (the API secret never
+    reaches the browser). A scoped stylesheet (openclash-carbon.css) applies
+    the same Earth blue/soft-card visual language to OpenClash's overview
+    cards, forms, tables, config editor and log viewer (excluding the
+    standalone /ocspeed app). OpenClash's own page files are not modified.
+
+Third-party components bundled for the Earth node picker
+---------------------------------------------------------
+
+The following unmodified third-party files are redistributed under
+port/instance/www/luci-static/carbon/openclash-earth/ and retain their
+original licenses (copies are stored next to the files):
+
+  * d3-array 3.2.4 — vendor/d3-array.min.js, vendor/d3-array.LICENSE
+    Copyright 2010-2023 Mike Bostock, ISC license.
+  * d3-geo 3.1.1 — vendor/d3-geo.min.js, vendor/d3-geo.LICENSE.txt
+    Copyright 2010-2024 Mike Bostock, ISC license (includes the GeographicLib
+    notice, Copyright 2008-2012 Charles Karney, MIT license).
+  * topojson-client 3.1.0 — vendor/topojson-client.min.js,
+    vendor/topojson-client.LICENSE.txt
+    Copyright 2012-2019 Michael Bostock, ISC license.
+  * world-atlas 110m TopoJSON — world-110m.json (derived from Natural Earth
+    public-domain data; the world-atlas package notice is kept in
+    vendor/world-atlas.LICENSE.txt, Copyright 2013-2019 Michael Bostock, ISC).
 
 OpenWrt / LuCI
 --------------

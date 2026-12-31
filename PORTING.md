@@ -58,7 +58,7 @@ This repository is **not a theme written from scratch**. It is a modified fork o
 | Modified | `README.md`, `README.zh-CN.md` | 4-line fork notice added to each (links to `PORTING*.md`, `NOTICE`, `LICENSE`); rest of the text unchanged |
 | Added (root) | `NOTICE`, `PORTING.zh-CN.md`, `PORTING.md` | License attribution/modification statement and bilingual adaptation guide |
 | Added (`port/`) | `port/*.py` (9 tools), `port/README.md`, `port/.env.example`, `port/.gitignore`, `port/.gitattributes` | Config loader, SSH helper, stock asset sync, tree assembly, preflight, deploy, rollback, audit, end-to-end verify |
-| Added (`port/instance/`) | 68 files | 50 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
+| Added (`port/instance/`) | 82 files | 64 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
 | Untouched | Upstream `LICENSE`, `htdocs/**`, `root/**`, `ucode/**`, `scripts/**`, `tests/**`, `Makefile`, `package.json`, `po/**`, … | `git diff` against upstream `a43fe4d` only shows README / NOTICE / PORTING / port |
 
 **d. What is explicitly NOT upstream Carbon**
@@ -104,8 +104,8 @@ A stock Carbon install replaces the system theme and affects the whole of LuCI. 
 | Module | Path | Description |
 | --- | --- | --- |
 | Private wrapper | `/cgi-bin/luci` (inside the instance) | Private docroot; theme switch (`carbon` ↔ `nradio`); private view overlay; private CBI model overlay; menu tree rewrite; cookie rename; `carbon-api` JSON entry; automatic bytecode/index cache invalidation |
-| Private JSON API | `/cgi-bin/luci/carbon-api/*` | 20 GET + 10 POST endpoints used by the dashboard, logs, realtime pages and settings; session check + `Origin/Referer` CSRF check; see [Appendix](#13-appendix-api-and-tools-reference) |
-| Private Lua modules | `<instance>/usr/lib/lua/carbon10086/*.lua` | `api` `data` `json` `logs` `names` `settings` `topology` `util` `wireless`; `names` and `settings` are ported from upstream rpcd ucode to Lua, the rest are new |
+| Private JSON API | `/cgi-bin/luci/carbon-api/*` | 21 GET + 12 POST endpoints used by the dashboard, logs, realtime pages, settings and the OpenClash Earth picker; session check + `Origin/Referer` CSRF check; see [Appendix](#13-appendix-api-and-tools-reference) |
+| Private Lua modules | `<instance>/usr/lib/lua/carbon10086/*.lua` | `api` `data` `json` `logs` `names` `openclash` `settings` `topology` `util` `wireless`; `names` and `settings` are ported from upstream rpcd ucode to Lua, `openclash` is a local mihomo controller client, the rest are new |
 | Theme shells | `themes/carbon/{header,header_simple,footer,footer_simple}.htm` | Wire upstream `carbon.css` / `carbon.js` / private `carbon-luci.js` / `carbon-10086.css` into Lua LuCI pages |
 | Login page | `view/sysauth.htm` | Carbon login card; in NRadio theme mode the stock login page is used |
 | Dashboard overview | `/admin/status/overview` → `admin_status/index.htm` | Carbon overview: hero, status cards, topology, device list, data from `carbon-api` |
@@ -122,6 +122,7 @@ A stock Carbon install replaces the system theme and affects the whole of LuCI. 
 | Carbon settings | `/admin/system/carbon-update` → `carbon/settings.htm` | UI language, dashboard layout, simple menu, default home, content width, logo upload/reset, version info |
 | Theme switch | `/admin/system/carbon-theme` → `carbon/theme.htm` | Switch this instance between Carbon and stock NRadio (writes `theme.name` in `/etc/config/carbon`) |
 | Crontab | `/admin/system/crontab` | Private localized `admin_system/crontab.lua`; save logic unchanged |
+| OpenClash Earth picker + page skin | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` | Injected card at the top of OpenClash's overview (vendor page files untouched): offline Canvas 2D globe with region clusters, search/filter, latency test and node switching (Selector groups only; URLTest/Fallback are read-only); light/dark, zh/en, desktop/mobile, fullscreen; private Lua client talks to the local mihomo controller, API secret stays on the router; bundled d3-array/d3-geo/topojson-client/Natural Earth data (see `NOTICE`). On non-overview OpenClash subpages the picker becomes a floating launcher; `openclash-carbon.css` (scoped to `admin-services-openclash*` excluding `/ocspeed`) remaps OpenClash + Carbon CBI tokens to the Earth blue/soft-card look for overview cards, forms, tables, config editor and log viewer |
 | System / admin | `/admin/system/system`, `/admin/system/admin`, `/admin/system/flash` | Stock CBI pages; duplicate `reset` / `argon-config` hidden, `admin` injected (password / SSH) and `flash` aliased to `flashops` |
 
 ### 1.4 Isolation principles
@@ -179,7 +180,7 @@ luci-theme-carbon/
 ├── PORTING.md / PORTING.zh-CN.md # this guide (English / Chinese)
 ├── htdocs/ root/ ucode/ ...      # upstream theme sources (follow upstream main)
 └── port/                         # ★ isolated-instance port layer (new in this fork, Apache-2.0)
-    ├── instance/                 # tracked overlay (68 files)
+    ├── instance/                 # tracked overlay (82 files)
     │   ├── www/cgi-bin/luci      # private wrapper (mode 0755)
     │   ├── www/luci-static/carbon/  # private assets + pinned upstream runtime files
     │   └── usr/lib/lua/          # carbon10086 modules, private views, private CBI models
@@ -193,7 +194,7 @@ luci-theme-carbon/
     ├── preflight.py              # upload to /tmp only and run Lua/template/module checks
     ├── deploy_carbon10086.py     # backup + upload + uci section + reload + probe
     ├── rollback_carbon10086.py   # restore uhttpd / carbon from the backup
-    ├── verify_carbon10086.py     # end-to-end verification (179 checks on the reference device)
+    ├── verify_carbon10086.py     # end-to-end verification (196 checks on the reference device)
     └── audit_carbon10086.py      # crawl menu pages and referenced static assets
 ```
 
@@ -223,9 +224,9 @@ luci-theme-carbon/
 
 | Origin | Location | In Git? | Notes |
 | --- | --- | --- | --- |
-| Project code + pinned upstream snapshot | `port/instance/` | Yes | 68 files = 50 project-authored/adapted + 18 upstream runtime files (17 under `www/luci-static/carbon` + `usr/share/carbon/version`) |
+| Project code + pinned upstream snapshot | `port/instance/` | Yes | 82 files = 64 project-authored/adapted + 18 upstream runtime files (17 under `www/luci-static/carbon` + `usr/share/carbon/version`); includes the bundled Earth picker libraries/data under `www/luci-static/carbon/openclash-earth/` (see `NOTICE`) |
 | Unmodified stock firmware assets | `port/shared/` (run `sync_shared.py`) | No | 221 files: `istore-ui` 26, `nradio` 106, `resources` 84, NRadio theme views 4, stock login 1 (stored as `themes/nradio/sysauth.htm`) |
-| Build output | — | — | 289 files uploaded after merge (junk such as `cbi.js.bak` skipped automatically) |
+| Build output | — | — | 302 files uploaded after merge (junk such as `cbi.js.bak` skipped automatically) |
 
 > The instance pins its own upstream snapshot (from `987f016`) because that is the runtime version actually deployed and verified; the repo root follows upstream `main`. To adopt later upstream fixes (e.g. the route filtering fix for `carbon.js` / `topology.js` in `a43fe4d`), copy the changed files from `htdocs/luci-static/carbon/` into `port/instance/www/luci-static/carbon/`, then run `preflight` → `deploy` → `verify`.
 
@@ -304,7 +305,7 @@ Expected final output:
 
 ```
 shared cache: 221 files in port/shared/
-PASS shared assets ready (instance tree: 289 files)
+PASS shared assets ready (instance tree: 302 files)
 ```
 
 Offline alternative from an unpacked firmware / rootfs copy:
@@ -319,7 +320,7 @@ python port/sync_shared.py --from-root /path/to/router-rootfs
 python port/instance_tree.py
 ```
 
-Expect `instance files (overlay + pinned upstream): 68`, `shared files  : 221`, `total files   : 289`, `OK instance tree is complete`. If `port/shared` is incomplete, the output explains which stock assets are missing.
+Expect `instance files (overlay + pinned upstream): 82`, `shared files  : 221`, `total files   : 303`, `OK instance tree is complete`. If `port/shared` is incomplete, the output explains which stock assets are missing.
 
 ### 5.5 Preflight (no runtime changes on the router)
 
@@ -327,11 +328,11 @@ Expect `instance files (overlay + pinned upstream): 68`, `shared files  : 221`, 
 python port/preflight.py
 ```
 
-Builds the exact same tarball as deployment (289 files, ~6.4 MB) in memory, uploads it to `/tmp/c10086pf/` on the router, runs these checks and cleans up:
+Builds the exact same tarball as deployment (302 files, ~6.4 MB) in memory, uploads it to `/tmp/c10086pf/` on the router, runs these checks and cleans up:
 
-- `loadfile` syntax check of all `.lua` files and the CGI wrapper (12 files)
+- `loadfile` syntax check of all `.lua` files and the CGI wrapper (13 files)
 - `luci.template.parser.parse` on every `.htm` template (31 files)
-- `require` of the 9 `carbon10086.*` modules plus JSON encode/decode, device-name validation and language-list self-tests
+- `require` of the 10 `carbon10086.*` modules plus JSON encode/decode, device-name validation and language-list self-tests
 
 Make sure the output contains no `LUA_FAIL`, `TPL FAIL` or `REQUIRE ... false`. Preflight only touches `/tmp`.
 
@@ -344,7 +345,7 @@ python port/deploy_carbon10086.py
 Steps performed:
 
 1. **Backup**: on the first deployment the original `/etc/config/uhttpd` (and `/etc/config/carbon` if it existed) is copied to `/tmp/carbon10086-backup/` on the router; every deploy also stores `uhttpd`, optional `carbon` and `STATE` under local `port/backup/<timestamp>/`.
-2. **Upload and extract**: the merged 289-file tree is uploaded as `/tmp/carbon10086.tar` and extracted into `CARBON_REMOTE_ROOT` (default `/overlay/nradio-apps/openwrt-luci-carbon`). Old private modules/views/static dirs are cleaned first; **`www/luci-static/carbon/custom/logo.*` is never overwritten** (`custom/logo.svg` is excluded while building the tarball).
+2. **Upload and extract**: the merged 302-file tree is uploaded as `/tmp/carbon10086.tar` and extracted into `CARBON_REMOTE_ROOT` (default `/overlay/nradio-apps/openwrt-luci-carbon`). Old private modules/views/static dirs are cleaned first; **`www/luci-static/carbon/custom/logo.*` is never overwritten** (`custom/logo.svg` is excluded while building the tarball).
 3. **Write the uhttpd section**: creates/updates `uhttpd.carbon10086` (`enabled=1`, `listen_http=0.0.0.0:10086`, `home=<instance>/www`, `cgi_prefix=/cgi-bin`, `script_timeout=3600`, …) and commits `uhttpd`; existing sections are untouched.
 4. **Reload and probe**: runs `/etc/init.d/uhttpd reload`, then `wget`s `http://127.0.0.1:<port>/cgi-bin/luci/carbon-api/board` locally and expects an `HTTP/` status line; if reload did not bind the port it automatically tries `restart` and probes again.
 5. Prints `PASS deploy complete` on success.
@@ -361,7 +362,7 @@ python port/verify_carbon10086.py      # end-to-end: login / API / settings / pa
 ```
 
 - On the author's device, `audit_carbon10086.py` reports all 37 visible routes HTTP 200 and `bad assets: 0`.
-- On the author's device, `verify_carbon10086.py` passes 179/179. Note:
+- On the author's device, `verify_carbon10086.py` passes 196/196. Note:
   - It contains assertions specific to the reference device (hostname `nradio.in`, model `HC-WT9500`, LAN IP `192.168.66.1`, several client MACs / hostnames). Adjust them for other devices ([section 8](#8-adapting-to-another-router-or-firmware)).
   - It modifies and restores device names, dashboard/simple-menu layout, default home, content width, logo and language, and performs a Carbon ↔ NRadio theme round-trip. After the run `luci.main.lang` is reset to `auto` (browser language) by the cleanup. To pin Chinese again:
 
@@ -590,10 +591,11 @@ git push origin main
 | Custom device names | `carbon10086/names.lua` | Per-MAC `device` sections in `/etc/config/carbon` |
 | Carbon settings (dashboard / simple menu / language / layout / logo) | `carbon10086/settings.lua` | Writes `/etc/config/carbon`; language writes `luci.main.lang` |
 | Logs | `carbon10086/logs.lua` | `/var/log/*` with rotation fallback and `dmesg` |
+| OpenClash controller client | `carbon10086/openclash.lua` | Reads runtime YAML locally for secret/port, talks only to `127.0.0.1`; normalized summary, group select, manual delay test; secret and config path never leave the router |
 | JSON encode/decode | `carbon10086/json.lua` | Pure Lua (firmware may lack `cjson`) |
 | Helpers / command exec / `instance_root` | `carbon10086/util.lua` | `M.exec` uses `io.popen`; always whitelist arguments |
 | Shared JS / global CSS | `www/luci-static/carbon/carbon-luci.js`, `carbon-10086.css` | Loaded on all Carbon pages via header/footer |
-| Page-specific enhancement | `wireless.{css,js}`, `hosts.{css,js}`, `logview.{css,js}`, `firewall.css`, `procmgr.css`, `realtime-embed.js` | Loaded by the matching private view, scoped to the page/instance |
+| Page-specific enhancement | `wireless.{css,js}`, `hosts.{css,js}`, `logview.{css,js}`, `firewall.css`, `procmgr.css`, `realtime-embed.js`, `openclash-earth.{css,js}` + `openclash-earth/**`, `openclash-carbon.css` | Loaded by the matching private view or route, scoped to the page/instance; Earth picker is injected by `footer.htm` only on `admin/services/openclash` (all subroutes except the `/ocspeed` speed-test app) and bundles its globe libs/world data offline; `openclash-carbon.css` skins OpenClash pages without touching vendor CSS/JS |
 | Templates | `port/instance/usr/lib/lua/luci/view/**` | Overlay private views |
 | Private CBI models | `port/instance/usr/lib/lua/luci/model/cbi/**` | Currently `admin_network/wifi.lua`, `admin_system/crontab.lua` |
 | Extra Chinese strings | `www/luci-static/carbon/i18n/carbon10086-zh-cn.js` | ~100 key/value pairs used by `carbon.js` via `data-t` |
@@ -603,7 +605,7 @@ git push origin main
 
 1. **Static assets** (`.css` / `.js` / `i18n/*.js`): besides redeploying, bump the `?v=` query in the template that references them, or browsers serve stale files. Current references:
    - `themes/carbon/header.htm`: `wireless.css?v=20261231d`, `hosts.css?v=20261231b` (plus Carbon's built-in assets);
-   - `themes/carbon/footer.htm`: `carbon-luci.js?v=20261229e`, `realtime-embed.js?v=20261230c`, `wireless.js?v=20261231f`, `hosts.js?v=20261231b`;
+   - `themes/carbon/footer.htm`: `carbon-luci.js?v=20261229e`, `realtime-embed.js?v=20261230c`, `wireless.js?v=20261231f`, `hosts.js?v=20261231b`, `openclash-carbon.css?v=20261231c`, `openclash-earth.js?v=20261231d` (the Earth loader appends its own `?v=` to CSS/globe/vendor assets);
    - page-level assets are referenced in their private views or `carbon-10086.css`.
 2. **Wrapper** (`www/cgi-bin/luci`) needs no module-cache invalidation, but it is a CGI script and must be mode `0755` (the packager enforces this).
 3. **`carbon10086/*.lua`**: the wrapper clears `/tmp/luci-modulecache/636172626F6E31303038362E*` when the `mtime:size` signature changes. **New modules** must be added to the `names` list at wrapper line 48.
@@ -706,16 +708,16 @@ Always bring final changes back into `port/instance/` and redeploy the complete 
 | Layer | Tool | What it does | Router impact |
 | --- | --- | --- | --- |
 | 1. Local | `instance_tree.py`, `py_compile` | File completeness, overlay precedence, tarball build, script syntax | None |
-| 2. Preflight | `preflight.py` | Uploads to `/tmp/c10086pf`: 12 Lua `loadfile` checks, 31 template `parse` checks, 9 `carbon10086.*` `require`s, JSON/device-name/language self-tests, then cleans up | `/tmp` only |
+| 2. Preflight | `preflight.py` | Uploads to `/tmp/c10086pf`: 13 Lua `loadfile` checks, 31 template `parse` checks, 10 `carbon10086.*` `require`s, JSON/device-name/language self-tests, then cleans up | `/tmp` only |
 | 3. Deploy probe | `deploy_carbon10086.py` | Backup → extract → write `uhttpd.carbon10086` → reload/restart → local `wget` on `/cgi-bin/luci/carbon-api/board` expects `HTTP/` | Updates instance files and uhttpd section |
-| 4. Audit + E2E | `audit_carbon10086.py`, `verify_carbon10086.py` | Crawl all 37 visible routes and referenced assets; 179 behavioural assertions | Audit read-only; verify writes and cleans test data (below) |
+| 4. Audit + E2E | `audit_carbon10086.py`, `verify_carbon10086.py` | Crawl all 37 visible routes and referenced assets; 196 behavioural assertions | Audit read-only; verify writes and cleans test data (below) |
 
-**What `verify_carbon10086.py` covers** (179/179 on the author's HC-WT9500):
+**What `verify_carbon10086.py` covers** (196/196 on the author's HC-WT9500):
 
 - Anonymous access: `/` 302 to overview, anonymous 403 login card, sysauth-only legacy cookie rejected, cross-cookie isolation, wrong password stays on login;
 - Login and shell: cookie renamed to `carbon10086_sysauth` with `Path=/cgi-bin/luci/`, admin-only menu tree, Argon config and duplicate entries hidden, language switch and restore;
-- API: all 20 GET endpoints return 200 with expected structure (`logs` has dedicated source/filter/invalid-source tests), POST CSRF rejection cases, device-name CRUD and validation, dashboard/simple-menu/settings save and reset, language switch, logo upload (unsafe SVG rejected, safe SVG accepted, old extensions removed, size limits) and reset;
-- Page rendering: overview, realtime load/wireless/bandwidth, system/kernel logs, routes, firewall, process manager, wireless config (incl. aliases), hostnames, diagnostics, system settings, Carbon settings, theme switch, login page;
+- API: all 21 GET endpoints return 200 with expected structure (`logs` has dedicated source/filter/invalid-source tests; `openclash` summary checks groups/nodes, no secret/config path leak, login/CSRF enforcement, invalid group/node errors and read-only group protection), POST CSRF rejection cases, device-name CRUD and validation, dashboard/simple-menu/settings save and reset, language switch, logo upload (unsafe SVG rejected, safe SVG accepted, old extensions removed, size limits) and reset;
+- Page rendering: overview, realtime load/wireless/bandwidth, system/kernel logs, routes, firewall, process manager, wireless config (incl. aliases), hostnames, diagnostics, system settings, Carbon settings, theme switch, login page, OpenClash page with embedded Earth picker script, page-skin stylesheet and static assets;
 - Theme and language: Carbon ↔ NRadio round-trip with correct shells/login and restore; zh/en text spot checks;
 - Cleanup: all test device names, layout, simple menu, default home, content width, logo and theme are restored.
 
@@ -810,6 +812,7 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
   - `port/.env` is ignored by `port/.gitignore`;
   - `port/.env.example` uses placeholders only (`192.168.1.1`, `your-router-root-password`, …);
   - all remote interactions use SSH/HTTP credentials from those variables.
+- `openclash.lua` reads the mihomo controller secret/port from the router's runtime YAML (or UCI fallback) **locally** and connects only to `127.0.0.1`; the secret and config path are never included in API responses, logs, docs or the repository. Browser code only calls `carbon-api/openclash*`.
 - `rsh.py` uses paramiko's `AutoAddPolicy` (trust-on-first-use on every connection). Convenient on a LAN, but for stronger protection switch to loading `known_hosts` and verifying host keys.
 - Deploy stores `uhttpd` and `carbon` snapshots in local `port/backup/<timestamp>/` and router `/tmp/carbon10086-backup/`. These configs contain **no password hashes** (LuCI credentials live in `/etc/shadow`, which the scripts never touch). Local `backup/` is git-ignored anyway.
 - Logs, ARP tables and hostnames shown on pages are LAN runtime data and never enter the repository.
@@ -837,7 +840,8 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | --- | --- | --- |
 | Upstream theme (repo root `htdocs/`, `root/`, `ucode/`, …) | `carbon.css`, `carbon.js`, `topology.js`, `brands.js`, `i18n/*`, `root/usr/share/carbon/*`, `ucode/*` | mrjoechen/luci-theme-carbon and contributors, Apache-2.0; brand glyphs in `brands.js` come from Simple Icons (CC0 1.0) |
 | Pinned upstream snapshot inside the instance (18 files) | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`, `usr/share/carbon/version` | Same as above, copied verbatim to pin the verified runtime version |
-| Original project work (most of the 50 overlay files) | `usr/lib/lua/carbon10086/{api,data,json,logs,topology,util,wireless}.lua`, `www/cgi-bin/luci`, `view/carbon/*`, `view/themes/carbon/*`, `view/sysauth.htm`, `view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`, `view/admin_network/{wifi_overview,wifi_status}.htm`, `view/indexer.htm`, `view/nradio_plugin/confirm_submit.htm`, all `carbon/*.css|js` (`firewall.css`, `hosts.*`, `logview.*`, `procmgr.css`, `wireless.*`, `realtime-embed.js`, `carbon-luci.js`, `carbon-10086.css`, `i18n/carbon10086-zh-cn.js`) | This project, Apache-2.0; some views (`load`, `bandwidth`, `wireless`, `iptables`, …) are adapted from OpenWrt LuCI views and retain the original copyright and Apache-2.0 headers |
+| Original project work (most of the 64 overlay files) | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`, `www/cgi-bin/luci`, `view/carbon/*`, `view/themes/carbon/*`, `view/sysauth.htm`, `view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`, `view/admin_network/{wifi_overview,wifi_status}.htm`, `view/indexer.htm`, `view/nradio_plugin/confirm_submit.htm`, all `carbon/*.css|js` (`firewall.css`, `hosts.*`, `logview.*`, `procmgr.css`, `wireless.*`, `realtime-embed.js`, `carbon-luci.js`, `carbon-10086.css`, `openclash-earth.*`, `openclash-carbon.css`, `openclash-earth/{regions.js,openclash-earth-globe.js}`, `i18n/carbon10086-zh-cn.js`) | This project, Apache-2.0; some views (`load`, `bandwidth`, `wireless`, `iptables`, …) are adapted from OpenWrt LuCI views and retain the original copyright and Apache-2.0 headers |
+| Bundled third-party libraries/data (Earth picker) | `carbon/openclash-earth/vendor/{d3-array.min.js,d3-geo.min.js,topojson-client.min.js}` + license files, `carbon/openclash-earth/world-110m.json` + `vendor/world-atlas.LICENSE.txt` | Unmodified third-party files, not Apache-2.0: d3-array/d3-geo/topojson-client under ISC (d3-geo bundle also carries the MIT GeographicLib notice), world-atlas TopoJSON built from public-domain Natural Earth data; details and license copies in `NOTICE` and next to the files |
 | Ported from upstream | `usr/lib/lua/carbon10086/names.lua`, `settings.lua` | Ported from upstream `luci.carbon_names` / `luci.carbon_update` (rpcd ucode), Apache-2.0, attribution in file headers |
 | OpenWrt LuCI derivatives | `view/admin_status/{load,bandwidth,wireless,iptables,index}.htm`, `view/cbi/wireless_modefreq.htm`, `view/admin_network/*`, `view/nradio_plugin/confirm_submit.htm`, … | Original copyright OpenWrt / LuCI authors (`Copyright 2008 Steven Barth`, `Copyright 2008-2015/2010 Jo-Philipp Wich` et al., Apache-2.0) |
 | Modified vendor firmware pages (**not** Apache-2.0-only) | `view/admin_status/kp_procmgr.htm` (istore-ui process page), `view/admin_status/iptables.htm` (one-line stylesheet change), `view/nradio_wifi/{template,wifi_advance,wifi_underline}.htm`, `model/cbi/admin_network/wifi.lua` (stock Wi-Fi model, 4-line WEP slot fix) | Original rights remain with NRadio / iStoreOS firmware and authors; the port's modifications are contributed under Apache-2.0, but these files are not useful without that firmware. See `NOTICE` sections "Firmware-derived files" and "Firmware assets NOT redistributed" |
@@ -861,7 +865,7 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 
 Every endpoint requires a valid `carbon10086_sysauth` session (else 403). GET is side-effect free; POST requires same-origin `Origin` / `Referer` or `X-Requested-With: XMLHttpRequest`, and the body is JSON (except `logo-upload`).
 
-**GET (20)**
+**GET (21)**
 
 | Endpoint | Parameters | Description |
 | --- | --- | --- |
@@ -885,8 +889,9 @@ Every endpoint requires a valid `carbon10086_sysauth` session (else 403). GET is
 | `languages` | — | Available languages and current language |
 | `settings` | — | Carbon settings state (default home, width, dashboard, simple menu, theme, logo) |
 | `logs` | `src=messages\|secure\|cron\|kernel`, `lines=100..2000` | Log lines and metadata; invalid `src` falls back to `messages` |
+| `openclash` | — | Normalized OpenClash/mihomo summary: `{ok, ts, running, mode, groups:[{name,type,now,selectable,all}], nodes:{name:{type,alive,delay,history}}}`; cached briefly; never includes secret/config path |
 
-**POST (10)**
+**POST (12)**
 
 | Endpoint | Body | Description |
 | --- | --- | --- |
@@ -900,6 +905,8 @@ Every endpoint requires a valid `carbon10086_sysauth` session (else 403). GET is
 | `device-name-set` | `{mac, name, type}` | Create/update a custom device name; empty `name` restores automatic naming |
 | `device-names-reset` | `{}` | Clear all custom device names |
 | `settings-set` | `{default_home?: bool, content_width?: "standard"\|"full"}` | Save general settings |
+| `openclash-select` | `{group, name}` | Switch a Selector group to `name` (read-only groups refused with `readonly_group`; validates `bad_group`/`bad_node`); invalidates summary cache |
+| `openclash-delay` | `{group}` or `{group, name}` | Run a single manual latency test (URL `http://www.gstatic.com/generate_204`, 5000 ms timeout) for a group or node; 3 s group / 1 s node rate limit; dead-node 503/408/504 responses return `{ok:true, delays:{}}` |
 
 **Errors**: `{"error":"denied"}` (403), `{"error":"not_found"}` (404), `{"error":"method_not_allowed"}` (405), `{"error":"invalid_json"}` / `{"error":"too_large"}` (400/413), `{"error":"internal"}` (500). Validation failures are HTTP 200 with `{"ok":false,"error":"..."}` (e.g. `logo_unsafe`, `invalid_type`).
 
@@ -914,14 +921,14 @@ Every endpoint requires a valid `carbon10086_sysauth` session (else 403). GET is
 | `port/preflight.py` | Upload merged tree to `/tmp/c10086pf`, run Lua/template/module checks, clean up | — |
 | `port/deploy_carbon10086.py` | Backup, upload/extract, write `uhttpd.carbon10086`, reload, probe | `CARBON_REMOTE_ROOT`, `CARBON_LISTEN_HTTP` |
 | `port/rollback_carbon10086.py` | Restore `uhttpd` / `carbon` from `/tmp/carbon10086-backup` and reload | — |
-| `port/verify_carbon10086.py` | End-to-end regression (179 checks on reference device) | `CARBON_HTTP_HOST`, `CARBON_HTTP_PORT`, `CARBON_LUCI_USER/PASSWORD` |
+| `port/verify_carbon10086.py` | End-to-end regression (196 checks on reference device) | `CARBON_HTTP_HOST`, `CARBON_HTTP_PORT`, `CARBON_LUCI_USER/PASSWORD` |
 | `port/audit_carbon10086.py` | Crawl visible menu pages and referenced assets, report failures/broken links | same as verify |
 
 ### 13.3 One-liner sequence (repo root)
 
 ```bash
 python port/sync_shared.py          # once: sync stock assets (read-only)
-python port/instance_tree.py        # validate 289 files
+python port/instance_tree.py        # validate 302 files
 python port/preflight.py            # /tmp preflight
 python port/deploy_carbon10086.py   # deploy to 10086
 python port/audit_carbon10086.py    # page/asset audit

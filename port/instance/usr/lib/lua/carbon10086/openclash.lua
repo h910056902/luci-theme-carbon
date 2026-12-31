@@ -1,0 +1,467 @@
+-- Read-only summary and guarded controls for the local OpenClash (mihomo) API.
+-- The API secret stays on the router: browsers only talk to this module through
+-- /cgi-bin/luci/carbon-api/openclash* (session + CSRF checks live in api.lua).
+local M = {}
+
+local J = require "carbon10086.json"
+local U = require "carbon10086.util"
+
+local CACHE_FILE = "/tmp/carbon10086-oc-cache"
+local STAMP_GROUP = "/tmp/carbon10086-oc-delay-group.stamp"
+local STAMP_NODE = "/tmp/carbon10086-oc-delay-node.stamp"
+local DELAY_URL = "http://www.gstatic.com/generate_204"
+local DELAY_TIMEOUT_MS = 5000
+
+local GROUP_TYPES = {
+	Selector = true, URLTest = true, Fallback = true,
+	LoadBalance = true, Relay = true, Smart = true,
+}
+local SKIP_LEAF_TYPES = {
+	Direct = true, Reject = true, RejectDrop = true, Compatible = true,
+	Pass = true, Dns = true, PassRule = true,
+}
+
+local function trim(s)
+	return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function urlenc(s)
+	return (tostring(s or ""):gsub("([^A-Za-z0-9%-_%.~])", function(c)
+		return string.format("%%%02X", string.byte(c))
+	end))
+end
+
+local function strip_yaml(v)
+	v = trim(v)
+	if #v >= 2 then
+		local a, b = v:sub(1, 1), v:sub(-1)
+		if (a == '"' and b == '"') or (a == "'" and b == "'") then
+			v = v:sub(2, -2)
+		end
+	end
+	return v
+end
+
+-- UCI lookup with a tiny /etc/config/openclash fallback for contexts where
+-- luci.model.uci is unavailable (e.g. standalone CLI tests).
+local function uci_get(option)
+	local ok, uci = pcall(require, "luci.model.uci")
+	if ok and type(uci) == "table" and type(uci.cursor) == "function" then
+		local okc, cur = pcall(uci.cursor)
+		if okc and cur then
+			local okg, v = pcall(cur.get, cur, "openclash", "config", option)
+			if okg and type(v) == "string" and v ~= "" then return v end
+		end
+	end
+	local text = U.readfile("/etc/config/openclash")
+	if not text then return nil end
+	local in_cfg = false
+	for line in text:gmatch("[^\r\n]+") do
+		if line:match("^%s*config%s+openclash%s+['\"]?config['\"]?") then
+			in_cfg = true
+		elseif line:match("^%s*config%s") then
+			in_cfg = false
+		elseif in_cfg then
+			local k, v = line:match("^%s*option%s+([%w_]+)%s+(.*)$")
+			if k == option and v then
+				v = strip_yaml(v)
+				if v ~= "" then return v end
+			end
+		end
+	end
+	return nil
+end
+
+-- Resolve the running config and the local controller port / bearer secret.
+local function api_config()
+	local cfg_path = uci_get("config_path") or ""
+	local base = cfg_path:match("([^/]+)$")
+	local runtime = base and ("/etc/openclash/" .. base) or nil
+	local yaml = runtime and U.readfile(runtime) or nil
+	if not yaml and cfg_path ~= "" then yaml = U.readfile(cfg_path) end
+	if not yaml then return nil, "no_config" end
+
+	local secret, ctrl = "", nil
+	for line in yaml:gmatch("[^\r\n]+") do
+		if not ctrl then
+			local cv = line:match("^external%-controller:%s*(.-)%s*$")
+			if cv then ctrl = trim(cv) end
+		end
+		if secret == "" then
+			local sv = line:match("^secret:%s*(.-)%s*$")
+			if sv then
+				sv = strip_yaml(sv:gsub("%s+#.*$", ""))
+				if sv ~= "" then secret = sv end
+			end
+		end
+	end
+	if secret == "" then secret = uci_get("dashboard_password") or "" end
+
+	local port = 9090
+	if ctrl then
+		local p = ctrl:match(":(%d+)%s*$")
+		if p then port = tonumber(p) end
+	end
+	return { port = port, secret = secret, config = runtime or cfg_path }
+end
+
+local function send_all(sock, data)
+	local pos, len = 1, #data
+	while pos <= len do
+		local n, err = sock:send(data:sub(pos))
+		if not n then return nil, err or "send" end
+		if n <= 0 then return nil, "send" end
+		pos = pos + n
+	end
+	return true
+end
+
+local function dechunk(body)
+	local out, pos = {}, 1
+	while true do
+		local nl = body:find("\r\n", pos, true)
+		if not nl then break end
+		local size = tonumber((body:sub(pos, nl - 1):gsub(";.*$", "")), 16)
+		if not size or size <= 0 then break end
+		local start = nl + 2
+		out[#out + 1] = body:sub(start, start + size - 1)
+		pos = start + size + 2
+	end
+	return table.concat(out)
+end
+
+-- Minimal HTTP/1.0 client over nixio sockets (localhost only).
+-- This nixio build exposes recv()/setblocking()/gettimeofday()/nanosleep()
+-- instead of receive()/settimeout(), so reads use non-blocking polling with
+-- an explicit deadline.
+local function raw_http(port, secret, method, path, body, timeout)
+	local nixio = require "nixio"
+	local sock = nixio.socket("inet", "stream")
+	if not sock then return nil, "clash_down" end
+	local okc, cok = pcall(sock.connect, sock, "127.0.0.1", port)
+	if not okc or not cok then
+		pcall(sock.close, sock)
+		return nil, "clash_down"
+	end
+
+	local req = {
+		method .. " " .. path .. " HTTP/1.0",
+		"Host: 127.0.0.1:" .. tostring(port),
+		"Accept: application/json",
+		"Connection: close",
+	}
+	if secret ~= "" then req[#req + 1] = "Authorization: Bearer " .. secret end
+	if body then
+		req[#req + 1] = "Content-Type: application/json"
+		req[#req + 1] = "Content-Length: " .. tostring(#body)
+	end
+	local payload = table.concat(req, "\r\n") .. "\r\n\r\n" .. (body or "")
+
+	local sent = send_all(sock, payload)
+	if not sent then
+		pcall(sock.close, sock)
+		return nil, "clash_down"
+	end
+
+	local okb = pcall(sock.setblocking, sock, false)
+	if not okb then
+		pcall(sock.close, sock)
+		return nil, "clash_down"
+	end
+
+	local now_fn = nixio.gettimeofday or os.time
+	local deadline = now_fn() + (timeout or 4)
+	local chunks, total = {}, 0
+	local max = 8 * 1024 * 1024
+	local timed_out = false
+	while total < max do
+		local d, e = sock:recv(16384)
+		if d and #d > 0 then
+			chunks[#chunks + 1] = d
+			total = total + #d
+		elseif e then
+			local retry = (e == 11 or e == 4 or e == "EAGAIN" or e == "EWOULDBLOCK" or e == "EINTR")
+			if not retry then break end
+			if now_fn() >= deadline then
+				timed_out = true
+				break
+			end
+			if type(nixio.nanosleep) == "function" then
+				nixio.nanosleep(0, 5000000)
+			else
+				break
+			end
+		else
+			break
+		end
+	end
+	pcall(sock.close, sock)
+	if timed_out and total == 0 then return nil, "timeout" end
+
+	local raw = table.concat(chunks)
+	local sep = raw:find("\r\n\r\n", 1, true)
+	if not sep then return nil, "bad_response" end
+	local head = raw:sub(1, sep - 1)
+	local resp_body = raw:sub(sep + 4)
+	local status = tonumber(head:match("^HTTP/%d%.%d%s+(%d%d%d)"))
+	if not status then return nil, "bad_response" end
+	if head:lower():find("transfer%-encoding:%s*chunked") then
+		resp_body = dechunk(resp_body)
+	end
+	return { status = status, body = resp_body }
+end
+
+local function api_call(cfg, method, path, body_tbl, timeout)
+	local body = body_tbl and J.encode(body_tbl) or nil
+	local res, err = raw_http(cfg.port, cfg.secret, method, path, body, timeout)
+	if not res then return nil, err or "clash_down" end
+	if res.body and #res.body > 0 then
+		local data = J.decode(res.body)
+		if data ~= nil then res.data = data end
+	end
+	return res
+end
+
+local function valid_text(v, maxlen)
+	if type(v) ~= "string" then return false end
+	if #v < 1 or #v > maxlen then return false end
+	if v:find("%c") then return false end
+	return true
+end
+
+local function invalidate_cache()
+	local fs = require "nixio.fs"
+	if type(fs.unlink) == "function" then pcall(fs.unlink, CACHE_FILE) end
+	if type(fs.remove) == "function" then pcall(fs.remove, CACHE_FILE) end
+end
+
+local function read_cache()
+	local s = U.readfile(CACHE_FILE)
+	if not s then return nil end
+	local ts, body = s:match("^(%d+)\n(.*)$")
+	if not ts or not body then return nil end
+	if os.time() - tonumber(ts) > 5 then return nil end
+	local data = J.decode(body)
+	if type(data) == "table" and data.ok == true then return data end
+	return nil
+end
+
+local function normalize(proxies, mode)
+	local groups, nodes = {}, {}
+	local names = {}
+	for name, p in pairs(proxies) do
+		if type(name) == "string" and type(p) == "table" then names[#names + 1] = name end
+	end
+	table.sort(names)
+
+	for _, name in ipairs(names) do
+		local p = proxies[name]
+		local ptype = type(p.type) == "string" and p.type or ""
+		if GROUP_TYPES[ptype] or type(p.all) == "table" then
+			local all = J.arr({})
+			if type(p.all) == "table" then
+				for _, m in ipairs(p.all) do
+					if type(m) == "string" then all[#all + 1] = m end
+				end
+			end
+			groups[#groups + 1] = {
+				name = name,
+				type = ptype ~= "" and ptype or "Group",
+				now = type(p.now) == "string" and p.now or J.null,
+				selectable = ptype == "Selector",
+				all = all,
+			}
+		elseif not SKIP_LEAF_TYPES[ptype] then
+			local history = J.arr({})
+			local delay = nil
+			local last_ok = nil
+			if type(p.history) == "table" then
+				local start = #p.history - 9
+				if start < 1 then start = 1 end
+				for i = start, #p.history do
+					local e = p.history[i]
+					local d = type(e) == "table" and tonumber(e.delay) or nil
+					if d then
+						d = math.floor(d)
+						history[#history + 1] = d > 0 and d or 0
+						if i == #p.history then
+							last_ok = d > 0 and d or nil
+						end
+					end
+				end
+			end
+			delay = last_ok
+			nodes[name] = {
+				type = ptype,
+				alive = p.alive == true,
+				delay = delay or J.null,
+				history = history,
+			}
+		end
+	end
+	return groups, nodes
+end
+
+function M.summary()
+	local cached = read_cache()
+	if cached then return cached end
+
+	local cfg = api_config()
+	if not cfg then
+		return { ok = false, running = false, error = "no_config", ts = os.time() }
+	end
+	local res, err = api_call(cfg, "GET", "/proxies", nil, 5)
+	if not res then
+		return {
+			ok = false, running = false,
+			error = (err == "timeout" and "timeout" or "clash_down"),
+			ts = os.time(),
+		}
+	end
+	if res.status ~= 200 or type(res.data) ~= "table" or type(res.data.proxies) ~= "table" then
+		return { ok = false, running = true, error = "upstream_error", status = res.status, ts = os.time() }
+	end
+
+	local mode = nil
+	local cres = api_call(cfg, "GET", "/configs", nil, 3)
+	if cres and cres.status == 200 and type(cres.data) == "table" and type(cres.data.mode) == "string" then
+		mode = cres.data.mode
+	end
+
+	local groups, nodes = normalize(res.data.proxies, mode)
+	local out = {
+		ok = true,
+		running = true,
+		ts = os.time(),
+		mode = mode or J.null,
+		groups = groups,
+		nodes = nodes,
+	}
+	local encoded = J.encode(out)
+	if #encoded < 2 * 1024 * 1024 then
+		U.writefile(CACHE_FILE, tostring(out.ts) .. "\n" .. encoded)
+	end
+	return out
+end
+
+function M.select(group, name)
+	if not valid_text(group, 200) or not valid_text(name, 300) then
+		return { ok = false, error = "bad_request" }
+	end
+	local cfg = api_config()
+	if not cfg then return { ok = false, error = "clash_down" } end
+
+	local res, err = api_call(cfg, "GET", "/proxies", nil, 5)
+	if not res then
+		return { ok = false, error = (err == "timeout" and "timeout" or "clash_down") }
+	end
+	local proxies = res.status == 200 and type(res.data) == "table" and res.data.proxies or nil
+	if type(proxies) ~= "table" then return { ok = false, error = "upstream_error" } end
+
+	local target = proxies[group]
+	if type(target) ~= "table" then return { ok = false, error = "bad_group" } end
+	if target.type ~= "Selector" then return { ok = false, error = "readonly_group" } end
+	local member = false
+	if type(target.all) == "table" then
+		for _, m in ipairs(target.all) do
+			if m == name then member = true break end
+		end
+	end
+	if not member then return { ok = false, error = "bad_node" } end
+
+	local put, perr = api_call(cfg, "PUT", "/proxies/" .. urlenc(group), { name = name }, 8)
+	if not put then
+		return { ok = false, error = (perr == "timeout" and "timeout" or "clash_down") }
+	end
+	if put.status ~= 204 and put.status ~= 200 and put.status ~= 201 then
+		return { ok = false, error = "upstream_error", status = put.status }
+	end
+	invalidate_cache()
+	return { ok = true, group = group, now = name }
+end
+
+local function rate_check(stamp, min_interval)
+	local now = os.time()
+	local last = U.read_num(stamp)
+	if last and now - last < min_interval then
+		return false, min_interval - (now - last)
+	end
+	return true
+end
+
+function M.delay(group, name)
+	if not valid_text(group, 200) then return { ok = false, error = "bad_request" } end
+	if name ~= nil and name ~= J.null and name ~= "" then
+		if not valid_text(name, 300) then return { ok = false, error = "bad_request" } end
+	else
+		name = nil
+	end
+
+	local stamp = name and STAMP_NODE or STAMP_GROUP
+	local okrate, retry = rate_check(stamp, name and 1 or 3)
+	if not okrate then
+		return { ok = false, error = "rate_limited", retry_after = retry }
+	end
+
+	local cfg = api_config()
+	if not cfg then return { ok = false, error = "clash_down" } end
+	local res, err = api_call(cfg, "GET", "/proxies", nil, 5)
+	if not res then
+		return { ok = false, error = (err == "timeout" and "timeout" or "clash_down") }
+	end
+	local proxies = res.status == 200 and type(res.data) == "table" and res.data.proxies or nil
+	if type(proxies) ~= "table" then return { ok = false, error = "upstream_error" } end
+
+	local target = proxies[group]
+	if type(target) ~= "table" then return { ok = false, error = "bad_group" } end
+
+	local q = "?url=" .. urlenc(DELAY_URL) .. "&timeout=" .. tostring(DELAY_TIMEOUT_MS)
+	if name then
+		local member = false
+		if type(target.all) == "table" then
+			for _, m in ipairs(target.all) do
+				if m == name then member = true break end
+			end
+		end
+		if not member then return { ok = false, error = "bad_node" } end
+		U.writefile(stamp, tostring(os.time()))
+		local r, e2 = api_call(cfg, "GET", "/proxies/" .. urlenc(name) .. "/delay" .. q, nil, 20)
+		if not r then
+			return { ok = false, error = (e2 == "timeout" and "timeout" or "clash_down") }
+		end
+		if r.status ~= 200 then
+			-- mihomo answers 503/408/504 when a single-node delay probe fails.
+			if r.status == 408 or r.status == 504 or r.status == 503 then
+				invalidate_cache()
+				return { ok = true, delays = J.obj({}), testedAt = os.time() }
+			end
+			return { ok = false, error = "upstream_error", status = r.status }
+		end
+		local d = type(r.data) == "table" and tonumber(r.data.delay) or nil
+		local delays = J.obj({})
+		if d and d > 0 then delays[name] = math.floor(d) end
+		invalidate_cache()
+		return { ok = true, delays = delays, testedAt = os.time() }
+	end
+
+	U.writefile(stamp, tostring(os.time()))
+	local r, e2 = api_call(cfg, "GET", "/group/" .. urlenc(group) .. "/delay" .. q, nil, 25)
+	if not r then
+		return { ok = false, error = (e2 == "timeout" and "timeout" or "clash_down") }
+	end
+	if r.status ~= 200 then
+		if r.status == 408 or r.status == 504 then return { ok = false, error = "timeout" } end
+		return { ok = false, error = "upstream_error", status = r.status }
+	end
+	local delays = J.obj({})
+	if type(r.data) == "table" then
+		for k, v in pairs(r.data) do
+			local d = tonumber(v)
+			if type(k) == "string" and d and d > 0 then delays[k] = math.floor(d) end
+		end
+	end
+	invalidate_cache()
+	return { ok = true, delays = delays, testedAt = os.time() }
+end
+
+return M

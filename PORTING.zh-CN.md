@@ -56,7 +56,7 @@
 | 修改 | `README.md`、`README.zh-CN.md` | 各增加 4 行 Fork 说明（指向 `PORTING*.md`、`NOTICE`、`LICENSE`），其余正文保持上游原样 |
 | 新增（根目录） | `NOTICE`、`PORTING.zh-CN.md`、`PORTING.md` | 许可证署名/修改声明与中英文适配文档 |
 | 新增（`port/`） | `port/*.py`（9 个工具）、`port/README.md`、`port/.env.example`、`port/.gitignore`、`port/.gitattributes` | 配置读取、SSH、同步原厂资源、实例树打包、预检、部署、回滚、审计、端到端验证 |
-| 新增（`port/instance/`） | 68 个文件 | 50 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`） |
+| 新增（`port/instance/`） | 82 个文件 | 64 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`）；含地球选节点功能离线打包的第三方库与地图数据（`www/luci-static/carbon/openclash-earth/`，许可见 `NOTICE`） |
 | 未修改 | 上游 `LICENSE`、`htdocs/**`、`root/**`、`ucode/**`、`scripts/**`、`tests/**`、`Makefile`、`package.json`、`po/**` 等 | 根目录与上游 `a43fe4d` 的 `git diff` 只显示 README / NOTICE / PORTING / port |
 
 **d. 明确不属于上游 Carbon 的部分**
@@ -102,8 +102,8 @@ cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/insta
 | 模块 | 路径 | 说明 |
 | --- | --- | --- |
 | 私有 wrapper | `/cgi-bin/luci`（实例内） | 独立 docroot；主题切换（`carbon`↔`nradio`）；私有视图覆盖；私有 CBI 模型覆盖；菜单树改写；Cookie 改名；`carbon-api` JSON API 入口；字节码缓存与索引缓存自动失效 |
-| 私有 JSON API | `/cgi-bin/luci/carbon-api/*` | 20 个 GET + 10 个 POST 端点，供仪表盘、日志、实时页、设置页调用；校验会话 + `Origin/Referer`；详见[附录](#13-附录api-与工具速查) |
-| 私有 Lua 模块 | `<实例>/usr/lib/lua/carbon10086/*.lua` | `api` `data` `json` `logs` `names` `settings` `topology` `util` `wireless`；其中 `names` / `settings` 由上游 rpcd ucode 移植为 Lua，其余为实例新增 |
+| 私有 JSON API | `/cgi-bin/luci/carbon-api/*` | 21 个 GET + 12 个 POST 端点，供仪表盘、日志、实时页、设置页和 OpenClash 地球选节点调用；校验会话 + `Origin/Referer`；详见[附录](#13-附录api-与工具速查) |
+| 私有 Lua 模块 | `<实例>/usr/lib/lua/carbon10086/*.lua` | `api` `data` `json` `logs` `names` `openclash` `settings` `topology` `util` `wireless`；其中 `names` / `settings` 由上游 rpcd ucode 移植为 Lua，`openclash` 为本地 mihomo 控制器客户端，其余为实例新增 |
 | 主题外壳 | `themes/carbon/{header,header_simple,footer,footer_simple}.htm` | 把上游 Carbon 的 `carbon.css` / `carbon.js` / 私有 `carbon-luci.js` / `carbon-10086.css` 装配到 Lua LuCI 页面 |
 | 登录页 | `view/sysauth.htm` | Carbon 风格登录卡片；NRadio 主题模式下保留原厂登录页 |
 | 仪表盘首页 | `/admin/status/overview` → `admin_status/index.htm` | Carbon 风格总览：Hero、状态卡片、拓扑、设备列表等，数据来自 `carbon-api` |
@@ -120,6 +120,7 @@ cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/insta
 | Carbon 设置 | `/admin/system/carbon-update` → `carbon/settings.htm` | 界面语言、仪表盘布局、精简菜单、默认首页、内容宽度、Logo 上传/重置、版本信息 |
 | 主题切换 | `/admin/system/carbon-theme` → `carbon/theme.htm` | 本实例在 Carbon 与原厂 NRadio 主题间切换（写入 `/etc/config/carbon` 的 `theme.name`） |
 | 计划任务 | `/admin/system/crontab` | 私有本地化 `admin_system/crontab.lua`，保存逻辑与原版一致 |
+| OpenClash 地球选节点 + 页面皮肤 | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` | 在 OpenClash 概览顶部嵌入可折叠卡片（不改原厂页面文件）：离线 Canvas 2D 地球（地区聚合、悬停提示、拖拽/滚轮缩放、自动旋转）、搜索/筛选地区与节点列表、延迟测试与节点切换（仅 Selector 可切换，URLTest/Fallback 只读）；支持浅/深色、中/英、桌面/移动端与全屏；私有 Lua 客户端只连本机 mihomo 控制器，API 密钥不离开路由器；离线内置 d3-array/d3-geo/topojson-client 与 Natural Earth 数据（见 `NOTICE`）。其他 OpenClash 子页面把选节点收为右下角悬浮按钮；`openclash-carbon.css`（作用域限定 `admin-services-openclash*` 且排除 `/ocspeed`）把 OpenClash 与 Carbon CBI 的配色/圆角/阴影统一到地球蓝与柔和卡片风格，覆盖概览卡片、表单、表格、配置编辑器与运行日志 |
 | 系统设置 / 管理 | `/admin/system/system`、`/admin/system/admin`、`/admin/system/flash` | 保留原厂 CBI 页面；隐藏重复的 `reset` / `argon-config`，新增 `admin`（密码/SSH 管理）并把 `flash` 指向 `flashops` |
 
 ### 1.4 与原厂固件的隔离原则
@@ -177,7 +178,7 @@ luci-theme-carbon/
 ├── PORTING.zh-CN.md / PORTING.md # 本指南（中 / 英）
 ├── htdocs/ root/ ucode/ ...      # 上游主题源码（可继续跟进上游更新）
 └── port/                         # ★ 独立实例移植层（本仓库新增，Apache-2.0）
-    ├── instance/                 # 入库存档的叠加层（68 个文件）
+    ├── instance/                 # 入库存档的叠加层（82 个文件）
     │   ├── www/cgi-bin/luci      # 私有 wrapper（可执行 0755）
     │   ├── www/luci-static/carbon/  # 私有静态资源 + 固定版本的上游主题文件
     │   └── usr/lib/lua/          # carbon10086 模块、私有视图、私有 CBI 模型
@@ -191,7 +192,7 @@ luci-theme-carbon/
     ├── preflight.py              # 仅上传到 /tmp 做 Lua / 模板解析预检（不改路由器）
     ├── deploy_carbon10086.py     # 备份 + 上传 + 配置 uhttpd 段 + 重载 + 探活
     ├── rollback_carbon10086.py   # 恢复首次部署前的 uhttpd / carbon 备份
-    ├── verify_carbon10086.py     # 端到端验证（参考设备基线 179 项）
+    ├── verify_carbon10086.py     # 端到端验证（参考设备基线 196 项）
     └── audit_carbon10086.py      # 遍历菜单页面与静态资源，检查报错 / 坏链
 ```
 
@@ -221,9 +222,9 @@ luci-theme-carbon/
 
 | 来源 | 存放位置 | 是否进 Git | 说明 |
 | --- | --- | --- | --- |
-| 项目自研 + 上游固定快照 | `port/instance/` | 是 | 68 个文件 = 50 个项目自研/改写文件 + 18 个上游运行时文件（`www/luci-static/carbon` 下 17 个 + `usr/share/carbon/version`） |
+| 项目自研 + 上游固定快照 | `port/instance/` | 是 | 82 个文件 = 64 个项目自研/改写文件 + 18 个上游运行时文件（`www/luci-static/carbon` 下 17 个 + `usr/share/carbon/version`）；其中包含地球选节点离线打包的第三方库与地图数据（见 `NOTICE`） |
 | 原厂固件未修改资源 | `port/shared/`（先执行 `sync_shared.py`） | 否 | 221 个文件：`istore-ui` 26、`nradio` 106、`resources` 84、NRadio 主题视图 4、原厂登录页 1（存为 `themes/nradio/sysauth.htm`） |
-| 构建输出 | — | — | 合并后共 **289** 个文件上传（自动忽略 `cbi.js.bak` 等垃圾文件） |
+| 构建输出 | — | — | 合并后共 **302** 个文件上传（自动忽略 `cbi.js.bak` 等垃圾文件） |
 
 > 上游主题 `htdocs/luci-static/carbon` 在实例里有一份固定快照（来自 `987f016`），原因是它才是实际部署并验证过的运行时版本；仓库根目录则跟随上游 `main`。如果想把上游后续修复（如 `a43fe4d` 对 `carbon.js` / `topology.js` 的路由过滤修复）也用到实例里，把根目录 `htdocs/luci-static/carbon/` 中更新的文件覆盖到 `port/instance/www/luci-static/carbon/` 后重新 `preflight` → `deploy` → `verify` 即可。
 
@@ -303,7 +304,7 @@ python port/sync_shared.py
 
 ```
 shared cache: 221 files in port/shared/
-PASS shared assets ready (instance tree: 289 files)
+PASS shared assets ready (instance tree: 302 files)
 ```
 
 如果路由器上暂时不在线，也可以从固件解包目录 / rootfs 备份离线复制：
@@ -318,7 +319,7 @@ python port/sync_shared.py --from-root /path/to/router-rootfs
 python port/instance_tree.py
 ```
 
-期望输出 `instance files ...: 68`、`shared files: 221`、`total files: 289`、`OK instance tree is complete`。  
+期望输出 `instance files ...: 82`、`shared files: 221`、`total files: 303`、`OK instance tree is complete`。  
 如果提示缺少 `port/shared` 资源，请回到 5.3。
 
 ### 5.5 预检（不改动路由器运行状态）
@@ -327,11 +328,11 @@ python port/instance_tree.py
 python port/preflight.py
 ```
 
-脚本会在内存中按部署相同的规则打包（289 个文件，约 6.4 MB），上传到路由器 `/tmp/c10086pf/`，做以下检查后清理：
+脚本会在内存中按部署相同的规则打包（302 个文件，约 6.4 MB），上传到路由器 `/tmp/c10086pf/`，做以下检查后清理：
 
-- 所有 `.lua` 文件与 CGI wrapper 的 `loadfile` 语法检查（12 个）
+- 所有 `.lua` 文件与 CGI wrapper 的 `loadfile` 语法检查（13 个）
 - 所有 `.htm` 模板的 `luci.template.parser.parse` 解析检查（31 个）
-- `require` 9 个 `carbon10086.*` 模块，并跑一遍 JSON 编解码、设备名校验、语言列表等自检
+- `require` 10 个 `carbon10086.*` 模块，并跑一遍 JSON 编解码、设备名校验、语言列表等自检
 
 确认输出中没有 `LUA_FAIL` / `TPL FAIL` / `REQUIRE ... false`。预检只写 `/tmp`，不影响正在运行的实例。
 
@@ -344,7 +345,7 @@ python port/deploy_carbon10086.py
 脚本依次执行：
 
 1. **备份**：首次部署时把路由器上原始的 `/etc/config/uhttpd`（以及当时是否存在 `/etc/config/carbon`）备份到路由器 `/tmp/carbon10086-backup/`；每次部署还会在本地 `port/backup/<时间戳>/` 留一份 `uhttpd`、`carbon`（若存在）与 `STATE`。
-2. **上传并解包**：把合并后的 289 个文件打包上传到 `/tmp/carbon10086.tar`，解包到 `CARBON_REMOTE_ROOT`（默认 `/overlay/nradio-apps/openwrt-luci-carbon`）。解包前会清理旧的私有模块/视图/静态目录；**`www/luci-static/carbon/custom/logo.*` 不会被覆盖**（打包时即排除 `custom/logo.svg`）。
+2. **上传并解包**：把合并后的 302 个文件打包上传到 `/tmp/carbon10086.tar`，解包到 `CARBON_REMOTE_ROOT`（默认 `/overlay/nradio-apps/openwrt-luci-carbon`）。解包前会清理旧的私有模块/视图/静态目录；**`www/luci-static/carbon/custom/logo.*` 不会被覆盖**（打包时即排除 `custom/logo.svg`）。
 3. **写入 `uhttpd` 段**：新增/覆盖 `uhttpd.carbon10086`（`enabled=1`、`listen_http=0.0.0.0:10086`、`home=<实例>/www`、`cgi_prefix=/cgi-bin`、`script_timeout=3600` 等），`uci commit uhttpd`；不改任何已有段。
 4. **重载并探活**：`/etc/init.d/uhttpd reload`，在路由器本机 `wget` 请求 `http://127.0.0.1:<端口>/cgi-bin/luci/carbon-api/board`，确认出现 `HTTP/`；如果 reload 未绑定端口则自动 `restart` 再探测。
 5. 打印 `PASS deploy complete` 即成功。
@@ -361,7 +362,7 @@ python port/verify_carbon10086.py      # 端到端：登录 / API / 设置 / 各
 ```
 
 - `audit_carbon10086.py` 在作者设备上输出 37 条路由全部 200、`bad assets: 0`。
-- `verify_carbon10086.py` 在作者设备上 179/179 PASS。注意：
+- `verify_carbon10086.py` 在作者设备上 196/196 PASS。注意：
   - 它包含针对作者参考设备的断言（主机名 `nradio.in`、型号 `HC-WT9500`、LAN IP `192.168.66.1`、若干客户端 MAC / 主机名等），换设备需要按[第 8 节](#8-适配到其他路由器或固件)修改；
   - 它会通过 API 修改并清理设备名、仪表盘布局、精简菜单、默认首页、内容宽度、Logo、语言，并做一次 Carbon↔NRadio 主题切换与恢复；运行后 `luci.main.lang` 会被清理逻辑置为 `auto`（跟随浏览器语言）。如果希望固定中文，请在运行后执行：
 
@@ -591,10 +592,11 @@ git push origin main
 | 设备自定义名称 | `carbon10086/names.lua` | 按 MAC 写入 `/etc/config/carbon` 的 `device` 段 |
 | Carbon 设置（仪表盘 / 精简菜单 / 语言 / 布局 / Logo） | `carbon10086/settings.lua` | 写入 `/etc/config/carbon`，语言写 `luci.main.lang` |
 | 日志读取 | `carbon10086/logs.lua` | 读 `/var/log/*` 轮转文件与 `dmesg` |
+| OpenClash 控制器客户端 | `carbon10086/openclash.lua` | 在本机读取运行时 YAML 的 secret/端口，只连 `127.0.0.1`；提供节点摘要、分组切换、手动延迟测试；密钥与配置路径不离开路由器 |
 | JSON 编解码 | `carbon10086/json.lua` | 纯 Lua 实现，避免固件缺 `cjson` |
 | 工具函数 / 命令执行 / instance_root | `carbon10086/util.lua` | `M.exec` 用 `io.popen`，调用前必须做参数白名单 |
 | 公共 JS / 全局样式 | `www/luci-static/carbon/carbon-luci.js`、`carbon-10086.css` | 所有 Carbon 页面都会加载（由 header/footer 引入） |
-| 各页面增强 | `wireless.{css,js}`、`hosts.{css,js}`、`logview.{css,js}`、`firewall.css`、`procmgr.css`、`realtime-embed.js` | 由对应私有视图按需引入，默认**只作用于本页/本实例** |
+| 各页面增强 | `wireless.{css,js}`、`hosts.{css,js}`、`logview.{css,js}`、`firewall.css`、`procmgr.css`、`realtime-embed.js`、`openclash-earth.{css,js}` + `openclash-earth/**`、`openclash-carbon.css` | 由对应私有视图或路由按需引入，默认**只作用于本页/本实例**；地球选节点仅由 `footer.htm` 在 `admin/services/openclash` 路由（除 `/ocspeed` 测速应用外的全部子页）加载，地球库与地图数据全部离线内置；`openclash-carbon.css` 为 OpenClash 页面换肤，不改动原厂 CSS/JS |
 | 页面模板 | `port/instance/usr/lib/lua/luci/view/**` | 私有视图覆盖共享视图 |
 | 私有 CBI 模型 | `port/instance/usr/lib/lua/luci/model/cbi/**` | 目前仅 `admin_network/wifi.lua`、`admin_system/crontab.lua` |
 | 中文补充文案 | `www/luci-static/carbon/i18n/carbon10086-zh-cn.js` | 约 100 条键值对，配合 `carbon.js` 的 `data-t` 机制 |
@@ -604,7 +606,7 @@ git push origin main
 
 1. 修改**静态资源**（`.css` / `.js` / `i18n/*.js`）后，除了重新部署，还要提高模板里引用处的 `?v=` 版本号，否则浏览器会拿旧缓存。当前引用点：
    - `themes/carbon/header.htm`：`wireless.css?v=20261231d`、`hosts.css?v=20261231b`（以及 Carbon 内建资源）；
-   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`；
+   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231c`、`openclash-earth.js?v=20261231d`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；
    - 其他页面级资源在各自私有视图或 `carbon-10086.css` 中引用。
 2. 修改 **wrapper 自身**（`www/cgi-bin/luci`）不需要清模块缓存，但它是 CGI 脚本，权限必须是 `0755`（打包脚本会统一设置）。
 3. 修改 `carbon10086/*.lua`：wrapper 通过文件 `mtime:size` 签名自动清理 `/tmp/luci-modulecache/636172626F6E31303038362E*`。**新增模块**要加入 wrapper 第 48 行的 `names` 列表；仅靠 `require` 不会自动触发清理。
@@ -714,16 +716,16 @@ python port/verify_carbon10086.py
 | 层级 | 工具 | 做什么 | 对路由器的影响 |
 | --- | --- | --- | --- |
 | 1. 本地 | `instance_tree.py`、`py_compile` | 文件齐全性、叠加层覆盖顺序、tar 打包、脚本语法 | 无 |
-| 2. 预检 | `preflight.py` | 上传到 `/tmp/c10086pf`：12 个 Lua `loadfile`、31 个模板 `luci.template.parser.parse`、9 个 `carbon10086.*` `require`、JSON/设备名/语言自检，结束后清理 | 仅 `/tmp`，不动运行实例 |
+| 2. 预检 | `preflight.py` | 上传到 `/tmp/c10086pf`：13 个 Lua `loadfile`、31 个模板 `luci.template.parser.parse`、10 个 `carbon10086.*` `require`、JSON/设备名/语言自检，结束后清理 | 仅 `/tmp`，不动运行实例 |
 | 3. 部署探活 | `deploy_carbon10086.py` | 备份 → 解包 → 写 `uhttpd.carbon10086` → reload/restart → 本机 `wget` `/cgi-bin/luci/carbon-api/board` 出现 `HTTP/` | 更新实例文件与 uhttpd 段 |
-| 4. 审计 + 端到端 | `audit_carbon10086.py`、`verify_carbon10086.py` | 遍历 37 条可见路由与页面引用的静态资源；执行 179 项行为断言 | 只读审计；verify 会写入并清理测试数据（见下） |
+| 4. 审计 + 端到端 | `audit_carbon10086.py`、`verify_carbon10086.py` | 遍历 37 条可见路由与页面引用的静态资源；执行 196 项行为断言 | 只读审计；verify 会写入并清理测试数据（见下） |
 
-**`verify_carbon10086.py` 覆盖范围**（作者 HC-WT9500 基线 179 项全过）：
+**`verify_carbon10086.py` 覆盖范围**（作者 HC-WT9500 基线 196 项全过）：
 
 - 匿名访问：`/` 302 到总览、未登录 403 登录卡、sysauth-only 旧 Cookie 不被接受、跨 Cookie 隔离、错误密码留在登录页；
 - 登录与外壳：Cookie 改名 `carbon10086_sysauth`、`Path=/cgi-bin/luci/`、菜单树只含 `admin`、Argon 配置/重复菜单隐藏、语言切换与恢复；
-- API：20 个 GET 端点均 200 且校验返回结构（`logs` 另做来源/过滤/非法来源专项）、POST CSRF 三种拒绝场景、设备名增删改与校验、仪表盘/精简菜单/设置写入与重置、语言切换、Logo 上传（危险 SVG 拒绝、安全 SVG 接受、旧扩展名清理、大小限制）与重置；
-- 页面渲染：总览、实时负载/无线/带宽、系统/内核日志、路由表、防火墙、进程管理、无线配置（含别名）、主机名、诊断、系统设置、Carbon 设置、主题切换、登录页；
+- API：21 个 GET 端点均 200 且校验返回结构（`logs` 另做来源/过滤/非法来源专项；`openclash` 校验分组/节点摘要、不泄露密钥/配置路径、需登录与 CSRF、非法分组/节点报错及只读分组拒绝切换）、POST CSRF 三种拒绝场景、设备名增删改与校验、仪表盘/精简菜单/设置写入与重置、语言切换、Logo 上传（危险 SVG 拒绝、安全 SVG 接受、旧扩展名清理、大小限制）与重置；
+- 页面渲染：总览、实时负载/无线/带宽、系统/内核日志、路由表、防火墙、进程管理、无线配置（含别名）、主机名、诊断、系统设置、Carbon 设置、主题切换、登录页、内嵌地球选节点脚本、换肤样式表与静态资源的 OpenClash 页面；
 - 主题与语言：Carbon ↔ NRadio 切换后外壳与登录页正确、恢复 Carbon；中英文页面文案抽查；
 - 清理：测试用的设备名、布局、精简菜单、默认首页、内容宽度、Logo、主题均恢复原值。
 
@@ -820,13 +822,14 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
   - `port/.env` 被 `port/.gitignore` 忽略；
   - 模板 `port/.env.example` 只使用占位符（如 `192.168.1.1`、`your-router-root-password`）；
   - `Sync/build/preflight/deploy/verify/audit` 的远程交互仅依赖 SSH / HTTP 账号密码。
+- `openclash.lua` 在路由器本机读取 mihomo 运行时 YAML（或 UCI 回退）里的控制器密钥与端口，只连接 `127.0.0.1`；密钥与配置路径不会出现在任何 API 响应、日志、文档或仓库中，浏览器只调用 `carbon-api/openclash*`。
 - `rsh.py` 使用 paramiko 的 `AutoAddPolicy`（首次连接自动信任主机密钥），内网实验环境方便，但如果你需要防范同网段中间人，请改为加载 `known_hosts` 并校验主机指纹。
 - 部署脚本会在本地 `port/backup/<时间戳>/` 与路由器 `/tmp/carbon10086-backup/` 保存 `uhttpd` 与 `carbon` 配置。这两份配置**不含密码哈希**（LuCI 密码在 `/etc/shadow`，本脚本不读不写）；本地 `backup/` 仍已加入 `.gitignore`，不要手工提交。
 - 日志、ARP 表、主机名等页面展示的属于局域网运行数据，不进入仓库。
 
 ### 11.6 已知安全边界
 
-- 本方案没有对 `carbon10086.api` 做速率限制；局域网内拥有有效 root 会话的用户可无限调用（与 LuCI 本身权限模型一致）。
+- 本方案没有对 `carbon10086.api` 做全局限速；局域网内拥有有效 root 会话的用户可无限调用（与 LuCI 本身权限模型一致）。OpenClash 延迟测试仅支持手动触发，服务端对整组测试限制 3 秒一次、单节点 1 秒一次；所有修改类 POST 仍要求有效的 root 会话与同源 CSRF 头。
 - 不改变系统 `dropbear` / 防火墙已有规则；`/admin/system/admin` 页面本身是原厂 CBI 管理页面，密码修改等能力由固件原逻辑决定。
 - `verify_carbon10086.py` 使用 HTTP Basic 之外的普通表单登录，测试凭据来自 `port/.env`，不会写进日志或仓库。
 
@@ -847,7 +850,8 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | --- | --- | --- |
 | 上游主题（仓库根目录 `htdocs/`、`root/`、`ucode/` 等） | `carbon.css`、`carbon.js`、`topology.js`、`brands.js`、`i18n/*`、`root/usr/share/carbon/*`、`ucode/*` | 上游 mrjoechen/luci-theme-carbon 及贡献者，Apache-2.0；`brands.js` 的品牌图形来自 Simple Icons（CC0 1.0） |
 | 实例内固定的上游快照（18 个文件） | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`、`usr/share/carbon/version` | 同上，原样复制未修改，仅用于固定已验证的运行时版本 |
-| 本项目原创（50 个文件中的大部分） | `usr/lib/lua/carbon10086/{api,data,json,logs,topology,util,wireless}.lua`、`www/cgi-bin/luci`、`view/carbon/*`、`view/themes/carbon/*`、`view/sysauth.htm`、`view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`、`view/admin_network/{wifi_overview,wifi_status}.htm`、`view/indexer.htm`、`view/nradio_plugin/confirm_submit.htm`、全部 `carbon/*.css|js`（`firewall.css`、`hosts.*`、`logview.*`、`procmgr.css`、`wireless.*`、`realtime-embed.js`、`carbon-luci.js`、`carbon-10086.css`、`i18n/carbon10086-zh-cn.js`） | 本项目，Apache-2.0；其中 `load` / `bandwidth` / `wireless` / `iptables` 等部分页面基于 OpenWrt LuCI 原视图改写，文件头保留了原版权与 Apache-2.0 声明 |
+| 本项目原创（64 个文件中的大部分） | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`、`www/cgi-bin/luci`、`view/carbon/*`、`view/themes/carbon/*`、`view/sysauth.htm`、`view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`、`view/admin_network/{wifi_overview,wifi_status}.htm`、`view/indexer.htm`、`view/nradio_plugin/confirm_submit.htm`、全部 `carbon/*.css|js`（`firewall.css`、`hosts.*`、`logview.*`、`procmgr.css`、`wireless.*`、`realtime-embed.js`、`carbon-luci.js`、`carbon-10086.css`、`openclash-earth.*`、`openclash-carbon.css`、`openclash-earth/{regions.js,openclash-earth-globe.js}`、`i18n/carbon10086-zh-cn.js`） | 本项目，Apache-2.0；其中 `load` / `bandwidth` / `wireless` / `iptables` 等部分页面基于 OpenWrt LuCI 原视图改写，文件头保留了原版权与 Apache-2.0 声明 |
+| 离线内置的第三方库/数据（地球选节点） | `carbon/openclash-earth/vendor/{d3-array.min.js,d3-geo.min.js,topojson-client.min.js}` + 许可文件、`carbon/openclash-earth/world-110m.json` + `vendor/world-atlas.LICENSE.txt` | 未修改的第三方文件，不属于 Apache-2.0：d3-array / d3-geo / topojson-client 为 ISC 许可（d3-geo 打包内含 MIT 的 GeographicLib 声明），world-atlas TopoJSON 源自公有领域 Natural Earth 数据；详见 `NOTICE` 与各文件旁的许可副本 |
 | 由上游移植 | `usr/lib/lua/carbon10086/names.lua`、`settings.lua` | 分别移植自上游 `luci.carbon_names` / `luci.carbon_update`（rpcd ucode），Apache-2.0，文件头已注明来源 |
 | OpenWrt LuCI 衍生 | `view/admin_status/{load,bandwidth,wireless,iptables,index}.htm`、`view/cbi/wireless_modefreq.htm`、`view/admin_network/*`、`view/nradio_plugin/confirm_submit.htm` 等 | 原版权归 OpenWrt / LuCI 作者（文件头保留 `Copyright 2008 Steven Barth`、`Copyright 2008-2015 Jo-Philipp Wich`、`Copyright 2010 Jo-Philipp Wich` 等 Apache-2.0 声明） |
 | 固件厂商页面改写（**非** Apache-2.0 独有） | `view/admin_status/kp_procmgr.htm`（istore-ui 进程管理页）、`view/admin_status/iptables.htm`（仅 1 行样式引用改动）、`view/nradio_wifi/{template,wifi_advance,wifi_underline}.htm`、`model/cbi/admin_network/wifi.lua`（原厂 Wi-Fi 模型，仅 4 行 WEP 槽位修复） | 原权利归 NRadio / iStoreOS 固件及其作者；本项目仅做兼容/样式适配，改动部分同样以 Apache-2.0 贡献，但这些文件离开该固件无独立用途。详见 `NOTICE` 的 “Firmware-derived files” 与 “Firmware assets NOT redistributed” |
@@ -873,7 +877,7 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 
 所有端点要求有效的 `carbon10086_sysauth` 会话（否则 403）。GET 无副作用；POST 需同源 `Origin` / `Referer` 或 `X-Requested-With: XMLHttpRequest`，请求体为 JSON（`logo-upload` 除外，见下）。
 
-**GET（20 个）**
+**GET（21 个）**
 
 | 端点 | 参数 | 说明 |
 | --- | --- | --- |
@@ -897,8 +901,9 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | `languages` | — | 可用语言、当前语言 |
 | `settings` | — | Carbon 设置状态（默认首页、宽度、仪表盘、精简菜单、主题、Logo） |
 | `logs` | `src=messages\|secure\|cron\|kernel`、`lines=100..2000` | 日志行与元信息；`src` 非法回退 `messages` |
+| `openclash` | — | 归一化的 OpenClash/mihomo 摘要：`{ok, ts, running, mode, groups:[{name,type,now,selectable,all}], nodes:{name:{type,alive,delay,history}}}`；短时缓存；不包含密钥/配置路径 |
 
-**POST（10 个）**
+**POST（12 个）**
 
 | 端点 | 请求体 | 说明 |
 | --- | --- | --- |
@@ -912,6 +917,8 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | `device-name-set` | `{mac, name, type}` | 新增/修改设备自定义名称；`name` 为空表示恢复自动 |
 | `device-names-reset` | `{}` | 清空所有自定义设备名 |
 | `settings-set` | `{default_home?: bool, content_width?: "standard"\|"full"}` | 保存常规设置 |
+| `openclash-select` | `{group, name}` | 将 Selector 分组切换到 `name`（只读分组返回 `readonly_group`，并校验 `bad_group`/`bad_node`）；使摘要缓存失效 |
+| `openclash-delay` | `{group}` 或 `{group, name}` | 手动测一次延迟（URL `http://www.gstatic.com/generate_204`，超时 5000 ms），支持整组或单节点；分组 3 秒 / 节点 1 秒限频；节点不可用时上游返回 503/408/504，此处归一化为 `{ok:true, delays:{}}` |
 
 **错误格式**：`{"error":"denied"}`（403）、`{"error":"not_found"}`（404）、`{"error":"method_not_allowed"}`（405）、`{"error":"invalid_json"}` / `{"error":"too_large"}`（400/413）、`{"error":"internal"}`（500）。业务校验错误以 HTTP 200 + `{"ok":false,"error":"..."}` 返回（如 `logo_unsafe`、`invalid_type`）。
 
@@ -926,14 +933,14 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | `port/preflight.py` | 上传合并树到 `/tmp/c10086pf` 做 Lua / 模板 / 模块预检并清理 | 无 |
 | `port/deploy_carbon10086.py` | 备份、上传解包、写入 `uhttpd.carbon10086`、重载、探活 | `CARBON_REMOTE_ROOT`、`CARBON_LISTEN_HTTP` |
 | `port/rollback_carbon10086.py` | 从 `/tmp/carbon10086-backup` 恢复 `uhttpd` / `carbon` 并重载 | 无 |
-| `port/verify_carbon10086.py` | 端到端回归（参考设备 179 项） | `CARBON_HTTP_HOST`、`CARBON_HTTP_PORT`、`CARBON_LUCI_USER/PASSWORD` |
+| `port/verify_carbon10086.py` | 端到端回归（参考设备 196 项） | `CARBON_HTTP_HOST`、`CARBON_HTTP_PORT`、`CARBON_LUCI_USER/PASSWORD` |
 | `port/audit_carbon10086.py` | 遍历可见菜单页面与页面引用的静态资源，统计失败 / 坏链 | 同上 |
 
 ### 13.3 一键命令（仓库根目录）
 
 ```bash
 python port/sync_shared.py          # 首次：同步原厂资源（只读）
-python port/instance_tree.py        # 校验 289 文件完整
+python port/instance_tree.py        # 校验 302 文件完整
 python port/preflight.py            # /tmp 预检
 python port/deploy_carbon10086.py   # 部署到 10086
 python port/audit_carbon10086.py    # 页面 / 资源巡检

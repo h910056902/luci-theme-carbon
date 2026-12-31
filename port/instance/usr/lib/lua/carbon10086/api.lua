@@ -97,7 +97,8 @@ local function init_modules()
 		require("carbon10086.wireless"),
 		require("carbon10086.topology"),
 		require("carbon10086.names"),
-		require("carbon10086.settings")
+		require("carbon10086.settings"),
+		require("carbon10086.openclash")
 end
 
 function M.handle(sub, method)
@@ -108,7 +109,7 @@ function M.handle(sub, method)
 		return json_reply(403, { error = "denied" })
 	end
 
-	local D, W, T, N, S = init_modules()
+	local D, W, T, N, S, O = init_modules()
 
 	if method == "POST" then
 		if not check_post_header() then
@@ -144,6 +145,8 @@ function M.handle(sub, method)
 			["device-names-reset"] = function() return N.reset_devices() end,
 			["settings-set"] = function() return S.set_settings(body) end,
 			["logo-reset"] = function() return S.reset_logo() end,
+			["openclash-select"] = function() return O.select(body.group, body.name) end,
+			["openclash-delay"] = function() return O.delay(body.group, body.name) end,
 		}
 		local handler = handlers[sub]
 		if not handler then return json_reply(404, { error = "not_found" }) end
@@ -176,6 +179,7 @@ function M.handle(sub, method)
 			["languages"] = function() return S.languages() end,
 			["settings"] = function() return S.status() end,
 			["logs"] = function() return require("carbon10086.logs").get(q) end,
+			["openclash"] = function() return O.summary() end,
 		}
 		local handler = handlers[sub]
 		if not handler then return json_reply(404, { error = "not_found" }) end

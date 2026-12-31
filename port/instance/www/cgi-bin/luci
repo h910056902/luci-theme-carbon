@@ -45,7 +45,7 @@ do
 	local ok_n, fs = pcall(require, "nixio.fs")
 	if ok_n and fs then
 		local dir = private_luadir .. "/carbon10086"
-		local names = { "api.lua", "data.lua", "json.lua", "logs.lua", "names.lua", "settings.lua", "topology.lua", "util.lua", "wireless.lua" }
+		local names = { "api.lua", "data.lua", "json.lua", "logs.lua", "names.lua", "openclash.lua", "settings.lua", "topology.lua", "util.lua", "wireless.lua" }
 		local sig = {}
 		for _, n in ipairs(names) do
 			local st = fs.stat(dir .. "/" .. n)

@@ -1,0 +1,1356 @@
+/* Carbon 10086 — OpenClash "Earth" visual skin (light + dark).
+   Scoped to OpenClash pages; ocspeed keeps its own dark app untouched.
+   Layered over vendor CSS + Carbon CBI styles without editing vendor files. */
+
+/* ---------- Shared tokens ---------- */
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) {
+	--ocb-bg: #ffffff;
+	--ocb-bg-soft: #f4f5f8;
+	--ocb-bg-soft-2: #eceef2;
+	--ocb-bg-hover: #eef1f6;
+	--ocb-text: #1d1d1f;
+	--ocb-muted: #6e6e73;
+	--ocb-border: rgba(15, 23, 42, 0.09);
+	--ocb-border-strong: rgba(15, 23, 42, 0.14);
+	--ocb-accent: #0a84ff;
+	--ocb-accent-2: #5e5ce6;
+	--ocb-accent-strong: #0071e3;
+	--ocb-accent-soft: rgba(10, 132, 255, 0.11);
+	--ocb-accent-focus: rgba(10, 132, 255, 0.26);
+	--ocb-accent-glow: rgba(10, 132, 255, 0.24);
+	--ocb-on-accent: #ffffff;
+	--ocb-ok: #1f8a3b;
+	--ocb-warn: #b25e00;
+	--ocb-bad: #d70015;
+	--ocb-ok-soft: rgba(31, 138, 59, 0.12);
+	--ocb-warn-soft: rgba(178, 94, 0, 0.13);
+	--ocb-bad-soft: rgba(215, 0, 21, 0.11);
+	--ocb-switch-off: #e2e5ea;
+	--ocb-switch-knob: #ffffff;
+	--ocb-overlay: rgba(15, 23, 42, 0.38);
+	--ocb-shadow: 0 12px 34px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+	--ocb-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+	--ocb-shadow-md: 0 8px 22px rgba(15, 23, 42, 0.10);
+	--ocb-shadow-pop: 0 14px 40px rgba(15, 23, 42, 0.18);
+	--ocb-radius: 18px;
+	--ocb-radius-md: 14px;
+	--ocb-radius-sm: 10px;
+	--ocb-font: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	--ocb-mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) {
+	--ocb-bg: #15151a;
+	--ocb-bg-soft: #1e1e25;
+	--ocb-bg-soft-2: #26262f;
+	--ocb-bg-hover: #24242d;
+	--ocb-text: #f5f5f7;
+	--ocb-muted: #a1a1aa;
+	--ocb-border: rgba(255, 255, 255, 0.09);
+	--ocb-border-strong: rgba(255, 255, 255, 0.16);
+	--ocb-accent: #4da3ff;
+	--ocb-accent-2: #7d7aff;
+	--ocb-accent-strong: #6cb4ff;
+	--ocb-accent-soft: rgba(77, 163, 255, 0.16);
+	--ocb-accent-focus: rgba(77, 163, 255, 0.32);
+	--ocb-accent-glow: rgba(77, 163, 255, 0.20);
+	--ocb-on-accent: #06121f;
+	--ocb-ok: #32d567;
+	--ocb-warn: #ffb020;
+	--ocb-bad: #ff6961;
+	--ocb-ok-soft: rgba(50, 213, 103, 0.14);
+	--ocb-warn-soft: rgba(255, 176, 32, 0.15);
+	--ocb-bad-soft: rgba(255, 105, 97, 0.15);
+	--ocb-switch-off: #3a3a44;
+	--ocb-switch-knob: #f5f5f7;
+	--ocb-overlay: rgba(0, 0, 0, 0.58);
+	--ocb-shadow: 0 18px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+	--ocb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+	--ocb-shadow-md: 0 10px 26px rgba(0, 0, 0, 0.42);
+	--ocb-shadow-pop: 0 18px 50px rgba(0, 0, 0, 0.6);
+}
+
+/* ---------- Carbon CBI tokens inside OpenClash (tabs, buttons, inputs, tables) ---------- */
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent {
+	--cb-accent: var(--ocb-accent);
+	--cb-accent-strong: var(--ocb-accent-strong);
+	--cb-accent-t: var(--ocb-accent-soft);
+	--cb-focus: var(--ocb-accent-focus);
+	--cb-hover: rgba(10, 132, 255, 0.05);
+	--cb-blue: var(--ocb-accent);
+	--cb-card: var(--ocb-bg);
+	--cb-card-solid: var(--ocb-bg);
+	--cb-card-2: var(--ocb-bg-soft);
+	--cb-card-edge: var(--ocb-border);
+	--cb-field: var(--ocb-bg);
+	--cb-sep: var(--ocb-border);
+	--cb-border: var(--ocb-border);
+	--cb-border-strong: var(--ocb-border-strong);
+	--cb-shadow: var(--ocb-shadow);
+	--cb-shadow-pop: var(--ocb-shadow-pop);
+	--cb-radius: var(--ocb-radius);
+	--cb-radius-md: var(--ocb-radius-md);
+	--cb-radius-sm: var(--ocb-radius-sm);
+	--cb-font: var(--ocb-font);
+	--cb-mono: var(--ocb-mono);
+	color: var(--ocb-text);
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent {
+	--cb-hover: rgba(77, 163, 255, 0.07);
+	--cb-on-accent: var(--ocb-on-accent);
+}
+
+/* ---------- Vendor .oc variable remap (layout, palette, radii, shadows) ---------- */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc {
+	--bg-white: var(--ocb-bg);
+	--bg-light: var(--ocb-bg-soft);
+	--bg-gray: var(--ocb-bg-soft);
+	--hover-bg: var(--ocb-bg-hover);
+	--text-primary: var(--ocb-text);
+	--text-secondary: var(--ocb-muted);
+	--text-title: var(--ocb-text);
+	--text-on-primary: var(--ocb-on-accent);
+	--primary-color: var(--ocb-accent);
+	--primary-bright: var(--ocb-accent);
+	--primary-soft: var(--ocb-accent);
+	--info-color: var(--ocb-accent);
+	--success-color: var(--ocb-ok);
+	--success-dark: var(--ocb-ok);
+	--error-color: var(--ocb-bad);
+	--tip-color: var(--ocb-warn);
+	--warning-color: var(--ocb-warn);
+	--fatal-color: var(--ocb-bad);
+	--border-color: var(--ocb-border-strong);
+	--border-light: var(--ocb-border);
+	--btn-primary-hover: var(--ocb-accent-strong);
+	--select-hover: var(--ocb-accent-soft);
+	--switch-off-bg: var(--ocb-switch-off);
+	--switch-knob-bg: var(--ocb-switch-knob);
+	--primary-a5: rgba(10, 132, 255, 0.05);
+	--primary-a10: var(--ocb-accent-soft);
+	--primary-a20: rgba(10, 132, 255, 0.20);
+	--primary-a30: rgba(10, 132, 255, 0.30);
+	--primary-a40: var(--ocb-accent-glow);
+	--primary-a50: rgba(10, 132, 255, 0.50);
+	--primary-a60: rgba(10, 132, 255, 0.60);
+	--success-a5: var(--ocb-ok-soft);
+	--success-a10: var(--ocb-ok-soft);
+	--success-a20: var(--ocb-ok-soft);
+	--warning-a10: var(--ocb-warn-soft);
+	--error-a10: var(--ocb-bad-soft);
+	--error-a20: var(--ocb-bad-soft);
+	--violet: #6e6ae8;
+	--violet-a15: rgba(110, 106, 232, 0.14);
+	--teal: #0d9488;
+	--teal-a15: rgba(13, 148, 136, 0.13);
+	--orange: #c2610a;
+	--orange-a15: var(--ocb-warn-soft);
+	--amber: #b25e00;
+	--amber-a15: var(--ocb-warn-soft);
+	--magenta: #8e4ec6;
+	--magenta-a15: rgba(142, 78, 198, 0.13);
+	--magenta-bright: #b25e9a;
+	--magenta-bright-a15: rgba(178, 94, 154, 0.13);
+	--red: var(--ocb-bad);
+	--red-a15: var(--ocb-bad-soft);
+	--azure: var(--ocb-accent);
+	--azure-a15: var(--ocb-accent-soft);
+	--black: var(--ocb-text);
+	--announcement-end: var(--ocb-accent-2);
+	--announcement-icon-bg: rgba(255, 255, 255, 0.14);
+	--overlay-bg: var(--ocb-overlay);
+	--editor-bg: var(--ocb-bg-soft);
+	--shadow-sm: var(--ocb-shadow-sm);
+	--shadow-md: var(--ocb-shadow-md);
+	--radius-sm: 10px;
+	--radius-md: 14px;
+	--radius-lg: var(--ocb-radius);
+	--control-height: 34px;
+	--control-row-height: 34px;
+	--icon-btn-size: 32px;
+	--card-padding-block: 8px;
+	--card-padding: 11px 13px;
+	--card-outer-padding: 16px;
+	--section-gap: 12px;
+	--card-grid-gap: 10px;
+	--content-gap: 10px;
+	--tight-gap: 6px;
+	--card-title-size: 15px;
+	--card-title-size-sm: 13px;
+	--row-1-height: 168px;
+	--row-2-height: 148px;
+	--row-3-height: 148px;
+	--row-4-height: 280px;
+	--card-item-min-height: 104px;
+	--divider: var(--ocb-border);
+	--cm-placeholder: var(--ocb-muted);
+	--scrollbar-thumb: rgba(15, 23, 42, 0.22);
+	--scrollbar-thumb-hover: rgba(15, 23, 42, 0.36);
+	font-family: var(--ocb-font) !important;
+	-webkit-font-smoothing: antialiased;
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"] #maincontent .oc {
+	--primary-a5: rgba(77, 163, 255, 0.06);
+	--primary-a20: rgba(77, 163, 255, 0.22);
+	--primary-a30: rgba(77, 163, 255, 0.30);
+	--primary-a50: rgba(77, 163, 255, 0.50);
+	--primary-a60: rgba(77, 163, 255, 0.60);
+	--violet: #9b97ff;
+	--violet-a15: rgba(155, 151, 255, 0.18);
+	--teal: #3dd6c8;
+	--teal-a15: rgba(61, 214, 200, 0.16);
+	--orange: #ffb45c;
+	--orange-a15: rgba(255, 180, 92, 0.16);
+	--amber: #ffb020;
+	--amber-a15: var(--ocb-warn-soft);
+	--magenta: #c58af9;
+	--magenta-a15: rgba(197, 138, 249, 0.18);
+	--magenta-bright: #f0a0cf;
+	--magenta-bright-a15: rgba(240, 160, 207, 0.16);
+	--azure: var(--ocb-accent);
+	--azure-a15: var(--ocb-accent-soft);
+	--black: var(--ocb-text);
+	--scrollbar-thumb: rgba(255, 255, 255, 0.22);
+	--scrollbar-thumb-hover: rgba(255, 255, 255, 0.38);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .oc-txt-good { color: var(--ocb-ok) !important; }
+body[data-page^="admin-services-openclash"] #maincontent .oc .oc-txt-bad { color: var(--ocb-bad) !important; }
+
+/* ---------- Overview / client cards ---------- */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .main-cards-container {
+	gap: 14px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .announcement-card {
+	padding: 8px 10px;
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .announcement-banner {
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	height: 40px;
+	padding: 0 14px;
+	border-radius: 12px !important;
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%) !important;
+	color: #ffffff !important;
+	font-size: 13px !important;
+	font-weight: 600;
+	letter-spacing: 0.01em;
+	box-shadow: 0 8px 22px var(--ocb-accent-glow) !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .announcement-banner:before {
+	background: linear-gradient(to right, var(--ocb-accent) 78%, transparent 100%) !important;
+	border-top-left-radius: 12px !important;
+	border-bottom-left-radius: 12px !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .megaphone-container {
+	background: rgba(255, 255, 255, 0.14) !important;
+	border-top-left-radius: 12px !important;
+	border-bottom-left-radius: 12px !important;
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"] #maincontent .oc .announcement-banner {
+	color: #06121f !important;
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"] #maincontent .oc .announcement-banner:before {
+	background: linear-gradient(to right, var(--ocb-accent) 78%, transparent 100%) !important;
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"] #maincontent .oc .megaphone-container {
+	background: rgba(6, 18, 31, 0.10) !important;
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"] #maincontent .oc #megaphone {
+	filter: none !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .main-card {
+	padding: 17px 18px 18px;
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow);
+	transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .main-card:hover {
+	border-color: var(--ocb-border);
+	box-shadow: 0 14px 38px rgba(15, 23, 42, 0.10), 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+html[data-darkmode="true"] body[data-page^="admin-services-openclash"] #maincontent .oc .main-card:hover {
+	box-shadow: 0 20px 52px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .sub-card {
+	padding: 11px 13px;
+	border: 1px solid transparent;
+	border-radius: 14px;
+	background: var(--ocb-bg-soft);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .sub-card:hover {
+	border-color: var(--ocb-border);
+	background: var(--ocb-bg-soft);
+	box-shadow: none;
+	transform: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .sub-card:focus-within {
+	border-color: rgba(10, 132, 255, 0.30);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .card-row {
+	gap: 12px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .dual-cards,
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-grid {
+	gap: 10px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .card-title,
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-title {
+	height: auto;
+	padding-left: 0;
+	gap: 6px;
+	color: var(--ocb-text);
+	font-size: 15px;
+	font-weight: 650;
+	letter-spacing: 0;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .card-title {
+	margin-bottom: 10px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-card-header {
+	height: auto;
+	min-height: 22px;
+	margin: 0 0 10px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-card-header .stats-title {
+	margin-bottom: 0;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-grid .sub-card .card-title {
+	padding-left: 0;
+	font-size: 13px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .sub-card .sub-card {
+	background: var(--ocb-bg);
+	border-color: var(--ocb-border);
+	border-radius: 12px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .status-header-row {
+	margin-bottom: 12px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .core-status-row .sub-card {
+	gap: 18px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .card-content,
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-content {
+	gap: 10px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .card-actions {
+	gap: 6px;
+	padding-top: 4px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .version-display {
+	height: 22px;
+	padding: 0 9px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 999px;
+	background: var(--ocb-bg);
+	color: var(--ocb-muted);
+	font-size: 11px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .version-display:hover {
+	border-color: var(--ocb-border-strong);
+	background: var(--ocb-bg-soft);
+}
+
+/* Icon buttons (status actions, dashboard toolbars, copy buttons) */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-btn {
+	width: 32px;
+	height: 32px;
+	min-width: 32px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 10px;
+	background: var(--ocb-bg) !important;
+	color: var(--ocb-muted);
+	box-shadow: none;
+	transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-btn:hover {
+	border-color: var(--ocb-border-strong) !important;
+	background: var(--ocb-bg-soft) !important;
+	color: var(--ocb-accent) !important;
+	box-shadow: none !important;
+	transform: none !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-btn:active {
+	transform: scale(0.95) !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-btn svg {
+	width: 15px !important;
+	height: 15px !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-btn.action-btn {
+	width: auto;
+	padding: 0 10px;
+	gap: 6px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-btn.action-btn .btn-text {
+	white-space: nowrap;
+}
+
+/* Primary blue buttons */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .dashboard-btn {
+	height: 40px !important;
+	padding: 4px 10px !important;
+	border: none !important;
+	border-radius: 12px !important;
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%) !important;
+	color: var(--ocb-on-accent) !important;
+	font-family: var(--ocb-font) !important;
+	font-size: 12px !important;
+	font-weight: 600 !important;
+	letter-spacing: 0.01em;
+	box-shadow: 0 6px 16px var(--ocb-accent-glow) !important;
+	transition: filter 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .dashboard-btn:hover {
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%) !important;
+	filter: brightness(1.05) saturate(1.04);
+	box-shadow: 0 8px 20px var(--ocb-accent-glow) !important;
+	transform: translateY(-1px);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .dashboard-btn:active {
+	transform: scale(0.97);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .dashboard-btn input.dashboard-btn {
+	display: block !important;
+	flex: none !important;
+	width: auto !important;
+	height: auto !important;
+	min-width: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	color: inherit !important;
+	font: inherit !important;
+	line-height: 1.2 !important;
+	text-align: center !important;
+	box-shadow: none !important;
+	transform: none !important;
+	filter: none !important;
+	cursor: inherit !important;
+}
+
+/* Segmented controls (mode pills, icon pills, radio button groups) */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .mode-row .sub-card:first-child .mode-pill,
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-pill,
+body[data-page^="admin-services-openclash"] #maincontent .oc .cbi-button-group {
+	padding: 3px;
+	border: 1px solid transparent;
+	border-radius: 12px;
+	background: var(--ocb-bg-soft-2);
+	box-shadow: none;
+	gap: 2px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .cbi-button-group {
+	height: auto;
+	min-height: 34px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .mode-pill .mode-pill-opt,
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-pill .icon-pill-opt {
+	width: 32px;
+	height: 22px;
+	border-radius: 8px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .mode-pill input:checked + .mode-pill-opt,
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-pill .icon-pill-opt.active {
+	color: var(--ocb-accent) !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .mode-pill input:checked + .mode-pill-opt:after,
+body[data-page^="admin-services-openclash"] #maincontent .oc .icon-pill .icon-pill-opt.active:after {
+	border-radius: 8px;
+	background: var(--ocb-bg);
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .cbi-button-group .cbi-button-option {
+	border-radius: 9px;
+	color: var(--ocb-muted);
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .cbi-button-group .cbi-button-option:after {
+	border-radius: 9px;
+	background: var(--ocb-bg);
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14), 0 0 0 1px rgba(15, 23, 42, 0.04);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc input[type="radio"]:checked + .cbi-button-option {
+	color: var(--ocb-accent) !important;
+	font-weight: 650;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc input[type="radio"]:checked + .cbi-button-option:after {
+	opacity: 1;
+	background: var(--ocb-bg);
+}
+
+/* Inputs / selects inside vendor wrappers */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .form-input,
+body[data-page^="admin-services-openclash"] #maincontent .oc .form-select,
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-select {
+	height: 34px;
+	min-height: 34px;
+	line-height: 32px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 10px;
+	background-color: var(--ocb-bg) !important;
+	color: var(--ocb-text);
+	font-family: var(--ocb-font);
+	font-size: 13px;
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .form-input:focus,
+body[data-page^="admin-services-openclash"] #maincontent .oc .form-select:focus,
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-select:focus {
+	border-color: var(--ocb-accent);
+	box-shadow: 0 0 0 3px var(--ocb-accent-focus);
+	outline: none;
+}
+
+/* Config file card */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-content {
+	padding: 12px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 12px;
+	background: var(--ocb-bg);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-content.empty-state {
+	border-color: transparent;
+	background: transparent;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-file-bottom {
+	gap: 8px;
+}
+
+/* Stats tiles / labels */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stat-label {
+	margin-top: 0;
+	padding-bottom: 6px;
+	color: var(--ocb-muted);
+	font-size: 12px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stat-label:after {
+	width: 16px;
+	background-color: var(--ocb-border);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stat-value {
+	min-height: 32px;
+	margin-top: 6px;
+	color: var(--ocb-ok);
+	font-size: 13px;
+	font-weight: 650;
+	font-variant-numeric: tabular-nums;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-section .stat-value {
+	font-size: 15px;
+	font-weight: 700;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-section .stat-num {
+	font-size: 18px;
+	font-weight: 700;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .stats-section .stat-unit {
+	color: var(--ocb-muted);
+	font-size: 11px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-content-grid {
+	padding: var(--ocb-card-pad, 16px);
+	gap: 14px;
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-ip-section,
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-check-section {
+	padding: 12px 14px;
+	border: 1px solid transparent;
+	border-radius: 14px;
+	background: var(--ocb-bg-soft);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-ip-section:hover,
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-check-section:hover {
+	border-color: var(--ocb-border);
+	background: var(--ocb-bg-soft);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-section-title {
+	min-height: 34px;
+	margin: 0 0 12px;
+	padding: 0 0 10px;
+	border-bottom: 1px solid var(--ocb-border);
+	color: var(--ocb-text) !important;
+	font-size: 15px;
+	font-weight: 650;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-card-item {
+	padding: 14px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 12px;
+	background: var(--ocb-bg);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .myip-card-item:hover {
+	border-color: rgba(10, 132, 255, 0.28);
+}
+
+/* Floating help / guide buttons */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .oc-usage-help-float {
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%) !important;
+	color: #ffffff !important;
+	box-shadow: 0 8px 22px var(--ocb-accent-glow) !important;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .oc-usage-help-float:hover {
+	transform: scale(1.06) translateZ(0);
+}
+
+/* Vendor overlays & popups */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-upload-model,
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-editor-model,
+body[data-page^="admin-services-openclash"] #maincontent .oc .select-popup {
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow-pop);
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .footer-btn {
+	min-height: 34px;
+	padding: 0 14px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 10px;
+	background: var(--ocb-bg);
+	color: var(--ocb-text);
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .footer-btn:hover {
+	border-color: var(--ocb-border-strong);
+	background: var(--ocb-bg-soft);
+	color: var(--ocb-accent);
+}
+
+/* ---------- CBI forms: settings / overwrite / subscribe / config / log ---------- */
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section-descr {
+	max-width: none;
+	margin: 0 0 16px;
+	padding: 11px 15px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 14px;
+	background: var(--ocb-bg-soft);
+	color: var(--ocb-muted);
+	font-size: 12.5px;
+	line-height: 1.7;
+}
+
+body[data-page="admin-services-openclash"] #maincontent > .cbi-map > .cbi-map-descr,
+body[data-page="admin-services-openclash-client"] #maincontent > .cbi-map > .cbi-map-descr {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	font-size: 13.5px;
+	line-height: 1.55;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr a,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section-descr a {
+	color: var(--ocb-accent);
+	font-weight: 600;
+	text-decoration: none;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr a:hover,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section-descr a:hover {
+	text-decoration: underline;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr .oc-txt-good,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr .oc-txt-bad {
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr .oc-txt-good {
+	color: var(--ocb-ok) !important;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-map-descr .oc-txt-bad {
+	color: var(--ocb-bad) !important;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section-node,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section > .table,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-tblsection > .table {
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section-node {
+	padding: 6px 20px 10px;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section-node-tabbed {
+	padding-top: 8px;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section > h3,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-section > legend,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent #view > .cbi-section > div:not([class]) > h3 {
+	padding: 0 2px;
+	color: var(--ocb-muted);
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.09em;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value {
+	padding: 13px 0;
+	border-top-color: var(--ocb-border);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-title,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value label.cbi-value-title {
+	color: var(--ocb-text);
+	font-size: 13.5px;
+	font-weight: 650;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-description {
+	margin-top: 5px;
+	color: var(--ocb-muted);
+	font-size: 12px;
+	line-height: 1.55;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-description .oc-txt-good {
+	color: var(--ocb-ok);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-description .oc-txt-bad {
+	color: var(--ocb-bad);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-tabmenu {
+	margin-bottom: 14px;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-tabmenu > li {
+	border-radius: 10px;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-tabmenu > li > a {
+	padding: 7px 14px;
+	border-radius: 10px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-tabmenu > li.cbi-tab > a,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-tabmenu > li.cbi-tab-disabled > a {
+	border-radius: 10px;
+}
+
+/* OpenClash sub-tab header (e.g. DNS server groups) — segmented pill track
+   matching the log page tabs; beats the vendor inline <style> by specificity. */
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] {
+	display: flex;
+	align-items: center;
+	width: auto;
+	margin: 0 0 14px;
+	padding: 3px;
+	border: 0;
+	border-radius: 12px;
+	background: var(--ocb-bg-soft-2);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu {
+	display: flex;
+	gap: 3px;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0 !important;
+	border-radius: 0;
+	background: transparent;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li {
+	flex: 1 1 0;
+	min-width: 0;
+	height: 34px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--ocb-muted);
+	font-family: var(--ocb-font);
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: none;
+	opacity: 1;
+	transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li > a {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 9px;
+	background: none;
+	color: inherit;
+	font: inherit;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li.cbi-tab {
+	border-color: transparent;
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%);
+	color: var(--ocb-on-accent);
+	box-shadow: 0 4px 12px var(--ocb-accent-glow);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li.cbi-tab > a {
+	color: var(--ocb-on-accent) !important;
+	font-weight: 650;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li.cbi-tab-disabled {
+	background: transparent;
+	color: var(--ocb-muted);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li.cbi-tab-disabled > a {
+	color: var(--ocb-muted) !important;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li:not(.cbi-tab):hover {
+	border-color: transparent;
+	background: var(--ocb-accent-soft);
+	color: var(--ocb-accent);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc div.cbi-tabmenu[id^="tab-header-"] > ul.cbi-tabmenu > li:not(.cbi-tab):hover > a {
+	color: var(--ocb-accent) !important;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent input.cbi-input-text,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent select.cbi-input-select,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent textarea.cbi-input-textarea,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-field input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]),
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-field select,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-field textarea {
+	border-radius: 10px;
+	border-color: var(--ocb-border-strong);
+	background-color: var(--ocb-bg);
+	color: var(--ocb-text);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-field input:focus,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-field select:focus,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-value-field textarea:focus {
+	outline: none;
+	border-color: var(--ocb-accent) !important;
+	box-shadow: 0 0 0 3px var(--ocb-accent-focus);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .btn.primary,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-button-apply,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-button-save,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-button.important {
+	border-radius: 11px;
+	box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 14px -6px var(--ocb-accent-glow);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-button {
+	border-radius: 10px;
+}
+
+/* Vendor "primary" LuCI buttons that sit inside .oc containers (Save / Apply /
+   mode switch) → Earth gradient; the provider/rule list entries are secondary
+   nav chips so they stay calm. */
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc.cbi-button.cbi-button {
+	max-width: 360px;
+	height: 40px;
+	padding: 0 18px;
+	border: 1px solid transparent !important;
+	border-radius: 12px;
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%) !important;
+	color: var(--ocb-on-accent) !important;
+	font-family: var(--ocb-font);
+	font-size: 13px;
+	font-weight: 650;
+	box-shadow: 0 6px 16px var(--ocb-accent-glow) !important;
+	transition: filter 0.16s ease, transform 0.1s ease;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc.cbi-button.cbi-button:hover:not(:disabled) {
+	opacity: 1;
+	filter: brightness(1.05) saturate(1.04);
+	color: var(--ocb-on-accent) !important;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc.cbi-button.cbi-button:active:not(:disabled) {
+	transform: scale(0.985);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc.cbi-button.cbi-input-reload {
+	border-color: transparent !important;
+	background: var(--ocb-accent-soft) !important;
+	color: var(--ocb-accent) !important;
+	box-shadow: none !important;
+	transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc.cbi-button.cbi-input-reload:hover:not(:disabled) {
+	filter: none;
+	border-color: var(--ocb-accent) !important;
+	background: var(--ocb-accent) !important;
+	color: var(--ocb-on-accent) !important;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .oc.cbi-button.oc-switch-mode-btn {
+	max-width: 480px;
+	white-space: normal;
+	line-height: 1.35;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .cbi-page-actions {
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow-pop);
+}
+
+/* Tables in config / overwrite / subscribe */
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table {
+	border-collapse: separate;
+	border-spacing: 0;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table .tr.table-titles > .th,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table .tr.cbi-section-table-titles > .th {
+	padding: 10px 14px;
+	border-bottom: 1px solid var(--ocb-border);
+	color: var(--ocb-muted);
+	font-size: 12px;
+	font-weight: 650;
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table .tr:not(.table-titles):not(.cbi-section-table-titles) > .td {
+	padding: 10px 14px;
+	border-top: 1px solid var(--ocb-border);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table .tr:not(.table-titles):not(.cbi-section-table-titles):hover > .td {
+	background: var(--ocb-bg-soft);
+}
+
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table .td.cbi-section-actions .btn,
+body[data-page^="admin-services-openclash"]:not([data-page$="ocspeed"]) #maincontent .table.cbi-section-table .td.cbi-section-actions .cbi-button {
+	min-height: 30px;
+	padding: 3px 10px;
+	border-radius: 9px;
+}
+
+/* Config management: compact table cells so the 10-column profile list fits
+   inside the card at 1440px instead of clipping the trailing action column. */
+
+body[data-page="admin-services-openclash-config"] #maincontent .cbi-section-node.table-box {
+	padding-left: 12px;
+	padding-right: 12px;
+}
+
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table td.cbi-value-field,
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table th.cbi-section-table-cell,
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table td.cbi-section-table-cell {
+	padding: 9px 6px;
+	vertical-align: middle;
+}
+
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table th.cbi-section-table-cell {
+	padding-top: 10px;
+	padding-bottom: 10px;
+	color: var(--ocb-muted);
+	font-size: 12px;
+	font-weight: 650;
+	white-space: nowrap;
+}
+
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table td.cbi-value-field .cbi-button,
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table td.cbi-value-field input[type="button"],
+body[data-page="admin-services-openclash-config"] #maincontent .table-box .cbi-section-table td.cbi-value-field input[type="submit"] {
+	min-height: 30px;
+	padding: 3px 9px;
+	border-radius: 9px;
+	font-size: 12.5px;
+}
+
+/* Config upload bar & note */
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .upload-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	padding: 14px 16px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 14px;
+	background: var(--ocb-bg-soft);
+	box-shadow: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .upload-bar:after {
+	display: none;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .upload-bar > label {
+	color: var(--ocb-muted);
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .upload-bar .form-select,
+body[data-page^="admin-services-openclash"] #maincontent .oc .upload-bar .form-file {
+	height: 36px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .form-file {
+	padding: 5px 8px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 10px;
+	background: var(--ocb-bg);
+	color: var(--ocb-muted);
+	font-size: 12.5px;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .form-file::file-selector-button {
+	height: 26px;
+	margin-right: 10px;
+	padding: 0 12px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--ocb-accent-soft);
+	color: var(--ocb-accent);
+	font-family: var(--ocb-font);
+	font-weight: 650;
+	cursor: pointer;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .upload-note {
+	margin: 3px 2px 0;
+	color: var(--ocb-muted);
+	font-size: 12px;
+	line-height: 1.55;
+}
+
+body[data-page^="admin-services-openclash"] #maincontent .oc .config-upload-buttons .btn {
+	min-height: 36px;
+	padding: 0 14px;
+	border-radius: 10px;
+	font-weight: 600;
+}
+
+/* Log page */
+
+body[data-page="admin-services-openclash-log"] #maincontent .oc#tab {
+	border: 1px solid var(--ocb-border);
+	border-radius: var(--ocb-radius);
+	background: var(--ocb-bg);
+	box-shadow: var(--ocb-shadow);
+	overflow: hidden;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header {
+	padding: 12px 14px;
+	border-bottom: 1px solid var(--ocb-border);
+	background: var(--ocb-bg);
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu {
+	display: flex;
+	gap: 4px;
+	width: 100%;
+	padding: 3px;
+	border-radius: 12px;
+	background: var(--ocb-bg-soft-2);
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li {
+	height: 34px;
+	padding: 0 12px;
+	border: 1px solid transparent;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--ocb-muted);
+	font-family: var(--ocb-font);
+	font-size: 13px;
+	font-weight: 600;
+	box-shadow: none;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li.oc-tab {
+	border-color: transparent;
+	background: linear-gradient(135deg, var(--ocb-accent) 0%, var(--ocb-accent-2) 100%);
+	color: var(--ocb-on-accent);
+	box-shadow: 0 4px 12px var(--ocb-accent-glow);
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li.oc-tab a {
+	color: var(--ocb-on-accent) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li.oc-tab-disabled {
+	background: transparent;
+	color: var(--ocb-muted);
+	opacity: 1;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li.oc-tab-disabled a {
+	color: var(--ocb-muted) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li:not(.oc-tab):hover {
+	border-color: transparent;
+	background: var(--ocb-accent-soft);
+	color: var(--ocb-accent);
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li:not(.oc-tab):hover a {
+	color: var(--ocb-accent) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-content .cm-editor {
+	border-radius: 0 0 var(--ocb-radius) var(--ocb-radius);
+	background: var(--ocb-bg-soft) !important;
+	font-family: var(--ocb-mono) !important;
+	font-size: 12.5px;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-content .cm-gutters {
+	border-right: 1px solid var(--ocb-border);
+	background: var(--ocb-bg-soft);
+	color: var(--ocb-muted);
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent #tab-content .cm-line {
+	line-height: 1.85;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-string {
+	color: var(--ocb-text) !important;
+	font-weight: 450;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-timestamp {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background-color: var(--ocb-accent-soft);
+	color: var(--ocb-accent) !important;
+	font-weight: 600;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-bracket {
+	color: var(--ocb-ok) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-category {
+	padding: 1px 6px;
+	border-radius: 6px;
+	background-color: var(--ocb-bg-soft-2);
+	color: var(--ocb-muted) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-info {
+	background-color: var(--ocb-accent-soft);
+	color: var(--ocb-accent) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-tip {
+	background-color: var(--ocb-warn-soft);
+	color: var(--ocb-warn) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-warning {
+	background-color: var(--ocb-warn-soft);
+	color: var(--ocb-warn) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-error,
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-fatal {
+	background-color: var(--ocb-bad-soft);
+	color: var(--ocb-bad) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-debug {
+	background-color: var(--ocb-accent-soft);
+	color: var(--ocb-muted) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .cmt-log-level-watchdog {
+	background-color: var(--ocb-warn-soft);
+	color: var(--ocb-warn) !important;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .footer-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 16px;
+	border: 1px solid var(--ocb-border);
+	border-radius: 10px;
+	background: var(--ocb-bg);
+	color: var(--ocb-text);
+	font-family: var(--ocb-font);
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+	transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+body[data-page="admin-services-openclash-log"] #maincontent .footer-btn:hover {
+	border-color: var(--ocb-border-strong);
+	background: var(--ocb-bg-soft);
+	color: var(--ocb-accent);
+}
+
+/* Responsive refinements */
+
+@media (max-width: 900px) {
+	body[data-page^="admin-services-openclash"] #maincontent .oc .main-card {
+		padding: 14px;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .announcement-banner {
+		height: 36px;
+	}
+}
+
+@media (max-width: 640px) {
+	body[data-page^="admin-services-openclash"] #maincontent .oc .main-cards-container {
+		gap: 10px;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .main-card {
+		padding: 12px;
+		border-radius: 16px;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .sub-card {
+		padding: 10px;
+		border-radius: 12px;
+	}
+	body[data-page^="admin-services-openclash"] #maincontent .oc .dashboard-btn {
+		height: 36px !important;
+		font-size: 11px !important;
+	}
+	body[data-page="admin-services-openclash-log"] #maincontent #tab-header ul.oc-tabmenu li {
+		height: 32px;
+		padding: 0 8px;
+		font-size: 12px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body[data-page^="admin-services-openclash"] #maincontent .oc *,
+	body[data-page^="admin-services-openclash"] #maincontent .oc *::before,
+	body[data-page^="admin-services-openclash"] #maincontent .oc *::after {
+		transition-duration: 0.01ms !important;
+		animation-duration: 0.01ms !important;
+	}
+}
