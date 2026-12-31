@@ -58,7 +58,7 @@ This repository is **not a theme written from scratch**. It is a modified fork o
 | Modified | `README.md`, `README.zh-CN.md` | 4-line fork notice added to each (links to `PORTING*.md`, `NOTICE`, `LICENSE`); rest of the text unchanged |
 | Added (root) | `NOTICE`, `PORTING.zh-CN.md`, `PORTING.md` | License attribution/modification statement and bilingual adaptation guide |
 | Added (`port/`) | `port/*.py` (9 tools), `port/README.md`, `port/.env.example`, `port/.gitignore`, `port/.gitattributes` | Config loader, SSH helper, stock asset sync, tree assembly, preflight, deploy, rollback, audit, end-to-end verify |
-| Added (`port/instance/`) | 84 files | 66 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
+| Added (`port/instance/`) | 85 files | 67 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
 | Untouched | Upstream `LICENSE`, `htdocs/**`, `root/**`, `ucode/**`, `scripts/**`, `tests/**`, `Makefile`, `package.json`, `po/**`, … | `git diff` against upstream `a43fe4d` only shows README / NOTICE / PORTING / port |
 
 **d. What is explicitly NOT upstream Carbon**
@@ -183,7 +183,7 @@ luci-theme-carbon/
 ├── PORTING.md / PORTING.zh-CN.md # this guide (English / Chinese)
 ├── htdocs/ root/ ucode/ ...      # upstream theme sources (follow upstream main)
 └── port/                         # ★ isolated-instance port layer (new in this fork, Apache-2.0)
-    ├── instance/                 # tracked overlay (84 files)
+    ├── instance/                 # tracked overlay (85 files)
     │   ├── www/cgi-bin/luci      # private wrapper (mode 0755)
     │   ├── www/luci-static/carbon/  # private assets + pinned upstream runtime files
     │   └── usr/lib/lua/          # carbon10086 modules, private views, private CBI models
@@ -227,7 +227,7 @@ luci-theme-carbon/
 
 | Origin | Location | In Git? | Notes |
 | --- | --- | --- | --- |
-| Project code + pinned upstream snapshot | `port/instance/` | Yes | 84 files = 66 project-authored/adapted + 18 upstream runtime files (17 under `www/luci-static/carbon` + `usr/share/carbon/version`); includes the bundled Earth picker libraries/data under `www/luci-static/carbon/openclash-earth/` (see `NOTICE`) |
+| Project code + pinned upstream snapshot | `port/instance/` | Yes | 85 files = 67 project-authored/adapted + 18 upstream runtime files (17 under `www/luci-static/carbon` + `usr/share/carbon/version`); includes the bundled Earth picker libraries/data under `www/luci-static/carbon/openclash-earth/` (see `NOTICE`) |
 | Unmodified stock firmware assets | `port/shared/` (run `sync_shared.py`) | No | 221 files: `istore-ui` 26, `nradio` 106, `resources` 84, NRadio theme views 4, stock login 1 (stored as `themes/nradio/sysauth.htm`) |
 | Build output | — | — | 302 files uploaded after merge (junk such as `cbi.js.bak` skipped automatically) |
 
@@ -843,7 +843,7 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | --- | --- | --- |
 | Upstream theme (repo root `htdocs/`, `root/`, `ucode/`, …) | `carbon.css`, `carbon.js`, `topology.js`, `brands.js`, `i18n/*`, `root/usr/share/carbon/*`, `ucode/*` | mrjoechen/luci-theme-carbon and contributors, Apache-2.0; brand glyphs in `brands.js` come from Simple Icons (CC0 1.0) |
 | Pinned upstream snapshot inside the instance (18 files) | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`, `usr/share/carbon/version` | Same as above, copied verbatim to pin the verified runtime version; `carbon.js` carries one local patch (iStore simple-menu entry) and `version` is bumped to `1.2.6-r2` |
-| Original project work (most of the 66 overlay files) | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`, `www/cgi-bin/luci`, `view/carbon/*`, `view/themes/carbon/*`, `view/sysauth.htm`, `view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`, `view/admin_network/{wifi_overview,wifi_status}.htm`, `view/indexer.htm`, `view/nradio_plugin/confirm_submit.htm`, all `carbon/*.css|js` (`firewall.css`, `hosts.*`, `logview.*`, `procmgr.css`, `wireless.*`, `realtime-embed.js`, `carbon-luci.js`, `carbon-10086.css`, `openclash-earth.*`, `openclash-carbon.css`, `istore-carbon.css`, `openclash-earth/{regions.js,openclash-earth-globe.js}`, `i18n/carbon10086-zh-cn.js`) | This project, Apache-2.0; some views (`load`, `bandwidth`, `wireless`, `iptables`, …) are adapted from OpenWrt LuCI views and retain the original copyright and Apache-2.0 headers |
+| Original project work (most of the 67 overlay files) | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`, `www/index.html`, `www/cgi-bin/luci`, `view/carbon/*`, `view/themes/carbon/*`, `view/sysauth.htm`, `view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`, `view/admin_network/{wifi_overview,wifi_status}.htm`, `view/indexer.htm`, `view/nradio_plugin/confirm_submit.htm`, all `carbon/*.css|js` (`firewall.css`, `hosts.*`, `logview.*`, `procmgr.css`, `wireless.*`, `realtime-embed.js`, `carbon-luci.js`, `carbon-10086.css`, `openclash-earth.*`, `openclash-carbon.css`, `istore-carbon.css`, `openclash-earth/{regions.js,openclash-earth-globe.js}`, `i18n/carbon10086-zh-cn.js`) | This project, Apache-2.0; some views (`load`, `bandwidth`, `wireless`, `iptables`, …) are adapted from OpenWrt LuCI views and retain the original copyright and Apache-2.0 headers |
 | Bundled third-party libraries/data (Earth picker) | `carbon/openclash-earth/vendor/{d3-array.min.js,d3-geo.min.js,topojson-client.min.js}` + license files, `carbon/openclash-earth/world-110m.json` + `vendor/world-atlas.LICENSE.txt` | Unmodified third-party files, not Apache-2.0: d3-array/d3-geo/topojson-client under ISC (d3-geo bundle also carries the MIT GeographicLib notice), world-atlas TopoJSON built from public-domain Natural Earth data; details and license copies in `NOTICE` and next to the files |
 | Ported from upstream | `usr/lib/lua/carbon10086/names.lua`, `settings.lua` | Ported from upstream `luci.carbon_names` / `luci.carbon_update` (rpcd ucode), Apache-2.0, attribution in file headers |
 | OpenWrt LuCI derivatives | `view/admin_status/{load,bandwidth,wireless,iptables,index}.htm`, `view/cbi/wireless_modefreq.htm`, `view/admin_network/*`, `view/nradio_plugin/confirm_submit.htm`, … | Original copyright OpenWrt / LuCI authors (`Copyright 2008 Steven Barth`, `Copyright 2008-2015/2010 Jo-Philipp Wich` et al., Apache-2.0) |

@@ -56,7 +56,7 @@
 | 修改 | `README.md`、`README.zh-CN.md` | 各增加 4 行 Fork 说明（指向 `PORTING*.md`、`NOTICE`、`LICENSE`），其余正文保持上游原样 |
 | 新增（根目录） | `NOTICE`、`PORTING.zh-CN.md`、`PORTING.md` | 许可证署名/修改声明与中英文适配文档 |
 | 新增（`port/`） | `port/*.py`（9 个工具）、`port/README.md`、`port/.env.example`、`port/.gitignore`、`port/.gitattributes` | 配置读取、SSH、同步原厂资源、实例树打包、预检、部署、回滚、审计、端到端验证 |
-| 新增（`port/instance/`） | 84 个文件 | 66 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`）；含地球选节点功能离线打包的第三方库与地图数据（`www/luci-static/carbon/openclash-earth/`，许可见 `NOTICE`） |
+| 新增（`port/instance/`） | 85 个文件 | 67 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`）；含地球选节点功能离线打包的第三方库与地图数据（`www/luci-static/carbon/openclash-earth/`，许可见 `NOTICE`） |
 | 未修改 | 上游 `LICENSE`、`htdocs/**`、`root/**`、`ucode/**`、`scripts/**`、`tests/**`、`Makefile`、`package.json`、`po/**` 等 | 根目录与上游 `a43fe4d` 的 `git diff` 只显示 README / NOTICE / PORTING / port |
 
 **d. 明确不属于上游 Carbon 的部分**
@@ -180,7 +180,7 @@ luci-theme-carbon/
 ├── PORTING.zh-CN.md / PORTING.md # 本指南（中 / 英）
 ├── htdocs/ root/ ucode/ ...      # 上游主题源码（可继续跟进上游更新）
 └── port/                         # ★ 独立实例移植层（本仓库新增，Apache-2.0）
-    ├── instance/                 # 入库存档的叠加层（84 个文件）
+    ├── instance/                 # 入库存档的叠加层（85 个文件）
     │   ├── www/cgi-bin/luci      # 私有 wrapper（可执行 0755）
     │   ├── www/luci-static/carbon/  # 私有静态资源 + 固定版本的上游主题文件
     │   └── usr/lib/lua/          # carbon10086 模块、私有视图、私有 CBI 模型
@@ -224,7 +224,7 @@ luci-theme-carbon/
 
 | 来源 | 存放位置 | 是否进 Git | 说明 |
 | --- | --- | --- | --- |
-| 项目自研 + 上游固定快照 | `port/instance/` | 是 | 84 个文件 = 66 个项目自研/改写文件 + 18 个上游运行时文件（`www/luci-static/carbon` 下 17 个 + `usr/share/carbon/version`）；其中包含地球选节点离线打包的第三方库与地图数据（见 `NOTICE`） |
+| 项目自研 + 上游固定快照 | `port/instance/` | 是 | 85 个文件 = 67 个项目自研/改写文件 + 18 个上游运行时文件（`www/luci-static/carbon` 下 17 个 + `usr/share/carbon/version`）；其中包含地球选节点离线打包的第三方库与地图数据（见 `NOTICE`） |
 | 原厂固件未修改资源 | `port/shared/`（先执行 `sync_shared.py`） | 否 | 221 个文件：`istore-ui` 26、`nradio` 106、`resources` 84、NRadio 主题视图 4、原厂登录页 1（存为 `themes/nradio/sysauth.htm`） |
 | 构建输出 | — | — | 合并后共 **302** 个文件上传（自动忽略 `cbi.js.bak` 等垃圾文件） |
 
@@ -852,7 +852,7 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | --- | --- | --- |
 | 上游主题（仓库根目录 `htdocs/`、`root/`、`ucode/` 等） | `carbon.css`、`carbon.js`、`topology.js`、`brands.js`、`i18n/*`、`root/usr/share/carbon/*`、`ucode/*` | 上游 mrjoechen/luci-theme-carbon 及贡献者，Apache-2.0；`brands.js` 的品牌图形来自 Simple Icons（CC0 1.0） |
 | 实例内固定的上游快照（18 个文件） | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`、`usr/share/carbon/version` | 同上，原样复制以固定已验证的运行时版本；其中 `carbon.js` 有 1 处本地补丁（简洁菜单增加 iStore 入口），`version` 升为 `1.2.6-r2` |
-| 本项目原创（66 个文件中的大部分） | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`、`www/cgi-bin/luci`、`view/carbon/*`、`view/themes/carbon/*`、`view/sysauth.htm`、`view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`、`view/admin_network/{wifi_overview,wifi_status}.htm`、`view/indexer.htm`、`view/nradio_plugin/confirm_submit.htm`、全部 `carbon/*.css|js`（`firewall.css`、`hosts.*`、`logview.*`、`procmgr.css`、`wireless.*`、`realtime-embed.js`、`carbon-luci.js`、`carbon-10086.css`、`openclash-earth.*`、`openclash-carbon.css`、`istore-carbon.css`、`openclash-earth/{regions.js,openclash-earth-globe.js}`、`i18n/carbon10086-zh-cn.js`） | 本项目，Apache-2.0；其中 `load` / `bandwidth` / `wireless` / `iptables` 等部分页面基于 OpenWrt LuCI 原视图改写，文件头保留了原版权与 Apache-2.0 声明 |
+| 本项目原创（67 个文件中的大部分） | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`、`www/index.html`、`www/cgi-bin/luci`、`view/carbon/*`、`view/themes/carbon/*`、`view/sysauth.htm`、`view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`、`view/admin_network/{wifi_overview,wifi_status}.htm`、`view/indexer.htm`、`view/nradio_plugin/confirm_submit.htm`、全部 `carbon/*.css|js`（`firewall.css`、`hosts.*`、`logview.*`、`procmgr.css`、`wireless.*`、`realtime-embed.js`、`carbon-luci.js`、`carbon-10086.css`、`openclash-earth.*`、`openclash-carbon.css`、`istore-carbon.css`、`openclash-earth/{regions.js,openclash-earth-globe.js}`、`i18n/carbon10086-zh-cn.js`） | 本项目，Apache-2.0；其中 `load` / `bandwidth` / `wireless` / `iptables` 等部分页面基于 OpenWrt LuCI 原视图改写，文件头保留了原版权与 Apache-2.0 声明 |
 | 离线内置的第三方库/数据（地球选节点） | `carbon/openclash-earth/vendor/{d3-array.min.js,d3-geo.min.js,topojson-client.min.js}` + 许可文件、`carbon/openclash-earth/world-110m.json` + `vendor/world-atlas.LICENSE.txt` | 未修改的第三方文件，不属于 Apache-2.0：d3-array / d3-geo / topojson-client 为 ISC 许可（d3-geo 打包内含 MIT 的 GeographicLib 声明），world-atlas TopoJSON 源自公有领域 Natural Earth 数据；详见 `NOTICE` 与各文件旁的许可副本 |
 | 由上游移植 | `usr/lib/lua/carbon10086/names.lua`、`settings.lua` | 分别移植自上游 `luci.carbon_names` / `luci.carbon_update`（rpcd ucode），Apache-2.0，文件头已注明来源 |
 | OpenWrt LuCI 衍生 | `view/admin_status/{load,bandwidth,wireless,iptables,index}.htm`、`view/cbi/wireless_modefreq.htm`、`view/admin_network/*`、`view/nradio_plugin/confirm_submit.htm` 等 | 原版权归 OpenWrt / LuCI 作者（文件头保留 `Copyright 2008 Steven Barth`、`Copyright 2008-2015 Jo-Philipp Wich`、`Copyright 2010 Jo-Philipp Wich` 等 Apache-2.0 声明） |

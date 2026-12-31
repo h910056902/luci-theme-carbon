@@ -124,6 +124,11 @@ def main():
     loc = dict((k.lower(), v) for k, v in hs).get("location", "")
     check("root index redirects to overview", st == 302 and "/cgi-bin/luci/admin/status/overview" in loc, (st, loc))
 
+    # direct hit on the port root must hand the browser to LuCI, not a uhttpd directory listing
+    st, hs, txt, raw = get("/")
+    check("docroot root serves redirect page to LuCI",
+          st == 200 and 'url=/cgi-bin/luci/admin/status/overview' in txt and "Index of /" not in txt, (st, txt[:80]))
+
     st, hs, txt, raw = get("/cgi-bin/luci/admin/status/overview")
     check("anonymous overview -> 403 login card",
           st == 403 and "cb-login-card" in txt and "cb-login" in txt and 'name="luci_password"' in txt

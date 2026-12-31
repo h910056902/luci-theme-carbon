@@ -29,6 +29,7 @@ SHARED = os.path.join(HERE, "shared")
 # Files that must be present in the merged tree. The first block comes from the
 # overlay/upstream snapshot, the second block proves the stock asset cache is synced.
 REQUIRED_OVERLAY = [
+    "www/index.html",
     "www/cgi-bin/luci",
     "www/luci-static/carbon/carbon.css",
     "www/luci-static/carbon/carbon.js",
