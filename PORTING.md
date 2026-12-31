@@ -40,7 +40,7 @@ This repository is **not a theme written from scratch**. It is a modified fork o
 | Object | Upstream identifier | Upstream commit | Location in this repo | Notes |
 | --- | --- | --- | --- | --- |
 | Repository root (upstream theme source) | `v1.2.6-2-ga43fe4d` (2 commits after `v1.2.6`) | `a43fe4d` | `htdocs/`, `root/`, `ucode/`, `scripts/`, `tests/`, … at the root | Tracks upstream `main`; **zero changes except the fork notice in the two READMEs**; upstream `Makefile`, build scripts, tests and installer still work as-is |
-| Pinned instance runtime snapshot | `v1.2.6-1-g987f016` | `987f016` | `port/instance/www/luci-static/carbon/**` (17 files) and `port/instance/usr/share/carbon/version` (`1.2.6-r1`) | The runtime version actually deployed and verified; **byte-identical** to upstream `987f016` (18/18 blobs equal via `git show`), pinned so the instance stays reproducible |
+| Pinned instance runtime snapshot | `v1.2.6-1-g987f016` + local patch (`1.2.6-r2`) | `987f016` | `port/instance/www/luci-static/carbon/**` and `port/instance/usr/share/carbon/version` (`1.2.6-r2`) | Runtime starts from the upstream `987f016` snapshot; locally only `carbon.js` adds the iStore entry to the simple menu (`store/pages`) and `version` is bumped to `1.2.6-r2` to refresh caches — every other file is still byte-identical to upstream |
 
 > Why not use the latest root version inside the instance? Upstream `987f016..a43fe4d` only changed `carbon.js`, `topology.js` (route-filtering fix) and their tests. The instance pins the deployed-and-verified runtime so upstream updates cannot change live behaviour before re-verification. To adopt newer upstream files, follow [8.4](#84-following-upstream).
 
@@ -58,7 +58,7 @@ This repository is **not a theme written from scratch**. It is a modified fork o
 | Modified | `README.md`, `README.zh-CN.md` | 4-line fork notice added to each (links to `PORTING*.md`, `NOTICE`, `LICENSE`); rest of the text unchanged |
 | Added (root) | `NOTICE`, `PORTING.zh-CN.md`, `PORTING.md` | License attribution/modification statement and bilingual adaptation guide |
 | Added (`port/`) | `port/*.py` (9 tools), `port/README.md`, `port/.env.example`, `port/.gitignore`, `port/.gitattributes` | Config loader, SSH helper, stock asset sync, tree assembly, preflight, deploy, rollback, audit, end-to-end verify |
-| Added (`port/instance/`) | 82 files | 64 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
+| Added (`port/instance/`) | 84 files | 66 project-authored/adapted overlay files + 18 pinned upstream files (17 Carbon runtime files + `version`) |
 | Untouched | Upstream `LICENSE`, `htdocs/**`, `root/**`, `ucode/**`, `scripts/**`, `tests/**`, `Makefile`, `package.json`, `po/**`, … | `git diff` against upstream `a43fe4d` only shows README / NOTICE / PORTING / port |
 
 **d. What is explicitly NOT upstream Carbon**
@@ -79,12 +79,14 @@ git diff --name-status upstream/main..main -- . ':!port'
 # LICENSE is identical to upstream (empty output)
 git diff upstream/main main -- LICENSE
 
-# All 17 pinned Carbon snapshot files equal upstream 987f016 byte-for-byte (no DIFF lines)
+# Pinned Carbon snapshot vs upstream 987f016: only carbon.js shows a DIFF
+# (local iStore simple-menu entry); every other file must match byte-for-byte.
 for f in $(git ls-tree -r --name-only 987f016 htdocs/luci-static/carbon); do
   rel="port/instance/www/luci-static/carbon/${f#htdocs/luci-static/carbon/}"
   cmp <(git show 987f016:$f) <(git show HEAD:$rel) || echo "DIFF $f"
 done
-cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/instance/usr/share/carbon/version) && echo version-ok
+# version is intentionally bumped to 1.2.6-r2 (local patch), so this line shows the diff
+cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/instance/usr/share/carbon/version) || true
 ```
 
 (`upstream` points to `https://github.com/mrjoechen/luci-theme-carbon.git`; `origin` points to this fork, `https://github.com/h910056902/luci-theme-carbon.git`.)
@@ -123,12 +125,13 @@ A stock Carbon install replaces the system theme and affects the whole of LuCI. 
 | Theme switch | `/admin/system/carbon-theme` → `carbon/theme.htm` | Switch this instance between Carbon and stock NRadio (writes `theme.name` in `/etc/config/carbon`) |
 | Crontab | `/admin/system/crontab` | Private localized `admin_system/crontab.lua`; save logic unchanged |
 | OpenClash Earth picker + page skin | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` | Injected card at the top of OpenClash's overview (vendor page files untouched): offline Canvas 2D globe with region clusters, a green “Connected” tag on the live exit and a click popover anchored beside the region marker that names it (connected badge, best latency, live test progress); a latency panel beside the globe (test-all paints a radar sweep with per-marker ripples, a per-node probe pings the target region and flashes green/red on result; clicking a region or node flies the globe there; switching is Selector-only, URLTest/Fallback stay read-only); a “Connected” status pill in the header (click to focus the current exit) and an OpenClash master switch (`openclash-service` starts/stops the service in the background and polls its state); light/dark, zh/en, desktop/mobile; private Lua client talks to the local mihomo controller, API secret stays on the router; bundled d3-array/d3-geo/topojson-client/Natural Earth data (see `NOTICE`). On non-overview OpenClash subpages the picker becomes a floating launcher; `openclash-carbon.css` (scoped to `admin-services-openclash*` excluding `/ocspeed`) remaps OpenClash + Carbon CBI tokens to the Earth blue/soft-card look for overview cards, forms, tables, config editor and log viewer |
+| iStore app store | `/admin/store/*` (registered by `luci-app-store` once iStore is installed) → `carbon/istore-carbon.css` + 3 instance symlinks | The 10086 instance reuses the iStore installed on the device: `controller/store.lua` and `view/store/main.htm` load from the global Lua tree; `/www/luci-static/istore` and `resources/{tasks,xterm}` are shared into the private docroot by symlink (skipped when iStore is absent); `istore-carbon.css` loads only on `admin/store`, quiets the version link beside the title, gives app cards Carbon's surface, and at ≤640px hides the tag row under the icon, shrinks the icon column and lets titles wrap; the simple menu adds an iStore entry after Overview by default |
 | System / admin | `/admin/system/system`, `/admin/system/admin`, `/admin/system/flash` | Stock CBI pages; duplicate `reset` / `argon-config` hidden, `admin` injected (password / SSH) and `flash` aliased to `flashops` |
 
 ### 1.4 Isolation principles
 
 - **Never modify** existing sections in `/etc/config/uhttpd`; only add `uhttpd.carbon10086`. `/etc/config/wireless`, `/etc/config/dhcp` etc. are only changed by normal page usage (saving settings).
-- Every file lives under the instance directory `/overlay/nradio-apps/openwrt-luci-carbon/`, plus `/etc/config/carbon` and `/etc/config/uhttpd`; the instance contains **zero symlinks**.
+- Every file lives under the instance directory `/overlay/nradio-apps/openwrt-luci-carbon/`, plus `/etc/config/carbon` and `/etc/config/uhttpd`; the instance contains only 3 symlinks (`www/luci-static/istore`, `www/luci-static/resources/{tasks,xterm}`), all pointing at iStore assets installed on the device (no third-party files copied).
 - Rolling back only restores those two configs and stops the instance section; the stock LuCI is unaffected (see [Rollback](#7-rollback-and-uninstall)).
 
 ---
@@ -180,7 +183,7 @@ luci-theme-carbon/
 ├── PORTING.md / PORTING.zh-CN.md # this guide (English / Chinese)
 ├── htdocs/ root/ ucode/ ...      # upstream theme sources (follow upstream main)
 └── port/                         # ★ isolated-instance port layer (new in this fork, Apache-2.0)
-    ├── instance/                 # tracked overlay (82 files)
+    ├── instance/                 # tracked overlay (84 files)
     │   ├── www/cgi-bin/luci      # private wrapper (mode 0755)
     │   ├── www/luci-static/carbon/  # private assets + pinned upstream runtime files
     │   └── usr/lib/lua/          # carbon10086 modules, private views, private CBI models
@@ -217,14 +220,14 @@ luci-theme-carbon/
     │   └── luci/
     │       ├── model/cbi/...                      # private CBI models (2)
     │       └── view/...                           # private views (incl. themes/carbon, themes/nradio)
-    └── share/carbon/version                       # 1.2.6-r1
+    └── share/carbon/version                       # 1.2.6-r2
 ```
 
 ### 3.3 Three file origins
 
 | Origin | Location | In Git? | Notes |
 | --- | --- | --- | --- |
-| Project code + pinned upstream snapshot | `port/instance/` | Yes | 82 files = 64 project-authored/adapted + 18 upstream runtime files (17 under `www/luci-static/carbon` + `usr/share/carbon/version`); includes the bundled Earth picker libraries/data under `www/luci-static/carbon/openclash-earth/` (see `NOTICE`) |
+| Project code + pinned upstream snapshot | `port/instance/` | Yes | 84 files = 66 project-authored/adapted + 18 upstream runtime files (17 under `www/luci-static/carbon` + `usr/share/carbon/version`); includes the bundled Earth picker libraries/data under `www/luci-static/carbon/openclash-earth/` (see `NOTICE`) |
 | Unmodified stock firmware assets | `port/shared/` (run `sync_shared.py`) | No | 221 files: `istore-ui` 26, `nradio` 106, `resources` 84, NRadio theme views 4, stock login 1 (stored as `themes/nradio/sysauth.htm`) |
 | Build output | — | — | 302 files uploaded after merge (junk such as `cbi.js.bak` skipped automatically) |
 
@@ -595,7 +598,7 @@ git push origin main
 | JSON encode/decode | `carbon10086/json.lua` | Pure Lua (firmware may lack `cjson`) |
 | Helpers / command exec / `instance_root` | `carbon10086/util.lua` | `M.exec` uses `io.popen`; always whitelist arguments |
 | Shared JS / global CSS | `www/luci-static/carbon/carbon-luci.js`, `carbon-10086.css` | Loaded on all Carbon pages via header/footer |
-| Page-specific enhancement | `wireless.{css,js}`, `hosts.{css,js}`, `logview.{css,js}`, `firewall.css`, `procmgr.css`, `realtime-embed.js`, `openclash-earth.{css,js}` + `openclash-earth/**`, `openclash-carbon.css` | Loaded by the matching private view or route, scoped to the page/instance; Earth picker is injected by `footer.htm` only on `admin/services/openclash` (all subroutes except the `/ocspeed` speed-test app) and bundles its globe libs/world data offline; `openclash-carbon.css` skins OpenClash pages without touching vendor CSS/JS |
+| Page-specific enhancement | `wireless.{css,js}`, `hosts.{css,js}`, `logview.{css,js}`, `firewall.css`, `procmgr.css`, `realtime-embed.js`, `openclash-earth.{css,js}` + `openclash-earth/**`, `openclash-carbon.css`, `istore-carbon.css` | Loaded by the matching private view or route, scoped to the page/instance; Earth picker is injected by `footer.htm` only on `admin/services/openclash` (all subroutes except the `/ocspeed` speed-test app) and bundles its globe libs/world data offline; `openclash-carbon.css` skins OpenClash pages without touching vendor CSS/JS |
 | Templates | `port/instance/usr/lib/lua/luci/view/**` | Overlay private views |
 | Private CBI models | `port/instance/usr/lib/lua/luci/model/cbi/**` | Currently `admin_network/wifi.lua`, `admin_system/crontab.lua` |
 | Extra Chinese strings | `www/luci-static/carbon/i18n/carbon10086-zh-cn.js` | ~100 key/value pairs used by `carbon.js` via `data-t` |
@@ -605,7 +608,7 @@ git push origin main
 
 1. **Static assets** (`.css` / `.js` / `i18n/*.js`): besides redeploying, bump the `?v=` query in the template that references them, or browsers serve stale files. Current references:
    - `themes/carbon/header.htm`: `wireless.css?v=20261231d`, `hosts.css?v=20261231b` (plus Carbon's built-in assets);
-   - `themes/carbon/footer.htm`: `carbon-luci.js?v=20261229e`, `realtime-embed.js?v=20261230c`, `wireless.js?v=20261231f`, `hosts.js?v=20261231b`, `openclash-carbon.css?v=20261231f`, `openclash-earth.js?v=20261231h` (the Earth loader appends its own `?v=` to CSS/globe/vendor assets);
+   - `themes/carbon/footer.htm`: `carbon-luci.js?v=20261229e`, `realtime-embed.js?v=20261230c`, `wireless.js?v=20261231f`, `hosts.js?v=20261231b`, `openclash-carbon.css?v=20261231f`, `openclash-earth.js?v=20261231h` (the Earth loader appends its own `?v=` to CSS/globe/vendor assets); `admin/store` routes load `istore-carbon.css?v=20261231a`;
    - page-level assets are referenced in their private views or `carbon-10086.css`.
 2. **Wrapper** (`www/cgi-bin/luci`) needs no module-cache invalidation, but it is a CGI script and must be mode `0755` (the packager enforces this).
 3. **`carbon10086/*.lua`**: the wrapper clears `/tmp/luci-modulecache/636172626F6E31303038362E*` when the `mtime:size` signature changes. **New modules** must be added to the `names` list at wrapper line 48.
@@ -839,13 +842,13 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | Category | Examples | Rights / license |
 | --- | --- | --- |
 | Upstream theme (repo root `htdocs/`, `root/`, `ucode/`, …) | `carbon.css`, `carbon.js`, `topology.js`, `brands.js`, `i18n/*`, `root/usr/share/carbon/*`, `ucode/*` | mrjoechen/luci-theme-carbon and contributors, Apache-2.0; brand glyphs in `brands.js` come from Simple Icons (CC0 1.0) |
-| Pinned upstream snapshot inside the instance (18 files) | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`, `usr/share/carbon/version` | Same as above, copied verbatim to pin the verified runtime version |
-| Original project work (most of the 64 overlay files) | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`, `www/cgi-bin/luci`, `view/carbon/*`, `view/themes/carbon/*`, `view/sysauth.htm`, `view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`, `view/admin_network/{wifi_overview,wifi_status}.htm`, `view/indexer.htm`, `view/nradio_plugin/confirm_submit.htm`, all `carbon/*.css|js` (`firewall.css`, `hosts.*`, `logview.*`, `procmgr.css`, `wireless.*`, `realtime-embed.js`, `carbon-luci.js`, `carbon-10086.css`, `openclash-earth.*`, `openclash-carbon.css`, `openclash-earth/{regions.js,openclash-earth-globe.js}`, `i18n/carbon10086-zh-cn.js`) | This project, Apache-2.0; some views (`load`, `bandwidth`, `wireless`, `iptables`, …) are adapted from OpenWrt LuCI views and retain the original copyright and Apache-2.0 headers |
+| Pinned upstream snapshot inside the instance (18 files) | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`, `usr/share/carbon/version` | Same as above, copied verbatim to pin the verified runtime version; `carbon.js` carries one local patch (iStore simple-menu entry) and `version` is bumped to `1.2.6-r2` |
+| Original project work (most of the 66 overlay files) | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`, `www/cgi-bin/luci`, `view/carbon/*`, `view/themes/carbon/*`, `view/sysauth.htm`, `view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`, `view/admin_network/{wifi_overview,wifi_status}.htm`, `view/indexer.htm`, `view/nradio_plugin/confirm_submit.htm`, all `carbon/*.css|js` (`firewall.css`, `hosts.*`, `logview.*`, `procmgr.css`, `wireless.*`, `realtime-embed.js`, `carbon-luci.js`, `carbon-10086.css`, `openclash-earth.*`, `openclash-carbon.css`, `istore-carbon.css`, `openclash-earth/{regions.js,openclash-earth-globe.js}`, `i18n/carbon10086-zh-cn.js`) | This project, Apache-2.0; some views (`load`, `bandwidth`, `wireless`, `iptables`, …) are adapted from OpenWrt LuCI views and retain the original copyright and Apache-2.0 headers |
 | Bundled third-party libraries/data (Earth picker) | `carbon/openclash-earth/vendor/{d3-array.min.js,d3-geo.min.js,topojson-client.min.js}` + license files, `carbon/openclash-earth/world-110m.json` + `vendor/world-atlas.LICENSE.txt` | Unmodified third-party files, not Apache-2.0: d3-array/d3-geo/topojson-client under ISC (d3-geo bundle also carries the MIT GeographicLib notice), world-atlas TopoJSON built from public-domain Natural Earth data; details and license copies in `NOTICE` and next to the files |
 | Ported from upstream | `usr/lib/lua/carbon10086/names.lua`, `settings.lua` | Ported from upstream `luci.carbon_names` / `luci.carbon_update` (rpcd ucode), Apache-2.0, attribution in file headers |
 | OpenWrt LuCI derivatives | `view/admin_status/{load,bandwidth,wireless,iptables,index}.htm`, `view/cbi/wireless_modefreq.htm`, `view/admin_network/*`, `view/nradio_plugin/confirm_submit.htm`, … | Original copyright OpenWrt / LuCI authors (`Copyright 2008 Steven Barth`, `Copyright 2008-2015/2010 Jo-Philipp Wich` et al., Apache-2.0) |
 | Modified vendor firmware pages (**not** Apache-2.0-only) | `view/admin_status/kp_procmgr.htm` (istore-ui process page), `view/admin_status/iptables.htm` (one-line stylesheet change), `view/nradio_wifi/{template,wifi_advance,wifi_underline}.htm`, `model/cbi/admin_network/wifi.lua` (stock Wi-Fi model, 4-line WEP slot fix) | Original rights remain with NRadio / iStoreOS firmware and authors; the port's modifications are contributed under Apache-2.0, but these files are not useful without that firmware. See `NOTICE` sections "Firmware-derived files" and "Firmware assets NOT redistributed" |
-| **Not redistributed** stock assets (fetched by `sync_shared.py` from the user's device) | `/www/luci-static/{istore-ui,nradio,resources}/**` (incl. OpenClash and LuCI resources), `themes/nradio/{header,header_simple,footer,footer_simple}.htm`, stock `/usr/lib/lua/luci/view/sysauth.htm` (stored as `themes/nradio/sysauth.htm`) | Not part of this repository and not covered by this project's Apache-2.0 grant; rights remain with their respective projects/vendors (e.g. LuCI resources Apache-2.0, OpenClash resources with its authors, iStore/NRadio assets with the vendor) |
+| **Not redistributed** stock assets (fetched by `sync_shared.py` from the user's device) | `/www/luci-static/{istore-ui,nradio,resources}/**` (incl. OpenClash and LuCI resources), `themes/nradio/{header,header_simple,footer,footer_simple}.htm`, stock `/usr/lib/lua/luci/view/sysauth.htm` (stored as `themes/nradio/sysauth.htm`), iStore assets installed on the device (`/www/luci-static/istore/**`, `/usr/lib/lua/luci/{controller/store.lua,view/store/main.htm}`; only symlinked into the instance, never copied) | Not part of this repository and not covered by this project's Apache-2.0 grant; rights remain with their respective projects/vendors (e.g. LuCI resources Apache-2.0, OpenClash resources with its authors, iStore/NRadio assets with the vendor) |
 
 ### 12.3 Redistribution checklist
 

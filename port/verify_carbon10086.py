@@ -298,7 +298,7 @@ def main():
 
     settings = g("settings")
     check("settings defaults", settings == {"default_home": False, "content_width": "standard", "dashboard_custom": False,
-                                            "simple_menu_custom": False, "logo": "", "version": "1.2.6-r1"}, settings)
+                                            "simple_menu_custom": False, "logo": "", "version": "1.2.6-r2"}, settings)
 
     # ---- 5. device names persistence ----
     st, r = api_post("device-name-set", {"mac": "C2:97:80:AD:4A:E2", "name": "  客厅   Apple  TV ", "type": "tv"}, tok)
@@ -650,15 +650,15 @@ def main():
     # ---- 11. static assets / symlinks ----
     for name, path in [
         ("carbon-luci.js", "/luci-static/carbon/carbon-luci.js"),
-        ("carbon.css", "/luci-static/carbon/carbon.css?v=1.2.6-r1"),
+        ("carbon.css", "/luci-static/carbon/carbon.css?v=1.2.6-r2"),
         ("carbon-10086.css", "/luci-static/carbon/carbon-10086.css?v=20261231c"),
         ("wireless.css", "/luci-static/carbon/wireless.css?v=20261231d"),
         ("wireless.js", "/luci-static/carbon/wireless.js?v=20261231f"),
         ("hosts.css", "/luci-static/carbon/hosts.css?v=20261231b"),
         ("hosts.js", "/luci-static/carbon/hosts.js?v=20261231b"),
-        ("carbon.js", "/luci-static/carbon/carbon.js?v=1.2.6-r1"),
-        ("topology.js", "/luci-static/carbon/topology.js?v=1.2.6-r1"),
-        ("i18n zh-cn", "/luci-static/carbon/i18n/zh-cn.js?v=1.2.6-r1"),
+        ("carbon.js", "/luci-static/carbon/carbon.js?v=1.2.6-r2"),
+        ("topology.js", "/luci-static/carbon/topology.js?v=1.2.6-r2"),
+        ("i18n zh-cn", "/luci-static/carbon/i18n/zh-cn.js?v=1.2.6-r2"),
         ("logview.css", "/luci-static/carbon/logview.css?v=20261231a"),
         ("logview.js", "/luci-static/carbon/logview.js?v=20261230a"),
         ("realtime-embed.js", "/luci-static/carbon/realtime-embed.js?v=20261230c"),
@@ -673,9 +673,20 @@ def main():
         ("openclash-earth d3-geo", "/luci-static/carbon/openclash-earth/vendor/d3-geo.min.js?v=20261231h"),
         ("openclash-earth topojson", "/luci-static/carbon/openclash-earth/vendor/topojson-client.min.js?v=20261231h"),
         ("openclash-earth world-110m", "/luci-static/carbon/openclash-earth/world-110m.json?v=20261231h"),
+        ("istore-carbon.css", "/luci-static/carbon/istore-carbon.css?v=20261231a"),
     ]:
         st, hs, txt, raw = get(path)
         check("static " + name, st == 200 and len(raw) > 100, (st, len(raw)))
+
+    # ---- 11b. iStore page inside the Carbon instance (when iStore is installed) ----
+    st, hs, ist_html, raw = get("/cgi-bin/luci/admin/store/pages", cookie=ck)
+    if st == 200 and 'id="app"' in ist_html:
+        check("iStore page loads Carbon iStore layer", "istore-carbon.css" in ist_html
+              and "iStore" in ist_html, (st, ist_html[:160]))
+        st2, hs2, ist_js, raw2 = get("/luci-static/istore/index.js", cookie=ck)
+        check("iStore SPA asset shared into instance", st2 == 200 and len(raw2) > 1000, (st2, len(raw2)))
+    else:
+        print("SKIP iStore page (iStore not installed on this router) ::", st)
 
     # ---- 12. language switch (restores auto) ----
     st, r = api_post("language-set", {"lang": "zh_cn"}, tok)

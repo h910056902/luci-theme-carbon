@@ -1,6 +1,6 @@
 # port/ — Carbon 10086 isolated LuCI instance
 
-This directory is an addition to the upstream Carbon theme ([mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon), Apache-2.0), not part of upstream. The repository root tracks upstream `main` (`a43fe4d`, `v1.2.6-2`); the Carbon runtime files in `instance/www/luci-static/carbon/` and `instance/usr/share/carbon/version` are a pinned, byte-identical copy of upstream `987f016` (`v1.2.6-1`) used by the isolated instance.
+This directory is an addition to the upstream Carbon theme ([mrjoechen/luci-theme-carbon](https://github.com/mrjoechen/luci-theme-carbon), Apache-2.0), not part of upstream. The repository root tracks upstream `main` (`a43fe4d`, `v1.2.6-2`); the Carbon runtime files in `instance/www/luci-static/carbon/` and `instance/usr/share/carbon/version` are pinned to upstream `987f016` (`v1.2.6-1`) used by the isolated instance, with one local patch: `carbon.js` adds the iStore entry to the simple menu and `version` is bumped to `1.2.6-r2`.
 
 This directory contains the tooling and the tracked overlay for running Carbon as a **separate LuCI instance** (default port 10086) on NRadio HC-WT9500 firmware, without touching the stock LuCI instances on ports 80/8080.
 
@@ -10,7 +10,7 @@ Full adaptation guide: [`../PORTING.zh-CN.md`](../PORTING.zh-CN.md) (Chinese) ·
 
 | Path | Tracked | Purpose |
 | --- | --- | --- |
-| `instance/` | yes | Overlay (82 files): private CGI wrapper, `carbon10086.*` Lua modules (incl. the local mihomo client for the OpenClash Earth picker), private views/CBI models, private CSS/JS (incl. the offline Earth picker with bundled d3/topojson/Natural Earth assets and the OpenClash page skin `openclash-carbon.css`), plus a pinned snapshot of the upstream Carbon runtime files the port was verified with |
+| `instance/` | yes | Overlay (84 files): private CGI wrapper, `carbon10086.*` Lua modules (incl. the local mihomo client for the OpenClash Earth picker), private views/CBI models, private CSS/JS (incl. the offline Earth picker with bundled d3/topojson/Natural Earth assets, the OpenClash page skin `openclash-carbon.css` and the iStore layer `istore-carbon.css`), plus a pinned snapshot of the upstream Carbon runtime files the port was verified with |
 | `shared/` | no | Unmodified stock firmware assets copied from your own router by `sync_shared.py` (221 files) |
 | `backup/` | no | Local `uhttpd` / `carbon` snapshots taken before every deployment |
 | `.env` | no | Your real connection settings (copy from `.env.example`) |
@@ -33,7 +33,7 @@ cp port/.env.example port/.env        # Windows: copy port\.env.example port\.en
 # edit port/.env -> CARBON_HOST, CARBON_SSH_PASSWORD, ...
 
 python port/sync_shared.py            # once: pull stock assets from the device
-python port/instance_tree.py          # expect 82 overlay + 221 shared = 303 files
+python port/instance_tree.py          # expect 84 overlay + 221 shared = 305 files
 python port/preflight.py              # /tmp-only syntax/template/module checks
 python port/deploy_carbon10086.py     # deploy to port 10086
 python port/audit_carbon10086.py      # read-only page/asset crawl

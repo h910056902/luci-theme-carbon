@@ -1,0 +1,69 @@
+/* ==========================================================================
+   iStore page inside the Carbon instance (admin/store/*)
+   iStore ships its own Vue scoped styles; this layer only blends the shell
+   with Carbon (quiet version link, card surface, readable phone layout) and
+   never touches its behaviour or install buttons.
+   ========================================================================== */
+
+/* Version link beside the page title: quiet, like other Carbon pages. */
+body[data-page^="admin-store"] h2[name="content"] a {
+	color: var(--cb-text-3);
+	font-size: 13px;
+	font-weight: 600;
+	vertical-align: 2px;
+}
+body[data-page^="admin-store"] h2[name="content"] a:hover {
+	color: var(--cb-accent);
+}
+
+/* App cards follow Carbon's surface language (radius, edge, soft shadow). */
+body[data-page^="admin-store"] .app-container {
+	border-radius: 14px;
+	border: 1px solid var(--cb-border);
+	background: var(--cb-card);
+	box-shadow: var(--cb-shadow);
+}
+
+/* Phone: the 150px icon column squeezed the text column and clipped titles
+   to "iStore…". Shrink the icon column, hide the tiny tag row under it and
+   let the title wrap. */
+@media (max-width: 640px) {
+	body[data-page^="admin-store"] .app-container {
+		padding: 12px;
+		margin: 8px 0;
+	}
+	body[data-page^="admin-store"] .app-container .app-info .app-f {
+		max-width: 64px;
+	}
+	body[data-page^="admin-store"] .app-container .app-info .app-f .app-icon {
+		width: 56px;
+		height: 56px;
+	}
+	body[data-page^="admin-store"] .app-container .app-info .app-f .app-tags {
+		display: none;
+	}
+	body[data-page^="admin-store"] .app-container .app-info .app-r {
+		max-width: calc(100% - 64px);
+		padding: 0 0 0 12px;
+	}
+	body[data-page^="admin-store"] .app-container .app-info .app-r .app-title {
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
+		font-size: 17px;
+		line-height: 1.3;
+		padding-top: 0;
+		margin-bottom: 6px;
+	}
+	body[data-page^="admin-store"] .app-container .app-info .app-r .app-as {
+		font-size: 12px;
+		margin-bottom: 6px;
+	}
+	body[data-page^="admin-store"] .tags-container .cbi-button,
+	body[data-page^="admin-store"] .sort-container .cbi-button {
+		min-height: 28px;
+		padding-top: 2px;
+		padding-bottom: 2px;
+		font-size: 12px;
+	}
+}

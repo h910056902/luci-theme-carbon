@@ -84,6 +84,12 @@ def main():
             + REMOTE_ROOT + "/www/luci-static/istore-ui " + REMOTE_ROOT + "/www/luci-static/nradio-nui "
             + REMOTE_ROOT + "/www/luci-static/nradio-skin && "
             "tar -xf /tmp/carbon10086.tar -C " + REMOTE_ROOT + " && "
+            # iStore (installed on the router at /www/luci-static/istore) is shared
+            # into the private docroot by symlink so its SPA assets and the task/xterm
+            # libraries it loads resolve under the 10086 instance too.
+            "if [ -d /www/luci-static/istore ]; then ln -sfn /www/luci-static/istore " + REMOTE_ROOT + "/www/luci-static/istore; fi && "
+            "if [ -d /www/luci-static/resources/tasks ]; then ln -sfn /www/luci-static/resources/tasks " + REMOTE_ROOT + "/www/luci-static/resources/tasks; fi && "
+            "if [ -d /www/luci-static/resources/xterm ]; then ln -sfn /www/luci-static/resources/xterm " + REMOTE_ROOT + "/www/luci-static/resources/xterm; fi && "
             "chmod 755 " + REMOTE_ROOT + "/www/cgi-bin/luci && "
             "rm -f /tmp/carbon10086.tar /tmp/luci-indexcache-carbon10086 /tmp/carbon10086-modcache.sig "
             "/tmp/luci-modulecache/636172626F6E31303038362E* && echo DEPLOY_FILES_OK"

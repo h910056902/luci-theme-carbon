@@ -38,7 +38,7 @@
 | 对象 | 上游标识 | 上游提交 | 在本仓库的位置 | 说明 |
 | --- | --- | --- | --- | --- |
 | 仓库根目录（上游主题源码） | `v1.2.6-2-ga43fe4d`（`v1.2.6` 之后 2 个提交） | `a43fe4d` | 根目录 `htdocs/`、`root/`、`ucode/`、`scripts/`、`tests/` 等 | 跟随上游 `main` 最新；**除 README 两处 fork 说明外零改动**，上游 `Makefile`、构建脚本、测试、安装脚本仍可直接使用 |
-| 实例运行时快照 | `v1.2.6-1-g987f016` | `987f016` | `port/instance/www/luci-static/carbon/**`（17 个文件）与 `port/instance/usr/share/carbon/version`（`1.2.6-r1`） | 作者实际部署并验证过的运行时版本；与上游 `987f016` 的对应文件**逐字节一致**（`git show` blob 比对 18/18 相同），固定下来保证实例可复现 |
+| 实例运行时快照 | `v1.2.6-1-g987f016` + 本地补丁（`1.2.6-r2`） | `987f016` | `port/instance/www/luci-static/carbon/**` 与 `port/instance/usr/share/carbon/version`（`1.2.6-r2`） | 运行时基于上游 `987f016` 快照；本地仅 `carbon.js` 在简洁菜单加入 iStore 入口（`store/pages`）并把 `version` 升到 `1.2.6-r2` 以刷新缓存，其余文件仍与上游逐字节一致 |
 
 > 为什么实例不直接用根目录最新版？上游 `987f016..a43fe4d` 只改了 `carbon.js`、`topology.js`（路由过滤修复）和对应测试；实例按“已部署验证的快照”固定运行时版本，避免上游更新在未重新验证前改变线上行为。需要跟进时按 [8.4](#84-跟随上游更新) 覆盖并重新验证即可。
 
@@ -56,7 +56,7 @@
 | 修改 | `README.md`、`README.zh-CN.md` | 各增加 4 行 Fork 说明（指向 `PORTING*.md`、`NOTICE`、`LICENSE`），其余正文保持上游原样 |
 | 新增（根目录） | `NOTICE`、`PORTING.zh-CN.md`、`PORTING.md` | 许可证署名/修改声明与中英文适配文档 |
 | 新增（`port/`） | `port/*.py`（9 个工具）、`port/README.md`、`port/.env.example`、`port/.gitignore`、`port/.gitattributes` | 配置读取、SSH、同步原厂资源、实例树打包、预检、部署、回滚、审计、端到端验证 |
-| 新增（`port/instance/`） | 82 个文件 | 64 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`）；含地球选节点功能离线打包的第三方库与地图数据（`www/luci-static/carbon/openclash-earth/`，许可见 `NOTICE`） |
+| 新增（`port/instance/`） | 84 个文件 | 66 个项目自研/改写的叠加文件 + 18 个上游固定快照文件（17 个 Carbon 运行时文件 + `version`）；含地球选节点功能离线打包的第三方库与地图数据（`www/luci-static/carbon/openclash-earth/`，许可见 `NOTICE`） |
 | 未修改 | 上游 `LICENSE`、`htdocs/**`、`root/**`、`ucode/**`、`scripts/**`、`tests/**`、`Makefile`、`package.json`、`po/**` 等 | 根目录与上游 `a43fe4d` 的 `git diff` 只显示 README / NOTICE / PORTING / port |
 
 **d. 明确不属于上游 Carbon 的部分**
@@ -77,12 +77,13 @@ git diff --name-status upstream/main..main -- . ':!port'
 # LICENSE 与上游完全一致（输出为空）
 git diff upstream/main main -- LICENSE
 
-# 实例内 17 个 Carbon 快照文件与上游 987f016 逐字节一致（无 DIFF 输出即一致）
+# 实例内 Carbon 快照与上游 987f016 对比：仅 carbon.js 有 DIFF（本地 iStore 简洁菜单入口），其余文件必须逐字节一致
 for f in $(git ls-tree -r --name-only 987f016 htdocs/luci-static/carbon); do
   rel="port/instance/www/luci-static/carbon/${f#htdocs/luci-static/carbon/}"
   cmp <(git show 987f016:$f) <(git show HEAD:$rel) || echo "DIFF $f"
 done
-cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/instance/usr/share/carbon/version) && echo version-ok
+# version 有意升为 1.2.6-r2（本地补丁），此处会显示差异
+cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/instance/usr/share/carbon/version) || true
 ```
 
 （`upstream` 指向上游仓库 `https://github.com/mrjoechen/luci-theme-carbon.git`，`origin` 指向本仓库 `https://github.com/h910056902/luci-theme-carbon.git`。）
@@ -121,12 +122,13 @@ cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/insta
 | 主题切换 | `/admin/system/carbon-theme` → `carbon/theme.htm` | 本实例在 Carbon 与原厂 NRadio 主题间切换（写入 `/etc/config/carbon` 的 `theme.name`） |
 | 计划任务 | `/admin/system/crontab` | 私有本地化 `admin_system/crontab.lua`，保存逻辑与原版一致 |
 | OpenClash 地球选节点 + 页面皮肤 | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` | 在 OpenClash 概览顶部嵌入可折叠卡片（不改原厂页面文件）：离线 Canvas 2D 地球（地区聚合、悬停提示、拖拽/滚轮缩放、自动旋转，当前出口带绿色“已连接”标签，点击地球地区时气泡锚定在该地标记旁并转到该地，气泡显示已连接/最低延迟与测速进度）、旁边的延迟面板（自动测速时地球以雷达扫描和逐点脉冲表示探测中，单节点测速时目标地区显示扩散波纹并以绿/红圈回显结果；点击地区或节点时地球转到对应位置，节点切换仅 Selector 可切换，URLTest/Fallback 只读）、标题栏“已连接”状态胶囊（点击定位当前出口）与 OpenClash 总开关（`openclash-service` 后台启停服务并轮询状态）；支持浅/深色、中/英、桌面/移动端；私有 Lua 客户端只连本机 mihomo 控制器，API 密钥不离开路由器；离线内置 d3-array/d3-geo/topojson-client 与 Natural Earth 数据（见 `NOTICE`）。其他 OpenClash 子页面把选节点收为右下角悬浮按钮；`openclash-carbon.css`（作用域限定 `admin-services-openclash*` 且排除 `/ocspeed`）把 OpenClash 与 Carbon CBI 的配色/圆角/阴影统一到地球蓝与柔和卡片风格，覆盖概览卡片、表单、表格、配置编辑器与运行日志 |
+| iStore 应用商店适配 | `/admin/store/*`（iStore 安装后由 `luci-app-store` 注册）→ `carbon/istore-carbon.css` + 实例内 3 个软链接 | 10086 实例直接复用设备上安装的 iStore：`controller/store.lua`、`view/store/main.htm` 从全局 Lua 目录加载；`/www/luci-static/istore` 与 `resources/{tasks,xterm}` 以软链接共享进实例私有 docroot（未安装 iStore 时不创建）；`istore-carbon.css` 仅在 `admin/store` 路由加载，低调化标题版本链接、把应用卡片统一为 Carbon 卡片表面，并在 ≤640px 隐藏图标下标签行、缩小图标列、允许标题换行；简洁模式菜单默认在「概览」后增加 iStore 入口 |
 | 系统设置 / 管理 | `/admin/system/system`、`/admin/system/admin`、`/admin/system/flash` | 保留原厂 CBI 页面；隐藏重复的 `reset` / `argon-config`，新增 `admin`（密码/SSH 管理）并把 `flash` 指向 `flashops` |
 
 ### 1.4 与原厂固件的隔离原则
 
 - **不修改** `/etc/config/uhttpd` 里任何已有段，只新增 `uhttpd.carbon10086`；不修改 `/etc/config/wireless`、`/etc/config/dhcp` 等业务配置（页面内保存操作除外，属于正常使用）。
-- 所有文件只落在实例目录 `/overlay/nradio-apps/openwrt-luci-carbon/` 与 `/etc/config/carbon`、`/etc/config/uhttpd` 中；实例内 **0 个符号链接**。
+- 所有文件只落在实例目录 `/overlay/nradio-apps/openwrt-luci-carbon/` 与 `/etc/config/carbon`、`/etc/config/uhttpd` 中；实例内仅有 3 个软链接（`www/luci-static/istore`、`www/luci-static/resources/{tasks,xterm}`），全部指向设备上已安装的 iStore 资源，不复制第三方文件。
 - 回退时只需恢复这两个配置并停用实例段，原厂 LuCI 不受影响（见[回滚与卸载](#7-回滚与卸载)）。
 
 ---
@@ -178,7 +180,7 @@ luci-theme-carbon/
 ├── PORTING.zh-CN.md / PORTING.md # 本指南（中 / 英）
 ├── htdocs/ root/ ucode/ ...      # 上游主题源码（可继续跟进上游更新）
 └── port/                         # ★ 独立实例移植层（本仓库新增，Apache-2.0）
-    ├── instance/                 # 入库存档的叠加层（82 个文件）
+    ├── instance/                 # 入库存档的叠加层（84 个文件）
     │   ├── www/cgi-bin/luci      # 私有 wrapper（可执行 0755）
     │   ├── www/luci-static/carbon/  # 私有静态资源 + 固定版本的上游主题文件
     │   └── usr/lib/lua/          # carbon10086 模块、私有视图、私有 CBI 模型
@@ -215,14 +217,14 @@ luci-theme-carbon/
     │   └── luci/
     │       ├── model/cbi/...                      # 私有 CBI 模型（2 个）
     │       └── view/...                           # 私有视图（含 themes/carbon、themes/nradio 原厂视图）
-    └── share/carbon/version                       # 1.2.6-r1
+    └── share/carbon/version                       # 1.2.6-r2
 ```
 
 ### 3.3 三类来源文件
 
 | 来源 | 存放位置 | 是否进 Git | 说明 |
 | --- | --- | --- | --- |
-| 项目自研 + 上游固定快照 | `port/instance/` | 是 | 82 个文件 = 64 个项目自研/改写文件 + 18 个上游运行时文件（`www/luci-static/carbon` 下 17 个 + `usr/share/carbon/version`）；其中包含地球选节点离线打包的第三方库与地图数据（见 `NOTICE`） |
+| 项目自研 + 上游固定快照 | `port/instance/` | 是 | 84 个文件 = 66 个项目自研/改写文件 + 18 个上游运行时文件（`www/luci-static/carbon` 下 17 个 + `usr/share/carbon/version`）；其中包含地球选节点离线打包的第三方库与地图数据（见 `NOTICE`） |
 | 原厂固件未修改资源 | `port/shared/`（先执行 `sync_shared.py`） | 否 | 221 个文件：`istore-ui` 26、`nradio` 106、`resources` 84、NRadio 主题视图 4、原厂登录页 1（存为 `themes/nradio/sysauth.htm`） |
 | 构建输出 | — | — | 合并后共 **302** 个文件上传（自动忽略 `cbi.js.bak` 等垃圾文件） |
 
@@ -596,7 +598,7 @@ git push origin main
 | JSON 编解码 | `carbon10086/json.lua` | 纯 Lua 实现，避免固件缺 `cjson` |
 | 工具函数 / 命令执行 / instance_root | `carbon10086/util.lua` | `M.exec` 用 `io.popen`，调用前必须做参数白名单 |
 | 公共 JS / 全局样式 | `www/luci-static/carbon/carbon-luci.js`、`carbon-10086.css` | 所有 Carbon 页面都会加载（由 header/footer 引入） |
-| 各页面增强 | `wireless.{css,js}`、`hosts.{css,js}`、`logview.{css,js}`、`firewall.css`、`procmgr.css`、`realtime-embed.js`、`openclash-earth.{css,js}` + `openclash-earth/**`、`openclash-carbon.css` | 由对应私有视图或路由按需引入，默认**只作用于本页/本实例**；地球选节点仅由 `footer.htm` 在 `admin/services/openclash` 路由（除 `/ocspeed` 测速应用外的全部子页）加载，地球库与地图数据全部离线内置；`openclash-carbon.css` 为 OpenClash 页面换肤，不改动原厂 CSS/JS |
+| 各页面增强 | `wireless.{css,js}`、`hosts.{css,js}`、`logview.{css,js}`、`firewall.css`、`procmgr.css`、`realtime-embed.js`、`openclash-earth.{css,js}` + `openclash-earth/**`、`openclash-carbon.css`、`istore-carbon.css` | 由对应私有视图或路由按需引入，默认**只作用于本页/本实例**；地球选节点仅由 `footer.htm` 在 `admin/services/openclash` 路由（除 `/ocspeed` 测速应用外的全部子页）加载，地球库与地图数据全部离线内置；`openclash-carbon.css` 为 OpenClash 页面换肤，不改动原厂 CSS/JS |
 | 页面模板 | `port/instance/usr/lib/lua/luci/view/**` | 私有视图覆盖共享视图 |
 | 私有 CBI 模型 | `port/instance/usr/lib/lua/luci/model/cbi/**` | 目前仅 `admin_network/wifi.lua`、`admin_system/crontab.lua` |
 | 中文补充文案 | `www/luci-static/carbon/i18n/carbon10086-zh-cn.js` | 约 100 条键值对，配合 `carbon.js` 的 `data-t` 机制 |
@@ -606,7 +608,7 @@ git push origin main
 
 1. 修改**静态资源**（`.css` / `.js` / `i18n/*.js`）后，除了重新部署，还要提高模板里引用处的 `?v=` 版本号，否则浏览器会拿旧缓存。当前引用点：
    - `themes/carbon/header.htm`：`wireless.css?v=20261231d`、`hosts.css?v=20261231b`（以及 Carbon 内建资源）；
-   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231f`、`openclash-earth.js?v=20261231h`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；
+   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231f`、`openclash-earth.js?v=20261231h`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；`admin/store` 路由按需加载 `istore-carbon.css?v=20261231a`；
    - 其他页面级资源在各自私有视图或 `carbon-10086.css` 中引用。
 2. 修改 **wrapper 自身**（`www/cgi-bin/luci`）不需要清模块缓存，但它是 CGI 脚本，权限必须是 `0755`（打包脚本会统一设置）。
 3. 修改 `carbon10086/*.lua`：wrapper 通过文件 `mtime:size` 签名自动清理 `/tmp/luci-modulecache/636172626F6E31303038362E*`。**新增模块**要加入 wrapper 第 48 行的 `names` 列表；仅靠 `require` 不会自动触发清理。
@@ -849,13 +851,13 @@ find /overlay/nradio-apps/openwrt-luci-carbon -type l
 | 类别 | 代表文件 | 权利与许可 |
 | --- | --- | --- |
 | 上游主题（仓库根目录 `htdocs/`、`root/`、`ucode/` 等） | `carbon.css`、`carbon.js`、`topology.js`、`brands.js`、`i18n/*`、`root/usr/share/carbon/*`、`ucode/*` | 上游 mrjoechen/luci-theme-carbon 及贡献者，Apache-2.0；`brands.js` 的品牌图形来自 Simple Icons（CC0 1.0） |
-| 实例内固定的上游快照（18 个文件） | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`、`usr/share/carbon/version` | 同上，原样复制未修改，仅用于固定已验证的运行时版本 |
-| 本项目原创（64 个文件中的大部分） | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`、`www/cgi-bin/luci`、`view/carbon/*`、`view/themes/carbon/*`、`view/sysauth.htm`、`view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`、`view/admin_network/{wifi_overview,wifi_status}.htm`、`view/indexer.htm`、`view/nradio_plugin/confirm_submit.htm`、全部 `carbon/*.css|js`（`firewall.css`、`hosts.*`、`logview.*`、`procmgr.css`、`wireless.*`、`realtime-embed.js`、`carbon-luci.js`、`carbon-10086.css`、`openclash-earth.*`、`openclash-carbon.css`、`openclash-earth/{regions.js,openclash-earth-globe.js}`、`i18n/carbon10086-zh-cn.js`） | 本项目，Apache-2.0；其中 `load` / `bandwidth` / `wireless` / `iptables` 等部分页面基于 OpenWrt LuCI 原视图改写，文件头保留了原版权与 Apache-2.0 声明 |
+| 实例内固定的上游快照（18 个文件） | `port/instance/www/luci-static/carbon/{brands.js,carbon.css,carbon.js,logo.svg,topology.js,i18n/*}`、`usr/share/carbon/version` | 同上，原样复制以固定已验证的运行时版本；其中 `carbon.js` 有 1 处本地补丁（简洁菜单增加 iStore 入口），`version` 升为 `1.2.6-r2` |
+| 本项目原创（66 个文件中的大部分） | `usr/lib/lua/carbon10086/{api,data,json,logs,openclash,topology,util,wireless}.lua`、`www/cgi-bin/luci`、`view/carbon/*`、`view/themes/carbon/*`、`view/sysauth.htm`、`view/admin_status/{load,bandwidth,wireless,syslog,dmesg,routes,index}.htm`、`view/admin_network/{wifi_overview,wifi_status}.htm`、`view/indexer.htm`、`view/nradio_plugin/confirm_submit.htm`、全部 `carbon/*.css|js`（`firewall.css`、`hosts.*`、`logview.*`、`procmgr.css`、`wireless.*`、`realtime-embed.js`、`carbon-luci.js`、`carbon-10086.css`、`openclash-earth.*`、`openclash-carbon.css`、`istore-carbon.css`、`openclash-earth/{regions.js,openclash-earth-globe.js}`、`i18n/carbon10086-zh-cn.js`） | 本项目，Apache-2.0；其中 `load` / `bandwidth` / `wireless` / `iptables` 等部分页面基于 OpenWrt LuCI 原视图改写，文件头保留了原版权与 Apache-2.0 声明 |
 | 离线内置的第三方库/数据（地球选节点） | `carbon/openclash-earth/vendor/{d3-array.min.js,d3-geo.min.js,topojson-client.min.js}` + 许可文件、`carbon/openclash-earth/world-110m.json` + `vendor/world-atlas.LICENSE.txt` | 未修改的第三方文件，不属于 Apache-2.0：d3-array / d3-geo / topojson-client 为 ISC 许可（d3-geo 打包内含 MIT 的 GeographicLib 声明），world-atlas TopoJSON 源自公有领域 Natural Earth 数据；详见 `NOTICE` 与各文件旁的许可副本 |
 | 由上游移植 | `usr/lib/lua/carbon10086/names.lua`、`settings.lua` | 分别移植自上游 `luci.carbon_names` / `luci.carbon_update`（rpcd ucode），Apache-2.0，文件头已注明来源 |
 | OpenWrt LuCI 衍生 | `view/admin_status/{load,bandwidth,wireless,iptables,index}.htm`、`view/cbi/wireless_modefreq.htm`、`view/admin_network/*`、`view/nradio_plugin/confirm_submit.htm` 等 | 原版权归 OpenWrt / LuCI 作者（文件头保留 `Copyright 2008 Steven Barth`、`Copyright 2008-2015 Jo-Philipp Wich`、`Copyright 2010 Jo-Philipp Wich` 等 Apache-2.0 声明） |
 | 固件厂商页面改写（**非** Apache-2.0 独有） | `view/admin_status/kp_procmgr.htm`（istore-ui 进程管理页）、`view/admin_status/iptables.htm`（仅 1 行样式引用改动）、`view/nradio_wifi/{template,wifi_advance,wifi_underline}.htm`、`model/cbi/admin_network/wifi.lua`（原厂 Wi-Fi 模型，仅 4 行 WEP 槽位修复） | 原权利归 NRadio / iStoreOS 固件及其作者；本项目仅做兼容/样式适配，改动部分同样以 Apache-2.0 贡献，但这些文件离开该固件无独立用途。详见 `NOTICE` 的 “Firmware-derived files” 与 “Firmware assets NOT redistributed” |
-| **未分发**的原厂固件资源（由 `sync_shared.py` 从用户设备同步） | `/www/luci-static/{istore-ui,nradio,resources}/**`（含 OpenClash 资源、LuCI 资源）、`themes/nradio/{header,header_simple,footer,footer_simple}.htm`、原厂 `/usr/lib/lua/luci/view/sysauth.htm`（存为 `themes/nradio/sysauth.htm`） | 不随本仓库分发，不属于本项目 Apache-2.0 授权范围；各资源版权归原项目/厂商所有（例如 LuCI 资源为 Apache-2.0，OpenClash 资源归其作者，iStore/NRadio 资源归厂商） |
+| **未分发**的原厂固件资源（由 `sync_shared.py` 从用户设备同步） | `/www/luci-static/{istore-ui,nradio,resources}/**`（含 OpenClash 资源、LuCI 资源）、`themes/nradio/{header,header_simple,footer,footer_simple}.htm`、原厂 `/usr/lib/lua/luci/view/sysauth.htm`（存为 `themes/nradio/sysauth.htm`）、设备上安装 iStore 后的 `/www/luci-static/istore/**` 与 `/usr/lib/lua/luci/{controller/store.lua,view/store/main.htm}`（实例仅以软链接共享，不复制） | 不随本仓库分发，不属于本项目 Apache-2.0 授权范围；各资源版权归原项目/厂商所有（例如 LuCI 资源为 Apache-2.0，OpenClash 资源归其作者，iStore/NRadio 资源归厂商） |
 
 ### 12.3 再分发建议
 

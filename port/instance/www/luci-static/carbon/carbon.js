@@ -420,6 +420,7 @@
 	C.SIMPLE_MENU = [
 		{ group: N_('Common'), items: [
 			{ title: N_('Overview'), icon: 'gauge', paths: ['status/overview'] },
+			{ title: N_('iStore'), icon: 'box', paths: ['store/pages', 'store'] },
 			{ title: N_('Internet & Network'), icon: 'globe', paths: ['network/network'] },
 			{ title: N_('Wi-Fi'), icon: 'wifi', paths: ['network/wireless'] }
 		] },
