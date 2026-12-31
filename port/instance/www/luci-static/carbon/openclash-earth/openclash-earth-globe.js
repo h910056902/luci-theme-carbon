@@ -47,6 +47,12 @@
 		var pinch = null;
 		var stars = [];
 
+		/* Live effects driven by the card: an automatic latency sweep over all
+		   markers, a ping on the single node being probed, and a short result
+		   flash when a probe finishes. All are skipped for reduced motion. */
+		var fx = { scanning: false, testKey: null, flash: null };
+		var frameNow = 0;
+
 		var tooltip = document.createElement('div');
 		tooltip.className = 'oce-tooltip';
 		tooltip.hidden = true;
@@ -405,6 +411,96 @@
 			ctx.restore();
 		}
 
+		/* Rotating radar sweep painted inside the sphere while the card is
+		   running a group-wide latency test. */
+		function drawScan(now) {
+			if (!fx.scanning || reduced) return;
+			var cx = W / 2, cy = H / 2, radius = baseScale * zoom;
+			var ang = ((now % 2300) / 2300) * Math.PI * 2 - Math.PI / 2;
+			ctx.save();
+			ctx.beginPath();
+			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+			ctx.clip();
+			// Soft trailing wedge: overlapping spokes fade out behind the beam.
+			var spokes = 16;
+			ctx.lineCap = 'butt';
+			for (var i = spokes - 1; i >= 0; i--) {
+				var a = ang - i * 0.042;
+				var k = 1 - i / spokes;
+				ctx.beginPath();
+				ctx.moveTo(cx, cy);
+				ctx.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+				ctx.strokeStyle = hexToRgba(theme.accent, 0.048 * k * k);
+				ctx.lineWidth = Math.max(2, radius * 0.055);
+				ctx.stroke();
+			}
+			ctx.beginPath();
+			ctx.moveTo(cx, cy);
+			ctx.lineTo(cx + Math.cos(ang) * radius, cy + Math.sin(ang) * radius);
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.62);
+			ctx.lineWidth = 1.5;
+			ctx.stroke();
+			ctx.restore();
+		}
+
+		/* Staggered ripples on every marker while the sweep runs. */
+		function drawScanRipple(it, now) {
+			if (!fx.scanning || reduced) return;
+			var ph = (now / 1250 + it.x * 0.011 + it.y * 0.009) % 1;
+			var rad = it.r + 2 + ph * 13;
+			ctx.save();
+			ctx.globalAlpha = it.alpha;
+			ctx.beginPath();
+			ctx.arc(it.x, it.y, rad, 0, Math.PI * 2);
+			ctx.strokeStyle = hexToRgba(theme.accent, (1 - ph) * 0.55);
+			ctx.lineWidth = 1.4;
+			ctx.stroke();
+			ctx.restore();
+		}
+
+		/* Expanding ping rings on the region that hosts the node under test. */
+		function drawPing(it, now) {
+			if (!fx.testKey || reduced) return;
+			var has = (it.m && it.m.key === fx.testKey) || (it.keys && it.keys.indexOf(fx.testKey) >= 0);
+			if (!has) return;
+			ctx.save();
+			ctx.globalAlpha = it.alpha;
+			for (var k = 0; k < 2; k++) {
+				var p = ((now % 1500) / 1500 + k * 0.5) % 1;
+				ctx.beginPath();
+				ctx.arc(it.x, it.y, it.r + 3 + p * 21, 0, Math.PI * 2);
+				ctx.strokeStyle = hexToRgba(theme.accent, (1 - p) * 0.72);
+				ctx.lineWidth = 2;
+				ctx.stroke();
+			}
+			ctx.restore();
+		}
+
+		/* One-shot green/red ring after a single-node probe returns. */
+		function drawFlash(now) {
+			if (!fx.flash || reduced) return;
+			var p = (now - fx.flash.t0) / 820;
+			if (p < 0) p = 0;
+			if (p >= 1) { fx.flash = null; return; }
+			var col = fx.flash.ok ? theme.ok : theme.bad;
+			for (var i = 0; i < hits.length; i++) {
+				var h = hits[i];
+				var has = (h.m && h.m.key === fx.flash.key) || (h.keys && h.keys.indexOf(fx.flash.key) >= 0);
+				if (!has) continue;
+				ctx.save();
+				ctx.beginPath();
+				ctx.arc(h.x, h.y, h.r + 4 + p * 20, 0, Math.PI * 2);
+				ctx.strokeStyle = hexToRgba(col, (1 - p) * 0.85);
+				ctx.lineWidth = 2.4;
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.arc(h.x, h.y, h.r + 2, 0, Math.PI * 2);
+				ctx.fillStyle = hexToRgba(col, (1 - p) * 0.22);
+				ctx.fill();
+				ctx.restore();
+			}
+		}
+
 		function drawPill(x, y, text) {
 			ctx.save();
 			ctx.font = '700 10px ' + theme.font;
@@ -480,6 +576,7 @@
 
 		function render() {
 			if (!W || !H) return;
+			frameNow = performance.now();
 			applyProjection();
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, W, H);
@@ -487,6 +584,7 @@
 			drawStars();
 			var radius = baseScale * zoom;
 			drawGlobeSurface(radius);
+			drawScan(frameNow);
 
 			var items = buildItems().sort(function (a, b) {
 				return (a.alpha - b.alpha) || ((a.count || 0) - (b.count || 0));
@@ -497,12 +595,17 @@
 			// Draw markers, collect hit areas
 			items.forEach(function (it) {
 				drawMarker(it);
+				drawScanRipple(it, frameNow);
+				drawPing(it, frameNow);
 				hits.push(it);
 				if (it.isCurrent && !pulseItem) pulseItem = it;
 			});
 
 			// Labels after markers so they stay readable
 			items.forEach(drawLabel);
+			drawFlash(frameNow);
+
+			if (typeof opts.onFrame === 'function') opts.onFrame();
 
 			// Current-exit pulse
 			if (pulseItem && markerState.currentKey) {
@@ -673,6 +776,10 @@
 					}
 				}
 			}
+			if (!reduced && active && (fx.scanning || fx.testKey || fx.flash)) {
+				render();
+				keep = true;
+			}
 			if (keep) schedule();
 			else lastFrame = 0;
 		}
@@ -836,7 +943,31 @@
 			setRegions: function (list, state) {
 				markers = Array.isArray(list) ? list : [];
 				markerState = state || { currentKey: null, focusKey: null };
+				fx.scanning = !!markerState.scanning;
+				fx.testKey = markerState.testKey || null;
 				if (hover && !hitById(hover.id)) { hover = null; hideTooltip(); canvas.classList.remove('oce-pointer'); }
+				if (active && (fx.scanning || fx.testKey)) { lastFrame = 0; schedule(); }
+				render();
+			},
+			/* Screen position (CSS px) of a region marker in the current
+			   projection, or null when it sits on the far side. Used to anchor
+			   the click popover to the globe instead of a fixed corner. */
+			point: function (key) {
+				if (!key) return null;
+				for (var i = 0; i < markers.length; i++) {
+					var m = markers[i];
+					if (m.key !== key || m.lat == null || m.lon == null) continue;
+					if (geoDist(m) > Math.PI / 2 - 0.04) return null;
+					var pt = projection([m.lon, m.lat]);
+					if (!pt || !isFinite(pt[0]) || !isFinite(pt[1])) return null;
+					return { x: pt[0], y: pt[1] };
+				}
+				return null;
+			},
+			flash: function (key, ok) {
+				if (!key) return;
+				fx.flash = { key: key, ok: ok !== false, t0: performance.now() };
+				if (active && !reduced) { lastFrame = 0; schedule(); }
 				render();
 			},
 			setAutoRotate: function (v) {

@@ -120,7 +120,7 @@ cmp <(git show 987f016:root/usr/share/carbon/version) <(git show HEAD:port/insta
 | Carbon 设置 | `/admin/system/carbon-update` → `carbon/settings.htm` | 界面语言、仪表盘布局、精简菜单、默认首页、内容宽度、Logo 上传/重置、版本信息 |
 | 主题切换 | `/admin/system/carbon-theme` → `carbon/theme.htm` | 本实例在 Carbon 与原厂 NRadio 主题间切换（写入 `/etc/config/carbon` 的 `theme.name`） |
 | 计划任务 | `/admin/system/crontab` | 私有本地化 `admin_system/crontab.lua`，保存逻辑与原版一致 |
-| OpenClash 地球选节点 + 页面皮肤 | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` | 在 OpenClash 概览顶部嵌入可折叠卡片（不改原厂页面文件）：离线 Canvas 2D 地球（地区聚合、悬停提示、拖拽/滚轮缩放、自动旋转，当前出口带绿色“已连接”标签，点击地球地区弹出信息气泡并转到该地）、旁边的延迟面板（自动测速、单节点测速，点击地区或节点时地球转到对应位置，节点切换仅 Selector 可切换，URLTest/Fallback 只读）、标题栏“已连接”状态胶囊（点击定位当前出口）与 OpenClash 总开关（`openclash-service` 后台启停服务并轮询状态）；支持浅/深色、中/英、桌面/移动端；私有 Lua 客户端只连本机 mihomo 控制器，API 密钥不离开路由器；离线内置 d3-array/d3-geo/topojson-client 与 Natural Earth 数据（见 `NOTICE`）。其他 OpenClash 子页面把选节点收为右下角悬浮按钮；`openclash-carbon.css`（作用域限定 `admin-services-openclash*` 且排除 `/ocspeed`）把 OpenClash 与 Carbon CBI 的配色/圆角/阴影统一到地球蓝与柔和卡片风格，覆盖概览卡片、表单、表格、配置编辑器与运行日志 |
+| OpenClash 地球选节点 + 页面皮肤 | `/admin/services/openclash` → `carbon/openclash-earth.{css,js}` + `carbon/openclash-earth/**` + `carbon/openclash-carbon.css` + `carbon10086/openclash.lua` | 在 OpenClash 概览顶部嵌入可折叠卡片（不改原厂页面文件）：离线 Canvas 2D 地球（地区聚合、悬停提示、拖拽/滚轮缩放、自动旋转，当前出口带绿色“已连接”标签，点击地球地区时气泡锚定在该地标记旁并转到该地，气泡显示已连接/最低延迟与测速进度）、旁边的延迟面板（自动测速时地球以雷达扫描和逐点脉冲表示探测中，单节点测速时目标地区显示扩散波纹并以绿/红圈回显结果；点击地区或节点时地球转到对应位置，节点切换仅 Selector 可切换，URLTest/Fallback 只读）、标题栏“已连接”状态胶囊（点击定位当前出口）与 OpenClash 总开关（`openclash-service` 后台启停服务并轮询状态）；支持浅/深色、中/英、桌面/移动端；私有 Lua 客户端只连本机 mihomo 控制器，API 密钥不离开路由器；离线内置 d3-array/d3-geo/topojson-client 与 Natural Earth 数据（见 `NOTICE`）。其他 OpenClash 子页面把选节点收为右下角悬浮按钮；`openclash-carbon.css`（作用域限定 `admin-services-openclash*` 且排除 `/ocspeed`）把 OpenClash 与 Carbon CBI 的配色/圆角/阴影统一到地球蓝与柔和卡片风格，覆盖概览卡片、表单、表格、配置编辑器与运行日志 |
 | 系统设置 / 管理 | `/admin/system/system`、`/admin/system/admin`、`/admin/system/flash` | 保留原厂 CBI 页面；隐藏重复的 `reset` / `argon-config`，新增 `admin`（密码/SSH 管理）并把 `flash` 指向 `flashops` |
 
 ### 1.4 与原厂固件的隔离原则
@@ -606,7 +606,7 @@ git push origin main
 
 1. 修改**静态资源**（`.css` / `.js` / `i18n/*.js`）后，除了重新部署，还要提高模板里引用处的 `?v=` 版本号，否则浏览器会拿旧缓存。当前引用点：
    - `themes/carbon/header.htm`：`wireless.css?v=20261231d`、`hosts.css?v=20261231b`（以及 Carbon 内建资源）；
-   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231f`、`openclash-earth.js?v=20261231g`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；
+   - `themes/carbon/footer.htm`：`carbon-luci.js?v=20261229e`、`realtime-embed.js?v=20261230c`、`wireless.js?v=20261231f`、`hosts.js?v=20261231b`、`openclash-carbon.css?v=20261231f`、`openclash-earth.js?v=20261231h`（地球加载器会给自己的 CSS/地球脚本/第三方资源自动附加同一个 `?v=`）；
    - 其他页面级资源在各自私有视图或 `carbon-10086.css` 中引用。
 2. 修改 **wrapper 自身**（`www/cgi-bin/luci`）不需要清模块缓存，但它是 CGI 脚本，权限必须是 `0755`（打包脚本会统一设置）。
 3. 修改 `carbon10086/*.lua`：wrapper 通过文件 `mtime:size` 签名自动清理 `/tmp/luci-modulecache/636172626F6E31303038362E*`。**新增模块**要加入 wrapper 第 48 行的 `names` 列表；仅靠 `require` 不会自动触发清理。

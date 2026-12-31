@@ -728,6 +728,7 @@ button.oce-btn-test {
 /* ---------- Panel ---------- */
 
 .oce-panel {
+	position: relative;
 	display: flex;
 	flex-direction: column;
 	min-width: 0;
@@ -1280,13 +1281,14 @@ html.oce-lock body {
 	padding: 8px 11px;
 }
 
-/* Click popover on the globe */
+/* Click popover on the globe: positioned by JS next to the region marker
+   (left/top stay 0, transform carries the anchor point). */
 .oce-globe-pop {
 	position: absolute;
-	left: 12px;
-	top: 12px;
+	left: 0;
+	top: 0;
 	z-index: 4;
-	max-width: min(250px, calc(100% - 24px));
+	max-width: min(248px, calc(100% - 16px));
 	padding: 9px 11px 8px;
 	border-radius: 13px;
 	border: 1px solid var(--oce-border-strong);
@@ -1295,18 +1297,51 @@ html.oce-lock body {
 	color: var(--oce-text);
 	font-family: var(--oce-font);
 	pointer-events: none;
-	animation: oce-pop-in 0.16s ease-out;
+	animation: oce-pop-in 0.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+	transition: opacity 0.15s ease;
+	will-change: transform;
 }
 
+.oce-globe-pop.oce-pop-away {
+	opacity: 0;
+}
+
+/* Little caret pointing at the region marker. */
+.oce-globe-pop::after {
+	content: "";
+	position: absolute;
+	left: var(--pop-arrow-x, 24px);
+	bottom: -5px;
+	width: 9px;
+	height: 9px;
+	margin-left: -4.5px;
+	background: var(--oce-bg-elev);
+	border-right: 1px solid var(--oce-border-strong);
+	border-bottom: 1px solid var(--oce-border-strong);
+	border-bottom-right-radius: 2.5px;
+	transform: rotate(45deg);
+}
+
+.oce-globe-pop.oce-pop-below::after {
+	bottom: auto;
+	top: -5px;
+	border-bottom-right-radius: 0;
+	border-top-left-radius: 2.5px;
+	transform: rotate(225deg);
+}
+
+/* Uses individual `translate`/`scale` so the inline transform that anchors
+   the popover is not overridden while the entrance plays. */
 @keyframes oce-pop-in {
-	from { opacity: 0; transform: translateY(-3px); }
-	to { opacity: 1; transform: none; }
+	from { opacity: 0; translate: 0 5px; scale: 0.95; }
+	to { opacity: 1; translate: 0 0; scale: 1; }
 }
 
 .oce-pop-head {
 	display: flex;
 	align-items: center;
 	gap: 6px;
+	min-width: 0;
 }
 
 .oce-pop-dot {
@@ -1316,6 +1351,10 @@ html.oce-lock body {
 	flex: none;
 }
 
+.oce-pop-testing .oce-pop-dot {
+	animation: oce-breathe 1s ease-in-out infinite;
+}
+
 .oce-pop-title {
 	font-size: 13px;
 	font-weight: 680;
@@ -1323,6 +1362,7 @@ html.oce-lock body {
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	min-width: 0;
 }
 
 .oce-pop-badge {
@@ -1347,20 +1387,69 @@ html.oce-lock body {
 }
 
 .oce-pop-meta {
-	margin-top: 4px;
+	margin-top: 5px;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
 	font-size: 12px;
 	font-weight: 600;
 	color: var(--oce-text);
-	opacity: 0.86;
+}
+
+.oce-pop-meta-text {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
+	white-space: nowrap;
+	opacity: 0.86;
+}
+
+/* Latency chip reuses the .oce-delay-* colours from the list. */
+.oce-pop-delay {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	height: 19px;
+	padding: 0 6px;
+	border-radius: 6px;
+	font-size: 10.5px;
+	font-weight: 650;
+	line-height: 1;
 	white-space: nowrap;
 }
 
 .oce-pop-hint {
-	margin-top: 2px;
+	margin-top: 4px;
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-width: 0;
 	font-size: 11px;
 	color: var(--oce-muted);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.oce-pop-hint-text {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.oce-pop-testing .oce-pop-hint {
+	color: var(--oce-accent);
+	font-weight: 600;
+}
+
+.oce-pop-spinner {
+	width: 10px;
+	height: 10px;
+	flex: none;
+	border-radius: 50%;
+	border: 1.5px solid var(--oce-border-strong);
+	border-top-color: var(--oce-accent);
+	animation: oce-spin 0.7s linear infinite;
 }
 
 /* Zoom buttons a bit lighter */
@@ -1547,6 +1636,86 @@ html.oce-lock body {
 	background: var(--oce-bg-elev);
 	border-color: var(--oce-accent);
 	box-shadow: 0 0 0 2px var(--oce-accent-soft);
+}
+
+/* Row whose single-node probe is in flight. */
+.oce-node.oce-testing-row {
+	background: var(--oce-accent-soft);
+	border-color: var(--oce-accent-soft);
+}
+
+.oce-node.oce-testing-row .oce-node-delay {
+	animation: oce-delay-wait 0.9s ease-in-out infinite;
+}
+
+/* ---------- Latency test in flight ---------- */
+
+@keyframes oce-delay-wait {
+	0%, 100% { opacity: 0.4; }
+	50% { opacity: 0.9; }
+}
+
+@keyframes oce-scanbar {
+	0% { background-position: -45% 0; }
+	100% { background-position: 145% 0; }
+}
+
+@keyframes oce-btn-sheen {
+	0% { background-position: 200% 0; }
+	100% { background-position: -100% 0; }
+}
+
+/* Delay chips breathe while the group sweep is running; the list keeps its
+   layout so results drop in without shifting rows. */
+.oc-earth.oce-testing .oce-node-delay,
+.oc-earth.oce-testing .oce-region-best {
+	animation: oce-delay-wait 1.15s ease-in-out infinite;
+}
+
+/* Indeterminate hairline across the top of the panel. */
+.oc-earth.oce-testing .oce-panel::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 0;
+	z-index: 3;
+	height: 2px;
+	pointer-events: none;
+	background-image: linear-gradient(90deg, transparent 0%, var(--oce-accent) 45%, var(--oce-accent) 55%, transparent 100%);
+	background-repeat: no-repeat;
+	background-size: 42% 100%;
+	animation: oce-scanbar 1.3s linear infinite;
+}
+
+.oc-earth.oce-testing .oce-current {
+	border-color: var(--oce-accent-soft);
+}
+
+/* The test pill stays vivid (not greyed out) while the probe is running. */
+.oc-earth.oce-testing button.oce-btn-test,
+.oc-earth.oce-testing button.oce-btn-test:disabled {
+	opacity: 1;
+	cursor: progress;
+	color: var(--oce-accent) !important;
+	background: var(--oce-accent-soft) !important;
+}
+
+/* The test pill gets a slow sheen while probing. */
+button.oce-btn-test.oce-spinning {
+	position: relative;
+	overflow: hidden;
+}
+
+button.oce-btn-test.oce-spinning::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background-image: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.4) 50%, transparent 80%);
+	background-repeat: no-repeat;
+	background-size: 200% 100%;
+	animation: oce-btn-sheen 1.25s linear infinite;
 }
 
 /* Inline route label keeps duplicate 中转/直连 node names distinguishable
@@ -1738,8 +1907,6 @@ html.oce-lock body {
 		height: 32px;
 	}
 	.oce-globe-pop {
-		left: 8px;
-		top: 8px;
 		max-width: calc(100% - 16px);
 		padding: 7px 9px 6px;
 		border-radius: 11px;
@@ -1804,8 +1971,20 @@ html.oce-lock body {
 	.oce-pulse::after,
 	.oce-icon-btn.oce-spinning svg,
 	.oc-earth .oce-spinning svg,
-	.oce-globe-loading .oce-spinner {
+	.oce-globe-loading .oce-spinner,
+	.oce-globe-pop,
+	.oce-pop-spinner,
+	.oce-pop-testing .oce-pop-dot,
+	.oce-node.oce-testing-row .oce-node-delay,
+	.oc-earth.oce-testing .oce-node-delay,
+	.oc-earth.oce-testing .oce-region-best,
+	.oc-earth.oce-testing .oce-panel::after,
+	button.oce-btn-test.oce-spinning::after {
 		animation: none !important;
+	}
+	.oc-earth.oce-testing .oce-panel::after,
+	button.oce-btn-test.oce-spinning::after {
+		display: none !important;
 	}
 	.oce-pulse {
 		display: none !important;
