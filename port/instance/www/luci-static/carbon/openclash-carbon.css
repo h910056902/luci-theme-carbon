@@ -1642,3 +1642,44 @@ body[data-page="admin-services-openclash-log"] .oce-launcher {
 		animation-duration: 0.01ms !important;
 	}
 }
+
+/* ---------- Scheme B simplified OpenClash workbench (Earth only) ---------- */
+
+body.oce-simplified #view > form,
+body.oce-simplified #view > .cbi-map,
+body.oce-simplified #view > h2,
+body.oce-simplified #tabmenu,
+body.oce-simplified #tab-header,
+body.oce-simplified #maincontent h2[name="content"],
+body.oce-simplified .cbi-map-descr,
+body.oce-simplified .cbi-section-descr,
+body.oce-simplified #view fieldset.cbi-section,
+body.oce-simplified #view .cbi-section,
+body.oce-simplified .oc .main-cards-container,
+body.oce-simplified .oc .main-card,
+body.oce-simplified .oc .sub-card,
+body.oce-simplified .oc .announcement-card,
+body.oce-simplified .oc .announcement-banner,
+body.oce-simplified .oc .config-upload-model,
+body.oce-simplified .oc .config-editor-model,
+body.oce-simplified .oc .select-popup,
+body.oce-simplified .oc .oc-usage-help-float,
+body.oce-simplified .config-upload-model-overlay,
+body.oce-simplified .guide-tour-mask,
+body.oce-simplified .guide-spot,
+body.oce-simplified .guide-pop,
+body.oce-simplified .cbi-page-actions,
+body.oce-simplified #oc-float-stack,
+body.oce-simplified #usage-help-overlay {
+	display: none !important;
+}
+
+body.oce-simplified #view {
+	min-height: 60vh;
+}
+
+body.oce-simplified #view > .oc-earth {
+	width: 100%;
+	max-width: none;
+	margin: 0 0 18px;
+}

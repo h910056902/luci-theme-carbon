@@ -45,15 +45,20 @@ Summary of modifications (Carbon 10086 port)
     route table, firewall page styling, process manager, unified log viewer,
     network diagnostics, Carbon settings (carbon-update), theme switch and
     login card.
-  * Adds an "Earth Node Picker" card to the OpenClash overview page inside
-    the instance: an offline Canvas 2D globe (region clustering, hover,
-    drag/zoom, auto-rotate, light/dark), a searchable/filterable region and
-    node list, latency tests and node switching through a private Lua
-    module that talks to the local mihomo controller (the API secret never
-    reaches the browser). A scoped stylesheet (openclash-carbon.css) applies
-    the same Earth blue/soft-card visual language to OpenClash's overview
-    cards, forms, tables, config editor and log viewer (excluding the
-    standalone /ocspeed app). OpenClash's own page files are not modified.
+  * Adds an "Earth workbench" to the OpenClash pages inside the instance: a
+    single full-width card with an offline Canvas 2D globe (region clusters,
+    drag/zoom, light/dark), one "Auto test" button that runs the existing
+    speedswitch.sh entry point with live progress and action locking, a
+    sliding node drawer (latency tests, Selector-only switching, read-only
+    favourite/block marks) through a private Lua module that talks to the
+    local mihomo controller (the API secret never reaches the browser), and
+    a second "Streaming unlock" page with per-site reachability tiles,
+    ranked AI latency bars and a full-screen node x service latency matrix
+    built read-only from local ocspeed JSON files. Vendor chrome is hidden
+    only on this instance via a scoped stylesheet (openclash-carbon.css)
+    that also skins remaining OpenClash forms, tables, editor and log
+    pages; the standalone /ocspeed app is untouched and OpenClash's own
+    page files are not modified.
 
 Third-party components bundled for the Earth node picker
 ---------------------------------------------------------

@@ -98,7 +98,8 @@ local function init_modules()
 		require("carbon10086.topology"),
 		require("carbon10086.names"),
 		require("carbon10086.settings"),
-		require("carbon10086.openclash")
+		require("carbon10086.openclash"),
+		require("carbon10086.ocspeed")
 end
 
 function M.handle(sub, method)
@@ -109,7 +110,7 @@ function M.handle(sub, method)
 		return json_reply(403, { error = "denied" })
 	end
 
-	local D, W, T, N, S, O = init_modules()
+	local D, W, T, N, S, O, O2 = init_modules()
 
 	if method == "POST" then
 		if not check_post_header() then
@@ -148,6 +149,7 @@ function M.handle(sub, method)
 			["openclash-select"] = function() return O.select(body.group, body.name) end,
 			["openclash-delay"] = function() return O.delay(body.group, body.name) end,
 			["openclash-service"] = function() return O.service(body.op or body.action) end,
+			["ocspeed-run"] = function() return O2.run() end,
 		}
 		local handler = handlers[sub]
 		if not handler then return json_reply(404, { error = "not_found" }) end
@@ -180,7 +182,9 @@ function M.handle(sub, method)
 			["languages"] = function() return S.languages() end,
 			["settings"] = function() return S.status() end,
 			["logs"] = function() return require("carbon10086.logs").get(q) end,
-			["openclash"] = function() return O.summary() end,
+			["openclash"] = function() return O.summary(q.fresh == "1") end,
+			["ocspeed"] = function() return O2.status() end,
+			["ocspeed-media"] = function() return O2.media() end,
 		}
 		local handler = handlers[sub]
 		if not handler then return json_reply(404, { error = "not_found" }) end

@@ -10,7 +10,7 @@ Full adaptation guide: [`../PORTING.zh-CN.md`](../PORTING.zh-CN.md) (Chinese) ·
 
 | Path | Tracked | Purpose |
 | --- | --- | --- |
-| `instance/` | yes | Overlay (85 files): docroot `index.html` redirect, private CGI wrapper, `carbon10086.*` Lua modules (incl. the local mihomo client for the OpenClash Earth picker), private views/CBI models, private CSS/JS (incl. the offline Earth picker with bundled d3/topojson/Natural Earth assets, the OpenClash page skin `openclash-carbon.css` and the iStore layer `istore-carbon.css`), plus a pinned snapshot of the upstream Carbon runtime files the port was verified with |
+| `instance/` | yes | Overlay (85 files): docroot `index.html` redirect, private CGI wrapper, `carbon10086.*` Lua modules (incl. the local mihomo client and the read-only `ocspeed` media/status bridge with guarded `speedswitch.sh run` launcher for the OpenClash Earth workbench), private views/CBI models, private CSS/JS (incl. the offline Earth workbench with bundled d3/topojson/Natural Earth assets, the OpenClash page skin `openclash-carbon.css` and the iStore layer `istore-carbon.css`), plus a pinned snapshot of the upstream Carbon runtime files the port was verified with |
 | `shared/` | no | Unmodified stock firmware assets copied from your own router by `sync_shared.py` (221 files) |
 | `backup/` | no | Local `uhttpd` / `carbon` snapshots taken before every deployment |
 | `.env` | no | Your real connection settings (copy from `.env.example`) |
@@ -22,7 +22,7 @@ Full adaptation guide: [`../PORTING.zh-CN.md`](../PORTING.zh-CN.md) (Chinese) ·
 | `preflight.py` | yes | Upload the merged tree to `/tmp` only: Lua `loadfile`, template parser, module load and self-tests |
 | `deploy_carbon10086.py` | yes | Backup, upload/extract, write `uhttpd.carbon10086`, reload and probe |
 | `rollback_carbon10086.py` | yes | Restore `uhttpd` / `carbon` from `/tmp/carbon10086-backup` and reload |
-| `verify_carbon10086.py` | yes | End-to-end regression (196 checks against the author's HC-WT9500 baseline) |
+| `verify_carbon10086.py` | yes | End-to-end regression (200 checks against the author's HC-WT9500 baseline) |
 | `audit_carbon10086.py` | yes | Crawl all visible menu pages and referenced static assets |
 
 ## Quick start

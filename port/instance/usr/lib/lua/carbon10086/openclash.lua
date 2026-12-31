@@ -11,6 +11,11 @@ local STAMP_GROUP = "/tmp/carbon10086-oc-delay-group.stamp"
 local STAMP_NODE = "/tmp/carbon10086-oc-delay-node.stamp"
 local DELAY_URL = "http://www.gstatic.com/generate_204"
 local DELAY_TIMEOUT_MS = 5000
+-- Read-only marks and last ocspeed node latencies (written by the ocspeed app).
+-- They are merged into each summary, never cached here, so edits show up on
+-- the next poll; the files are tiny.
+local MARKS_FILE = "/etc/openclash-helper/node_marks.json"
+local NODES_FILE = "/etc/openclash-helper/nodes.json"
 
 local GROUP_TYPES = {
 	Selector = true, URLTest = true, Fallback = true,
@@ -302,9 +307,71 @@ local function normalize(proxies, mode)
 	return groups, nodes
 end
 
-function M.summary()
-	local cached = read_cache()
-	if cached then return cached end
+local function read_marks()
+	local fav, block = {}, {}
+	local raw = U.readfile(MARKS_FILE)
+	if raw and #raw > 0 then
+		local d = J.decode(raw)
+		if type(d) == "table" then
+			if type(d.fav) == "table" then
+				for _, n in ipairs(d.fav) do
+					if type(n) == "string" and n ~= "" then fav[n] = true end
+				end
+			end
+			if type(d.block) == "table" then
+				for _, n in ipairs(d.block) do
+					if type(n) == "string" and n ~= "" then block[n] = true end
+				end
+			end
+		end
+	end
+	return fav, block
+end
+
+local function read_ods()
+	local out = {}
+	local raw = U.readfile(NODES_FILE)
+	if raw and #raw > 0 then
+		local d = J.decode(raw)
+		if type(d) == "table" and type(d.nodes) == "table" then
+			for _, x in ipairs(d.nodes) do
+				if type(x) == "table" and type(x.n) == "string" and x.s == "ok" then
+					local n = tonumber(x.d)
+					if n and n > 0 then out[x.n] = math.floor(n) end
+				end
+			end
+		end
+	end
+	return out
+end
+
+local function keys_array(set)
+	local list = {}
+	for k in pairs(set) do list[#list + 1] = k end
+	table.sort(list)
+	local arr = J.arr({})
+	for _, k in ipairs(list) do arr[#arr + 1] = k end
+	return arr
+end
+
+local function decorate_summary(out)
+	if type(out) ~= "table" then return out end
+	local fav, block = read_marks()
+	out.marks = { fav = keys_array(fav), block = keys_array(block) }
+	if type(out.nodes) == "table" then
+		local ods = read_ods()
+		for name, nd in pairs(out.nodes) do
+			if type(nd) == "table" then nd.ods = ods[name] or J.null end
+		end
+	end
+	return out
+end
+
+local function summary_base(force)
+	if not force then
+		local cached = read_cache()
+		if cached then return cached end
+	end
 
 	local cfg = api_config()
 	if not cfg then
@@ -344,10 +411,20 @@ function M.summary()
 	return out
 end
 
+function M.summary(force)
+	local ok, res = pcall(summary_base, force == true)
+	if not ok or type(res) ~= "table" then
+		return { ok = false, running = false, error = "internal", ts = os.time() }
+	end
+	return decorate_summary(res)
+end
+
 function M.select(group, name)
 	if not valid_text(group, 200) or not valid_text(name, 300) then
 		return { ok = false, error = "bad_request" }
 	end
+	local _, block = read_marks()
+	if block[name] then return { ok = false, error = "blocked" } end
 	local cfg = api_config()
 	if not cfg then return { ok = false, error = "clash_down" } end
 
@@ -395,6 +472,10 @@ function M.delay(group, name)
 		if not valid_text(name, 300) then return { ok = false, error = "bad_request" } end
 	else
 		name = nil
+	end
+	if name then
+		local _, block = read_marks()
+		if block[name] then return { ok = false, error = "blocked" } end
 	end
 
 	local stamp = name and STAMP_NODE or STAMP_GROUP

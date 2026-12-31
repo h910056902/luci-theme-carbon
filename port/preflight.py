@@ -44,7 +44,7 @@ for line in p:lines() do check_load(line) end
 p:close()
 
 local okm = {}
-for _, name in ipairs({ "carbon10086.json", "carbon10086.util", "carbon10086.data", "carbon10086.wireless", "carbon10086.topology", "carbon10086.names", "carbon10086.settings", "carbon10086.logs", "carbon10086.openclash", "carbon10086.api" }) do
+for _, name in ipairs({ "carbon10086.json", "carbon10086.util", "carbon10086.data", "carbon10086.wireless", "carbon10086.topology", "carbon10086.names", "carbon10086.settings", "carbon10086.logs", "carbon10086.openclash", "carbon10086.ocspeed", "carbon10086.api" }) do
   local ok, mod = pcall(require, name)
   print("REQUIRE " .. name .. " " .. tostring(ok) .. " " .. type(mod))
   if not ok then print("  ERR " .. tostring(mod)) end
