@@ -274,6 +274,15 @@
 			return theme.idle;
 		}
 
+		/* Region dots share the calm blue family with clusters when latency is normal;
+		   amber only for genuinely slow links, red reserved for very poor (>600ms). */
+		function regionDotColor(best) {
+			if (best == null || !isFinite(best)) return theme.idle;
+			if (best < 350) return theme.accent;
+			if (best < 600) return theme.warn;
+			return theme.bad;
+		}
+
 		function vecOf(lon, lat) {
 			var l = lon * DEG, p = lat * DEG;
 			return [Math.cos(p) * Math.cos(l), Math.cos(p) * Math.sin(l), Math.sin(p)];
@@ -371,11 +380,13 @@
 			var key = ORIGIN.lon.toFixed(3) + ',' + ORIGIN.lat.toFixed(3) + '>' + dst.lon.toFixed(2) + ',' + dst.lat.toFixed(2);
 			if (arcCache.key !== key) {
 				var interp = d3.geoInterpolate([ORIGIN.lon, ORIGIN.lat], [dst.lon, dst.lat]);
+				var ang = d3.geoDistance([ORIGIN.lon, ORIGIN.lat], [dst.lon, dst.lat]);
+				var lift = clamp(0.11 + ang * 0.10, 0.16, 0.26);
 				var pts = [];
 				for (var i = 0; i <= 64; i++) {
 					var t = i / 64;
 					var ll = interp(t);
-					pts.push({ lon: ll[0], lat: ll[1], rMul: 1 + 0.09 * Math.sin(Math.PI * t), t: t });
+					pts.push({ lon: ll[0], lat: ll[1], rMul: 1 + lift * Math.sin(Math.PI * t), t: t });
 				}
 				arcCache = { key: key, pts: pts };
 			}
@@ -427,12 +438,12 @@
 				for (var j = 0; j < run.length; j++) {
 					if (j === 0) ctx.moveTo(run[j].x, run[j].y); else ctx.lineTo(run[j].x, run[j].y);
 				}
-				ctx.strokeStyle = hexToRgba(theme.accent, 0.10 + 0.07 * breath);
-				ctx.lineWidth = 6.5;
+				ctx.strokeStyle = hexToRgba(theme.accent, 0.14 + 0.08 * breath);
+				ctx.lineWidth = 7;
 				ctx.stroke();
-				ctx.strokeStyle = g || hexToRgba(theme.accent, 0.62);
-				ctx.globalAlpha = 0.66 + 0.12 * breath;
-				ctx.lineWidth = 1.55;
+				ctx.strokeStyle = g || hexToRgba(theme.accent, 0.72);
+				ctx.globalAlpha = 0.80 + 0.12 * breath;
+				ctx.lineWidth = 1.9;
 				ctx.stroke();
 				ctx.globalAlpha = 1;
 			});
@@ -443,7 +454,7 @@
 					var tp = ((now / 3800) + k / 3) % 1;
 					var head = sampleArcProjected(pts, tp);
 					if (head.z <= 0.015) continue;
-					var tail = sampleArcProjected(pts, Math.max(0, tp - 0.075));
+					var tail = sampleArcProjected(pts, Math.max(0, tp - 0.09));
 					if (tail.z > 0.01) {
 						var tg = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
 						tg.addColorStop(0, hexToRgba(theme.ok, 0));
@@ -471,36 +482,110 @@
 			ctx.restore();
 		}
 
-		function drawOriginBeacon(now, breath) {
-			var p = projectXYZ(ORIGIN.lon, ORIGIN.lat, 1);
-			if (p.z <= 0.07) return null;
+		var originBusy = false;
+
+		function originPlacement(items) {
+			var t = projectXYZ(ORIGIN.lon, ORIGIN.lat, 1);
+			if (t.z <= 0.07) return null;
+			var alpha = clamp01((t.z - 0.07) / 0.15);
+			var nearest = null, nd = Infinity;
+			for (var i = 0; i < items.length; i++) {
+				var d = Math.hypot(items[i].x - t.x, items[i].y - t.y);
+				if (d < nd) { nd = d; nearest = items[i]; }
+			}
+			if (!nearest || nd >= nearest.r + 22) {
+				return { x: t.x, y: t.y, tx: t.x, ty: t.y, displaced: false, alpha: alpha };
+			}
+			// Origin (e.g. Guangzhou) is only a few pixels from a regional cluster
+			// (Hong Kong / Macau). Move the visible beacon to a clear nearby spot with
+			// a dotted leader back to the true geographic coordinate.
+			var baseAng = nd > 0.8 ? Math.atan2(t.y - nearest.y, t.x - nearest.x) : -Math.PI * 0.72;
+			var offsets = [0, -0.4, 0.4, -0.8, 0.8, -1.2, 1.2, Math.PI];
+			var distOut = nearest.r + 24;
+			var best = null, bestScore = -Infinity;
+			for (var k = 0; k < offsets.length; k++) {
+				var ang = baseAng + offsets[k];
+				var bx = t.x + Math.cos(ang) * distOut;
+				var by = t.y + Math.sin(ang) * distOut;
+				if (bx < 22 || bx > W - 34 || by < 26 || by > H - 26) continue;
+				var minClear = Infinity;
+				for (var j = 0; j < items.length; j++) {
+					var it = items[j];
+					var clear = Math.hypot(it.x - bx, it.y - by) - it.r;
+					if (clear < minClear) minClear = clear;
+				}
+				// Prefer positions above-right/above-left of the cluster (clean label space)
+				var score = minClear * 10 - Math.abs(offsets[k]) * 4 - (Math.sin(ang) > 0 ? 14 : 0);
+				if (score > bestScore) { bestScore = score; best = { x: bx, y: by }; }
+			}
+			if (!best) return { x: t.x, y: t.y, tx: t.x, ty: t.y, displaced: false, alpha: alpha };
+			return { x: best.x, y: best.y, tx: t.x, ty: t.y, displaced: true, alpha: alpha };
+		}
+
+		function drawOriginBeacon(now, breath, items) {
+			var o = originPlacement(items || []);
+			if (!o) return null;
 			ctx.save();
-			ctx.globalAlpha = clamp01((p.z - 0.07) / 0.15);
-			var rr = 6 + 3.5 * breath;
+			ctx.globalAlpha = o.alpha;
+			if (o.displaced) {
+				// True geographic position marker + dotted leader to displaced beacon
+				ctx.beginPath();
+				ctx.arc(o.tx, o.ty, 2.2, 0, Math.PI * 2);
+				ctx.fillStyle = theme.accent;
+				ctx.fill();
+				ctx.strokeStyle = theme.markerRing;
+				ctx.lineWidth = 1.2;
+				ctx.stroke();
+				ctx.beginPath();
+				ctx.moveTo(o.tx, o.ty);
+				ctx.lineTo(o.x, o.y);
+				ctx.setLineDash([2, 2.6]);
+				ctx.strokeStyle = hexToRgba(theme.accent, 0.72);
+				ctx.lineWidth = 1.15;
+				ctx.stroke();
+				ctx.setLineDash([]);
+			}
+			var rr = 7 + 3.5 * breath;
 			ctx.beginPath();
-			ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
-			ctx.strokeStyle = hexToRgba(theme.accent, 0.48 - 0.24 * breath);
+			ctx.arc(o.x, o.y, rr, 0, Math.PI * 2);
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.42 - 0.20 * breath);
 			ctx.lineWidth = 1.3;
 			ctx.stroke();
-			// Dark/outer halo ring keeps the origin dot distinct over cluster fills
 			ctx.beginPath();
-			ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2);
+			ctx.arc(o.x, o.y, 5.2, 0, Math.PI * 2);
 			ctx.fillStyle = theme.markerRing;
 			ctx.fill();
 			ctx.beginPath();
-			ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2);
+			ctx.arc(o.x, o.y, 3.4, 0, Math.PI * 2);
 			ctx.fillStyle = theme.accent;
 			ctx.fill();
+
+			// Immediate locating spinner while re-probing public IP
+			if (originBusy) {
+				ctx.beginPath();
+				ctx.arc(o.x, o.y, 9.5, 0, Math.PI * 2);
+				ctx.strokeStyle = hexToRgba(theme.accent, 0.22);
+				ctx.lineWidth = 2;
+				ctx.stroke();
+				if (!reduced) {
+					var a0 = (now / 260) % (Math.PI * 2);
+					ctx.beginPath();
+					ctx.arc(o.x, o.y, 9.5, a0, a0 + Math.PI * 1.35);
+					ctx.strokeStyle = theme.accent;
+					ctx.lineWidth = 2.2;
+					ctx.lineCap = 'round';
+					ctx.stroke();
+				}
+			}
 			ctx.restore();
-			return { x: p.x, y: p.y, alpha: clamp01((p.z - 0.07) / 0.15) };
+			return o;
 		}
 
 		function drawOriginLabel(o, items) {
 			if (!o) return;
 			var text = (ORIGIN.real && ORIGIN.label) ? ORIGIN.label : (opts.t('origin') || '');
 			if (!text) return;
-			// Find nearest marker; when crowded (e.g. Guangzhou next to HK cluster)
-			// offset label away from that marker with a short leader line.
+			// Anchor label on the outer side of the beacon away from nearest marker
 			var nearest = null, nd = Infinity;
 			for (var i = 0; i < items.length; i++) {
 				var d = Math.hypot(items[i].x - o.x, items[i].y - o.y);
@@ -509,23 +594,22 @@
 			ctx.save();
 			ctx.globalAlpha = o.alpha;
 			ctx.font = '600 10px ' + theme.font;
-			var tx = o.x, ty = o.y - 16, align = 'center';
-			if (nearest && nd < 36) {
-				var dir = (o.x - nearest.x) >= 0 ? 1 : -1;
-				align = dir > 0 ? 'left' : 'right';
-				tx = o.x + dir * 13;
-				ty = o.y - 14;
-				ctx.beginPath();
-				ctx.moveTo(o.x + dir * 5, o.y - 5);
-				ctx.lineTo(o.x + dir * 11, o.y - 11);
-				ctx.strokeStyle = hexToRgba(theme.accent, 0.65);
-				ctx.lineWidth = 1.1;
-				ctx.stroke();
+			var tx = o.x, ty = o.y - 15, align = 'center';
+			if (nearest && nd < 48) {
+				var ang = Math.atan2(o.y - nearest.y, o.x - nearest.x);
+				// bias label upward so it never collides with the leader point below
+				if (Math.sin(ang) > 0.25) ang = -Math.PI / 2 + (Math.cos(ang) >= 0 ? -0.5 : 0.5);
+				var c = Math.cos(ang);
+				tx = o.x + c * 16;
+				ty = o.y + Math.sin(ang) * 15;
+				align = c > 0.35 ? 'left' : (c < -0.35 ? 'right' : 'center');
+				if (align === 'left' && tx > W - 40) { align = 'center'; tx = o.x; ty = o.y - 15; }
+				if (align === 'right' && tx < 40) { align = 'center'; tx = o.x; ty = o.y - 15; }
 			}
 			ctx.textBaseline = 'middle';
 			ctx.textAlign = align;
 			ctx.lineJoin = 'round';
-			ctx.lineWidth = 3.2;
+			ctx.lineWidth = 3.4;
 			ctx.strokeStyle = theme.labelHalo;
 			ctx.strokeText(text, tx, ty);
 			ctx.fillStyle = theme.accent;
@@ -566,8 +650,9 @@
 				p = op(t0 + (t1 - t0) * i / steps);
 				if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
 			}
-			ctx.strokeStyle = hexToRgba(theme.accent, (front ? 0.19 : 0.09) + (front ? 0.08 : 0.04) * breath);
-			ctx.lineWidth = 1.05;
+			var dk = isDark();
+			ctx.strokeStyle = hexToRgba(theme.accent, (front ? (dk ? 0.19 : 0.32) : (dk ? 0.09 : 0.16)) + (front ? 0.08 : 0.04) * breath);
+			ctx.lineWidth = dk ? 1.05 : 1.2;
 			ctx.stroke();
 			// Dashed tech ticks over the guide
 			ctx.beginPath();
@@ -576,8 +661,8 @@
 				if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
 			}
 			ctx.setLineDash([1.6, 7.5]);
-			ctx.strokeStyle = hexToRgba(theme.accent, (front ? 0.30 : 0.14) + 0.08 * breath);
-			ctx.lineWidth = 1.3;
+			ctx.strokeStyle = hexToRgba(theme.accent, (front ? (dk ? 0.30 : 0.46) : (dk ? 0.14 : 0.26)) + 0.08 * breath);
+			ctx.lineWidth = dk ? 1.3 : 1.45;
 			ctx.stroke();
 			ctx.setLineDash([]);
 
@@ -828,7 +913,7 @@
 				return;
 			}
 
-			var color = healthColor(it.m.health);
+			var color = regionDotColor(it.m.best);
 			if (it.isCurrent) {
 				var aurR = it.r * (3.0 + 0.55 * breath);
 				var aur = ctx.createRadialGradient(it.x, it.y, it.r * 0.7, it.x, it.y, aurR);
@@ -1315,9 +1400,9 @@
 			});
 
 			// Origin beacon sits above clusters; label stays last for readability
-			var originPos = hasOrigin ? drawOriginBeacon(frameNow, frameBreath) : null;
+			var originPos = hasOrigin ? drawOriginBeacon(frameNow, frameBreath, items) : null;
 			if (originPos) {
-				hits.push({ kind: 'origin', id: 'origin', x: originPos.x, y: originPos.y, r: 6.5, alpha: 1 });
+				hits.push({ kind: 'origin', id: 'origin', x: originPos.x, y: originPos.y, r: 8, alpha: 1 });
 			}
 
 			// Labels after markers so they stay readable
@@ -1355,7 +1440,7 @@
 
 		function hitAt(x, y) {
 			var oh = hitById('origin');
-			if (oh && Math.hypot(x - oh.x, y - oh.y) <= 10) return oh;
+			if (oh && Math.hypot(x - oh.x, y - oh.y) <= 12) return oh;
 			var best = null, bestScore = Infinity;
 			for (var i = 0; i < hits.length; i++) {
 				var h = hits[i];
@@ -1695,6 +1780,7 @@
 				markers = Array.isArray(list) ? list : [];
 				var prevCur = markerState.currentKey;
 				markerState = state || { currentKey: null, focusKey: null };
+				originBusy = !!markerState.originBusy;
 				var og = markerState.origin;
 				if (og && typeof og.lon === 'number' && typeof og.lat === 'number' && isFinite(og.lon) && isFinite(og.lat)) {
 					ORIGIN.lon = clamp(og.lon, -180, 180);

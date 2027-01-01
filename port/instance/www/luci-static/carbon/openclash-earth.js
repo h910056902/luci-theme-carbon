@@ -41,7 +41,7 @@
 			autoBtnTitleOn: '立即测速并切换（与 ocspeed 页面「测速并切换」同一套逻辑）· 定时自动测速已开启：每 {n} 分钟',
 			autoBtnTitleOff: '立即测速并切换（与 ocspeed 页面「测速并切换」同一套逻辑）· 定时自动测速已关闭',
 			schedTitle: '定时自动测速', schedOn: '已开启 · 每 {n} 分钟', schedOff: '已关闭', schedLoading: '读取中…',
-			schedSync: '与 ocspeed 页面「自动测速」同步', schedTarget: '目标组 {g}',
+			schedSync: '与自动测速同步', schedTarget: '目标组 {g}',
 			schedAria: '定时自动测速开关（与 ocspeed 页面同步）',
 			schedOnToast: '已开启定时自动测速 · 每 {n} 分钟', schedOffToast: '已关闭定时自动测速', schedFail: '切换定时自动测速失败，请重试',
 			autoRotateTitle: '地球自转', autoRotateOn: '已开启', autoRotateOff: '已关闭', autoRotateAria: '地球自转开关',
@@ -63,7 +63,7 @@
 			nodesUnit: '个节点', regionsUnit: '个地区', best: '最佳', clusterHint: '点击放大查看', clickRegion: '点击聚焦到列表',
 			switchNode: '切换到此节点', testNode: '测试延迟',
 			retry: '重试', loading: '正在连接 OpenClash…',
-			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
+			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originLocating: '正在重新定位公网 IP…', legendExit: '当前出口', legendNormal: '正常/聚合', legendSlow: '较慢', legendVerySlow: '很慢', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
 			globeLoading: '正在加载地球…', globeFallback: '地球资源加载失败，已切换为列表模式（仍可选择节点）',
 			moreAria: '更多操作', collapse: '收起面板', expand: '展开面板', refreshState: '刷新状态',
 			ms: '{n} ms', testDone: '测速完成：{n} 个节点有结果', testNodeDone: '{name}：{v}', testNodeFail: '{name}：超时或不可用',
@@ -127,7 +127,7 @@
 			autoBtnTitleOn: 'Run test and switch now (same as the ocspeed page) · scheduled auto test on: every {n} min',
 			autoBtnTitleOff: 'Run test and switch now (same as the ocspeed page) · scheduled auto test off',
 			schedTitle: 'Scheduled auto test', schedOn: 'On · every {n} min', schedOff: 'Off', schedLoading: 'Loading…',
-			schedSync: 'Synced with the ocspeed page auto test', schedTarget: 'target {g}',
+			schedSync: 'Synced with auto test', schedTarget: 'target {g}',
 			schedAria: 'Scheduled auto test switch (synced with the ocspeed page)',
 			schedOnToast: 'Scheduled auto test enabled · every {n} min', schedOffToast: 'Scheduled auto test disabled', schedFail: 'Failed to toggle scheduled auto test, please retry',
 			autoRotateTitle: 'Earth auto-rotate', autoRotateOn: 'On', autoRotateOff: 'Off', autoRotateAria: 'Earth auto-rotate switch',
@@ -149,7 +149,7 @@
 			nodesUnit: 'nodes', regionsUnit: 'regions', best: 'best', clusterHint: 'Click to zoom in', clickRegion: 'Click to focus in the list',
 			switchNode: 'Switch to this node', testNode: 'Test latency',
 			retry: 'Retry', loading: 'Connecting to OpenClash…',
-			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
+			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originLocating: 'Locating public IP…', legendExit: 'Exit', legendNormal: 'OK/group', legendSlow: 'Slow', legendVerySlow: 'Poor', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
 			globeLoading: 'Loading globe…', globeFallback: 'Globe assets failed to load — list mode is active and still usable',
 			moreAria: 'More actions', collapse: 'Collapse panel', expand: 'Expand panel', refreshState: 'Refresh state',
 			ms: '{n} ms', testDone: 'Test finished: {n} nodes responded', testNodeDone: '{name}: {v}', testNodeFail: '{name}: timeout or unavailable',
@@ -846,7 +846,8 @@
 			scanPhase: S.autoBusy ? String(o.phase || '') : (S.testing ? 'testing' : ''),
 			scanPct: S.autoBusy ? (Number(S.autoPct) || Number(o.pct) || 0) : null,
 			testKey: testKey,
-			origin: S.originGeo || null
+			origin: S.originGeo || null,
+			originBusy: !!S.originGeoLoading
 		});
 		R.globe.setActive(!S.collapsed && S.view === 'earth' && !document.hidden);
 	}
@@ -857,6 +858,10 @@
 		var now = Date.now();
 		if (!manual && S.originGeoAt && (now - S.originGeoAt) < (S.originGeo ? 15 * 60 * 1000 : 60 * 1000)) return;
 		S.originGeoLoading = true;
+		if (manual) {
+			showToast(t('originLocating'), { duration: 24000 });
+			syncGlobe();
+		}
 		apiRequest('GET', 'ocspeed-origin?lang=' + encodeURIComponent(LANG) + (manual ? '&force=1' : ''), null, 22000).then(function (res) {
 			S.originGeoLoading = false;
 			if (res && res.ok === true && typeof res.lon === 'number' && typeof res.lat === 'number') {
@@ -1000,6 +1005,12 @@
 						'<button type="button" data-act="zoomReset" aria-label="' + esc(t('resetView')) + '" title="' + esc(t('resetView')) + '">◎</button>' +
 					'</div>' +
 					'<div class="oce-globe-hint">' + esc(t('globeHint')) + '</div>' +
+					'<div class="oce-globe-legend" aria-hidden="true">' +
+						'<span><i class="lg-cur"></i>' + esc(t('legendExit')) + '</span>' +
+						'<span><i class="lg-ok"></i>' + esc(t('legendNormal')) + '</span>' +
+						'<span><i class="lg-warn"></i>' + esc(t('legendSlow')) + '</span>' +
+						'<span><i class="lg-bad"></i>' + esc(t('legendVerySlow')) + '</span>' +
+					'</div>' +
 					'<div class="oce-globe-loading" data-oce="globeLoading"><span class="oce-spinner"></span><span>' + esc(t('globeLoading')) + '</span></div>' +
 					'<div class="oce-globe-fallback" data-oce="globeFallback" hidden><span>' + esc(t('globeFallback')) + '</span></div>' +
 				'</div>' +

@@ -33,9 +33,9 @@
 	--oce-ocean-1: #dcecff;
 	--oce-ocean-2: #a9c9f2;
 	--oce-land: #f6f7f9;
-	--oce-land-stroke: #93a8c1;
-	--oce-border-line: rgba(60, 90, 130, 0.22);
-	--oce-graticule: rgba(60, 90, 130, 0.14);
+	--oce-land-stroke: #7c95b2;
+	--oce-border-line: rgba(60, 90, 130, 0.30);
+	--oce-graticule: rgba(60, 90, 130, 0.16);
 	--oce-glow: rgba(10, 132, 255, 0.22);
 	--oce-rim: rgba(70, 110, 160, 0.35);
 	--oce-marker-ring: #ffffff;
@@ -1194,6 +1194,49 @@ button.oce-mini-switch {
 	14% { opacity: 0.78; }
 	100% { transform: scale(3.5); opacity: 0; }
 }
+
+.oce-globe-legend {
+	position: absolute;
+	left: 12px;
+	bottom: 46px;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	flex-wrap: nowrap;
+	gap: 10px;
+	padding: 4px 9px;
+	border-radius: 9px;
+	background: color-mix(in srgb, var(--oce-bg-elev) 84%, transparent);
+	border: 1px solid var(--oce-border);
+	font-size: 10px;
+	line-height: 1.2;
+	color: var(--oce-muted);
+	pointer-events: none;
+	white-space: nowrap;
+}
+
+.oce-globe-legend span {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.oce-globe-legend i {
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	flex: none;
+}
+
+.oce-globe-legend .lg-cur {
+	background: var(--oce-accent);
+	box-shadow: 0 0 0 1.6px var(--oce-bg-elev), 0 0 0 3px var(--oce-ok);
+}
+
+.oce-globe-legend .lg-ok { background: var(--oce-accent); }
+.oce-globe-legend .lg-warn { background: var(--oce-warn); }
+.oce-globe-legend .lg-bad { background: var(--oce-bad); }
 
 .oce-zoom {
 	position: absolute;
@@ -3309,6 +3352,13 @@ body.oce-matrix-open {
 	.oce-globe-hint {
 		display: none;
 	}
+	.oce-globe-legend {
+		left: 9px;
+		bottom: 9px;
+		gap: 8px;
+		padding: 4px 7px;
+		font-size: 9.5px;
+	}
 }
 
 @media (max-width: 560px) {
@@ -3343,6 +3393,30 @@ body.oce-matrix-open {
 	}
 	.oce-rail {
 		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+	.oce-card.oce-card-stats {
+		padding: 7px;
+	}
+	.oce-card-stats .statgrid {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: 5px;
+	}
+	.oce-card-stats .stat {
+		padding: 6px 3px 5px;
+		text-align: center;
+		border-radius: 9px;
+	}
+	.oce-card-stats .stat .k {
+		font-size: 9.5px;
+		letter-spacing: -0.02em;
+	}
+	.oce-card-stats .stat .v {
+		font-size: 15px;
+	}
+	.oce-card-stats .stat .v small {
+		font-size: 9px;
+		margin-left: 1px;
 	}
 	.rail-name {
 		font-size: 20px;

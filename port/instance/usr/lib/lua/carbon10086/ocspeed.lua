@@ -530,7 +530,7 @@ end
 
 local function curl_text(url)
 	-- url is assembled only from fixed literals and a validated IPv4 (digits + dots).
-	return U.exec("curl -4 -s -m 6 -A 'Carbon10086' '" .. url .. "' 2>/dev/null")
+	return U.exec("curl -4 -s --connect-timeout 3 -m 5 -A 'Carbon10086' '" .. url .. "' 2>/dev/null")
 end
 
 local function short_isp(text, lang)
