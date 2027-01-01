@@ -1249,7 +1249,7 @@
 		var schedHtml = '<div class="rail-sched' + (so ? ' oce-on' : '') + '" data-oce="schedRow">' +
 			'<button type="button" class="oce-mini-switch' + (so ? ' oce-on' : '') + (S.schedBusy ? ' oce-busy' : '') + '" data-act="schedAuto" role="switch" aria-checked="' + (so ? 'true' : 'false') + '" aria-label="' + esc(t('schedAria')) + '"' + (sLock ? ' aria-disabled="true"' : '') + '><i></i></button>' +
 			'<div class="rail-sched-body"><div class="rail-sched-line"><b>' + esc(t('schedTitle')) + '</b><span class="st">' + esc(schedStateText()) + '</span></div>' +
-			'<div class="rail-sched-sub">' + esc(schedSubText()) + '</div></div></div>';
+			'<div class="rail-sched-sub">' + esc(t('schedSync')) + (S.ocs && S.ocs.group ? '<span class="rail-sched-grp">' + esc(t('schedTarget', { g: S.ocs.group })) + '</span>' : '') + '</div></div></div>';
 		h += '<div class="oce-card"><div class="rail-mini">' + autoHtml + '</div>' + schedHtml + '</div>';
 		UI.rail.innerHTML = h;
 	}
@@ -1301,7 +1301,7 @@
 		var isTesting = S.testingNode === n.name || (S.switching && S.switchTarget === n.name);
 		var locked = !!S.autoBusy || !!S.switching || !!S.testing;
 		var clickable = !n.current;
-		var cls = 'oce-node' + (clickable ? ' oce-clickable' : '') + (n.current ? ' is-current' : '') +
+		var cls = 'oce-node' + (p.info ? ' is-info' : '') + (clickable ? ' oce-clickable' : '') + (n.current ? ' is-current' : '') +
 			(n.block ? ' is-blocked' : '') + (isTesting ? ' oce-testing-row' : '');
 		var dot = n.current ? 'd-ok' : dotCls(n.delay);
 		var tags = '';
@@ -1593,7 +1593,7 @@
 			'<div class="tmeta"><div class="sname">' + esc(name) + '</div>' +
 			'<div class="shost">' + esc(site && site.host ? site.host : '') + '</div></div>';
 		if (isGem && gem) {
-			h += '<span class="live">' + icon('spark', 10) +
+			h += '<span class="live' + (gem.ok ? '' : ' is-bad') + '">' + icon('spark', 10) +
 				esc(gem.ok ? t('liveOk', { v: (gem.delay != null ? gem.delay : '–') + ' ms' }) : t('liveBad')) + '</span>';
 		}
 		h += '</div>';
