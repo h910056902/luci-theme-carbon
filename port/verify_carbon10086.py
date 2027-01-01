@@ -619,7 +619,7 @@ def main():
     # ---- 10d. OpenClash Earth node picker ----
     st, hs, ocpage, raw = get("/cgi-bin/luci/admin/services/openclash", cookie=ck)
     check("OpenClash page embeds Earth picker script + skin", st == 200 and 'class="oc"' in ocpage
-          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101j" in ocpage
+          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101l" in ocpage
           and "openclash-carbon.css?v=20270101f" in ocpage
           and "stack traceback" not in ocpage.lower(), (st, ocpage[:160]))
     st, ocj = api_get("openclash", tok)
@@ -677,6 +677,12 @@ def main():
           and osj.get("ok") is True and "busy" in osj and isinstance(osj.get("enabled"), bool)
           and isinstance(osj.get("interval"), int) and isinstance(osj.get("group"), str)
           and "last_run" in osj and "duration" in osj, (st, str(osj)[:140]))
+    st, ogj = api_get("ocspeed-origin", tok)
+    check("ocspeed-origin returns real public IP geo coordinates", st == 200 and isinstance(ogj, dict)
+          and ogj.get("ok") is True and isinstance(ogj.get("ip"), str)
+          and isinstance(ogj.get("lat"), (int, float)) and -90 <= ogj.get("lat") <= 90
+          and isinstance(ogj.get("lon"), (int, float)) and -180 <= ogj.get("lon") <= 180
+          and ogj.get("ip") != ogj.get("proxy_ip", None), (st, str(ogj)[:160]))
     os_enabled = bool(osj.get("enabled")) if isinstance(osj, dict) else False
     # No-op round-trip with the current value: exercises speedswitch.sh enable/disable
     # without changing the router's cron/scheduled auto-test state.

@@ -63,7 +63,7 @@
 			nodesUnit: '个节点', regionsUnit: '个地区', best: '最佳', clusterHint: '点击放大查看', clickRegion: '点击聚焦到列表',
 			switchNode: '切换到此节点', testNode: '测试延迟',
 			retry: '重试', loading: '正在连接 OpenClash…',
-			origin: '本地', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
+			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
 			globeLoading: '正在加载地球…', globeFallback: '地球资源加载失败，已切换为列表模式（仍可选择节点）',
 			moreAria: '更多操作', collapse: '收起面板', expand: '展开面板', refreshState: '刷新状态',
 			ms: '{n} ms', testDone: '测速完成：{n} 个节点有结果', testNodeDone: '{name}：{v}', testNodeFail: '{name}：超时或不可用',
@@ -149,7 +149,7 @@
 			nodesUnit: 'nodes', regionsUnit: 'regions', best: 'best', clusterHint: 'Click to zoom in', clickRegion: 'Click to focus in the list',
 			switchNode: 'Switch to this node', testNode: 'Test latency',
 			retry: 'Retry', loading: 'Connecting to OpenClash…',
-			origin: 'Origin', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
+			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
 			globeLoading: 'Loading globe…', globeFallback: 'Globe assets failed to load — list mode is active and still usable',
 			moreAria: 'More actions', collapse: 'Collapse panel', expand: 'Expand panel', refreshState: 'Refresh state',
 			ms: '{n} ms', testDone: 'Test finished: {n} nodes responded', testNodeDone: '{name}: {v}', testNodeFail: '{name}: timeout or unavailable',
@@ -845,9 +845,30 @@
 			scanMode: S.autoBusy ? 'auto' : (S.testing ? 'group' : ''),
 			scanPhase: S.autoBusy ? String(o.phase || '') : (S.testing ? 'testing' : ''),
 			scanPct: S.autoBusy ? (Number(S.autoPct) || Number(o.pct) || 0) : null,
-			testKey: testKey
+			testKey: testKey,
+			origin: S.originGeo || null
 		});
 		R.globe.setActive(!S.collapsed && S.view === 'earth' && !document.hidden);
+	}
+
+	function fetchOriginGeo(manual) {
+		manual = !!manual;
+		if (S.originGeoLoading) return;
+		var now = Date.now();
+		if (!manual && S.originGeoAt && (now - S.originGeoAt) < (S.originGeo ? 15 * 60 * 1000 : 60 * 1000)) return;
+		S.originGeoLoading = true;
+		apiRequest('GET', 'ocspeed-origin?lang=' + encodeURIComponent(LANG) + (manual ? '&force=1' : ''), null, 22000).then(function (res) {
+			S.originGeoLoading = false;
+			if (res && res.ok === true && typeof res.lon === 'number' && typeof res.lat === 'number') {
+				S.originGeo = res;
+				S.originGeoAt = Date.now();
+				if (manual) showToast(t('originIpToast', { ip: res.ip || '', place: res.place || res.label || '' }), { duration: 4200 });
+			} else {
+				S.originGeoAt = Date.now();
+				if (manual) showToast(t('originDetectFail'), { error: true, duration: 3000 });
+			}
+			syncGlobe();
+		});
 	}
 
 	function injectCss() {
@@ -914,7 +935,8 @@
 				t: t,
 				isDark: function () { return document.documentElement.getAttribute('data-darkmode') === 'true'; },
 				reducedMotion: REDUCED,
-				onRegionClick: function (key) { focusRegionFromGlobe(key); }
+				onRegionClick: function (key) { focusRegionFromGlobe(key); },
+				onOriginClick: function () { fetchOriginGeo(true); }
 			});
 			R.globeStarting = false;
 			S.globeReady = true;
@@ -2860,6 +2882,7 @@
 		cacheUI(card);
 		bindEvents();
 		renderAll();
+		fetchOriginGeo(false);
 		R.regionsP = loadScriptOnce('regions', ROOT + 'openclash-earth/regions.js?v=' + encodeURIComponent(VER)).catch(function () { return null; });
 		R.regionsP.then(function () {
 			fetchSummary(false);
@@ -2872,6 +2895,7 @@
 			if (document.hidden) return;
 			if (!S.collapsed && !S.loading) fetchSummary(false);
 			if (S.view === 'media' || S.matrixOpen) maybeFetchMedia();
+			fetchOriginGeo(false);
 		}, 12000);
 	}
 

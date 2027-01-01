@@ -187,6 +187,7 @@ function M.handle(sub, method)
 			["openclash"] = function() return O.summary(q.fresh == "1") end,
 			["ocspeed"] = function() return O2.status() end,
 			["ocspeed-media"] = function() return O2.media() end,
+			["ocspeed-origin"] = function() return O2.origin_geo(q.lang, q.force) end,
 		}
 		local handler = handlers[sub]
 		if not handler then return json_reply(404, { error = "not_found" }) end

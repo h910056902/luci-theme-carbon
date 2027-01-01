@@ -505,4 +505,142 @@ function M.media()
 	}
 end
 
+-- ---------- Real public IP geolocation for the globe origin ----------
+
+local GEO_TTL = 1800
+local GEO_STAMP = "/tmp/carbon10086-origin-geo.stamp"
+
+local function valid_public_ipv4(ip)
+	if type(ip) ~= "string" or not ip:match("^%d+%.%d+%.%d+%.%d+$") then return false end
+	local n = {}
+	local i = 0
+	for p in ip:gmatch("%d+") do
+		i = i + 1
+		n[i] = tonumber(p)
+		if not n[i] or n[i] < 0 or n[i] > 255 then return false end
+	end
+	if i ~= 4 then return false end
+	if n[1] == 0 or n[1] == 10 or n[1] == 127 or n[1] >= 224 then return false end
+	if n[1] == 169 and n[2] == 254 then return false end
+	if n[1] == 172 and n[2] >= 16 and n[2] <= 31 then return false end
+	if n[1] == 192 and n[2] == 168 then return false end
+	if n[1] == 100 and n[2] >= 64 and n[2] <= 127 then return false end
+	return true
+end
+
+local function curl_text(url)
+	-- url is assembled only from fixed literals and a validated IPv4 (digits + dots).
+	return U.exec("curl -4 -s -m 6 -A 'Carbon10086' '" .. url .. "' 2>/dev/null")
+end
+
+local function short_isp(text, lang)
+	local s = tostring(text or ""):lower()
+	local zh = (lang ~= "en")
+	if s:find("unicom", 1, true) or s:find("china169", 1, true) then return zh and "联通" or "China Unicom" end
+	if s:find("mobile", 1, true) or s:find("cmcc", 1, true) then return zh and "移动" or "China Mobile" end
+	if s:find("telecom", 1, true) or s:find("ctcc", 1, true) then return zh and "电信" or "China Telecom" end
+	return ""
+end
+
+-- GET /carbon-api/ocspeed-origin: real direct (non-proxy) public IPv4 + geo coordinates.
+function M.origin_geo(lang, force)
+	lang = (lang == "en") and "en" or "zh"
+	if type(force) == "string" then force = (force == "1" or force == "true") end
+	force = (force == true)
+	local cache_file = DIR .. "/origin_geo_" .. lang .. ".json"
+	local now = os.time()
+	if not force then
+		local c = read_json(cache_file)
+		if c and tonumber(c.ts) and (now - tonumber(c.ts)) < GEO_TTL then return c end
+	end
+	local last_try = U.read_num(GEO_STAMP) or 0
+	if (now - last_try) < 8 then
+		local c = read_json(cache_file)
+		if c then return c end
+	end
+	U.writefile(GEO_STAMP, tostring(now))
+	os.execute("mkdir -p " .. DIR .. " >/dev/null 2>&1")
+
+	local ip, raw_isp, hint_place = nil, "", ""
+	local raw1 = curl_text("https://myip.ipip.net") or ""
+	if raw1 ~= "" then
+		local cand = raw1:match("(%d+%.%d+%.%d+%.%d+)")
+		if valid_public_ipv4(cand) then ip = cand end
+		local tail = raw1:match("来自于：([^%c]+)")
+		if tail then
+			local toks = {}
+			for w in tail:gmatch("%S+") do toks[#toks + 1] = w end
+			if #toks >= 1 then raw_isp = toks[#toks] end
+			if #toks >= 2 then hint_place = table.concat(toks, " ") end
+		end
+	end
+	if not ip then
+		local raw2 = curl_text("http://members.3322.org/dyndns/getip") or ""
+		local cand = raw2:match("(%d+%.%d+%.%d+%.%d+)")
+		if valid_public_ipv4(cand) then ip = cand end
+	end
+	if not ip then
+		local old = read_json(cache_file)
+		if old then return old end
+		return { ok = false, error = "no_public_ip" }
+	end
+
+	local q_lang = (lang == "zh") and "zh-CN" or "en"
+	local out = curl_text("https://ipwho.is/" .. ip .. "?lang=" .. q_lang ..
+		"&fields=success,ip,country,country_code,region,city,latitude,longitude,connection")
+	local d = out and J.decode(out) or nil
+	local lat, lon, city, region, country, isp = nil, nil, "", "", "", ""
+	if type(d) == "table" and d.success == true then
+		lat = tonumber(d.latitude)
+		lon = tonumber(d.longitude)
+		if type(d.city) == "string" then city = clean_text(d.city, 40) end
+		if type(d.region) == "string" then region = clean_text(d.region, 40) end
+		if type(d.country) == "string" then country = clean_text(d.country, 40) end
+		if type(d.connection) == "table" then
+			isp = short_isp(d.connection.isp or d.connection.org, lang)
+		end
+	end
+	if not lat or not lon or lat < -90 or lat > 90 or lon < -180 or lon > 180 then
+		-- Domestic fallback geo API (explicit IP in path, query never exposes proxy exit).
+		local out2 = curl_text("http://ip-api.com/json/" .. ip .. "?lang=" .. q_lang ..
+			"&fields=status,country,regionName,city,lat,lon")
+		local d2 = out2 and J.decode(out2) or nil
+		if type(d2) == "table" and d2.status == "success" then
+			lat = tonumber(d2.lat)
+			lon = tonumber(d2.lon)
+			if type(d2.city) == "string" then city = clean_text(d2.city, 40) end
+			if type(d2.regionName) == "string" then region = clean_text(d2.regionName, 40) end
+			if type(d2.country) == "string" then country = clean_text(d2.country, 40) end
+		end
+	end
+	if not lat or not lon or lat < -90 or lat > 90 or lon < -180 or lon > 180 then
+		local old = read_json(cache_file)
+		if old then return old end
+		return { ok = false, error = "geo_unavailable", ip = ip }
+	end
+	if isp == "" and raw_isp ~= "" then isp = raw_isp end
+	local short_city = city:gsub("市$", ""):gsub(" City$", "")
+	local label = short_city ~= "" and short_city or region
+	local parts = {}
+	for _, v in ipairs({ country, region, city }) do
+		if v ~= "" and parts[#parts] ~= v then parts[#parts + 1] = v end
+	end
+	local place = #parts > 0 and table.concat(parts, " ") or hint_place
+	local res = {
+		ok = true,
+		ip = ip,
+		lat = lat,
+		lon = lon,
+		city = city,
+		region = region,
+		country = country,
+		label = label ~= "" and label or (lang == "zh" and "本地" or "Local"),
+		place = place,
+		isp = isp,
+		ts = now,
+	}
+	U.writefile(cache_file, J.encode(res))
+	return res
+end
+
 return M

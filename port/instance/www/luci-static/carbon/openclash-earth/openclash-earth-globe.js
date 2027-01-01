@@ -23,7 +23,7 @@
 		}
 		var equatorLine = parallelLine(0);
 		var tropicLines = [parallelLine(23.436), parallelLine(-23.436)];
-		var ORIGIN = { lon: 113.6, lat: 31.6 };
+		var ORIGIN = { lon: 113.6, lat: 31.6, label: '', ip: '', isp: '', place: '', real: false };
 		/* Approximate major internet hub coordinates for subtle land texture. */
 		var CITY_LIGHTS = [
 			[116.4,39.9],[121.5,31.2],[113.3,23.1],[114.1,22.3],[104.1,30.6],[106.5,29.6],[120.2,30.3],[118.8,32.1],[114.0,30.6],[113.6,34.7],[108.9,34.3],[117.2,39.1],[112.9,28.2],[121.5,25.0],[120.3,22.6],
@@ -368,7 +368,7 @@
 		}
 
 		function arcGeoSamples(dst) {
-			var key = dst.lon.toFixed(2) + ',' + dst.lat.toFixed(2);
+			var key = ORIGIN.lon.toFixed(3) + ',' + ORIGIN.lat.toFixed(3) + '>' + dst.lon.toFixed(2) + ',' + dst.lat.toFixed(2);
 			if (arcCache.key !== key) {
 				var interp = d3.geoInterpolate([ORIGIN.lon, ORIGIN.lat], [dst.lon, dst.lat]);
 				var pts = [];
@@ -471,48 +471,65 @@
 			ctx.restore();
 		}
 
-		function drawOriginBeacon(now, breath, items) {
+		function drawOriginBeacon(now, breath) {
 			var p = projectXYZ(ORIGIN.lon, ORIGIN.lat, 1);
 			if (p.z <= 0.07) return null;
 			ctx.save();
 			ctx.globalAlpha = clamp01((p.z - 0.07) / 0.15);
-			var rr = 5.5 + 3.5 * breath;
+			var rr = 6 + 3.5 * breath;
 			ctx.beginPath();
 			ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
-			ctx.strokeStyle = hexToRgba(theme.accent, 0.42 - 0.22 * breath);
-			ctx.lineWidth = 1.2;
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.48 - 0.24 * breath);
+			ctx.lineWidth = 1.3;
 			ctx.stroke();
+			// Dark/outer halo ring keeps the origin dot distinct over cluster fills
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, 4.6, 0, Math.PI * 2);
+			ctx.fillStyle = theme.markerRing;
+			ctx.fill();
 			ctx.beginPath();
 			ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2);
 			ctx.fillStyle = theme.accent;
 			ctx.fill();
-			ctx.strokeStyle = theme.markerRing;
-			ctx.lineWidth = 1.4;
-			ctx.stroke();
 			ctx.restore();
-
-			// Only show the tiny label when no node marker crowds the origin point
-			var crowded = false;
-			for (var i = 0; i < items.length; i++) {
-				if (Math.hypot(items[i].x - p.x, items[i].y - p.y) < 34) { crowded = true; break; }
-			}
-			if (crowded) return null;
-			return p;
+			return { x: p.x, y: p.y, alpha: clamp01((p.z - 0.07) / 0.15) };
 		}
 
-		function drawOriginLabel(p) {
-			if (!p) return;
+		function drawOriginLabel(o, items) {
+			if (!o) return;
+			var text = (ORIGIN.real && ORIGIN.label) ? ORIGIN.label : (opts.t('origin') || '');
+			if (!text) return;
+			// Find nearest marker; when crowded (e.g. Guangzhou next to HK cluster)
+			// offset label away from that marker with a short leader line.
+			var nearest = null, nd = Infinity;
+			for (var i = 0; i < items.length; i++) {
+				var d = Math.hypot(items[i].x - o.x, items[i].y - o.y);
+				if (d < nd) { nd = d; nearest = items[i]; }
+			}
 			ctx.save();
+			ctx.globalAlpha = o.alpha;
 			ctx.font = '600 10px ' + theme.font;
+			var tx = o.x, ty = o.y - 16, align = 'center';
+			if (nearest && nd < 36) {
+				var dir = (o.x - nearest.x) >= 0 ? 1 : -1;
+				align = dir > 0 ? 'left' : 'right';
+				tx = o.x + dir * 13;
+				ty = o.y - 14;
+				ctx.beginPath();
+				ctx.moveTo(o.x + dir * 5, o.y - 5);
+				ctx.lineTo(o.x + dir * 11, o.y - 11);
+				ctx.strokeStyle = hexToRgba(theme.accent, 0.65);
+				ctx.lineWidth = 1.1;
+				ctx.stroke();
+			}
 			ctx.textBaseline = 'middle';
-			ctx.textAlign = 'center';
+			ctx.textAlign = align;
 			ctx.lineJoin = 'round';
-			ctx.lineWidth = 3;
+			ctx.lineWidth = 3.2;
 			ctx.strokeStyle = theme.labelHalo;
-			var text = opts.t('origin') || '';
-			if (text) { ctx.strokeText(text, p.x, p.y - 15); }
-			ctx.fillStyle = theme.muted;
-			if (text) ctx.fillText(text, p.x, p.y - 15);
+			ctx.strokeText(text, tx, ty);
+			ctx.fillStyle = theme.accent;
+			ctx.fillText(text, tx, ty);
 			ctx.restore();
 		}
 
@@ -1270,9 +1287,10 @@
 				if (items[pi].isCurrent) { pulseItem = items[pi]; break; }
 			}
 
-			// Home-origin beacon + great-circle link to the live exit
-			var originLabelPos = pulseItem ? drawOriginBeacon(frameNow, frameBreath, items) : null;
+			// Great-circle link from the real local origin to the live exit
+			var hasOrigin = false;
 			if (pulseItem) {
+				hasOrigin = true;
 				var dst = (pulseItem.kind === 'cluster' && pulseItem.center)
 					? pulseItem.center
 					: { lon: pulseItem.m.lon, lat: pulseItem.m.lat };
@@ -1295,10 +1313,16 @@
 				drawPing(it, frameNow);
 				hits.push(it);
 			});
-			drawOriginLabel(originLabelPos);
+
+			// Origin beacon sits above clusters; label stays last for readability
+			var originPos = hasOrigin ? drawOriginBeacon(frameNow, frameBreath) : null;
+			if (originPos) {
+				hits.push({ kind: 'origin', id: 'origin', x: originPos.x, y: originPos.y, r: 6.5, alpha: 1 });
+			}
 
 			// Labels after markers so they stay readable
 			items.forEach(function (it) { drawLabel(it, frameNow); });
+			drawOriginLabel(originPos, items);
 			drawFlash(frameNow);
 			drawArrive(frameNow);
 
@@ -1313,10 +1337,14 @@
 				pulse.hidden = true;
 			}
 
-			if (hover && !hitById(hover.id)) {
-				hover = null;
-				hideTooltip();
-				canvas.classList.remove('oce-pointer');
+			if (hover) {
+				var hh = hitById(hover.id);
+				if (hh) { hover = hh; if (!tooltip.hidden) placeTooltip(hh); }
+				else {
+					hover = null;
+					hideTooltip();
+					canvas.classList.remove('oce-pointer');
+				}
 			}
 		}
 
@@ -1326,6 +1354,8 @@
 		}
 
 		function hitAt(x, y) {
+			var oh = hitById('origin');
+			if (oh && Math.hypot(x - oh.x, y - oh.y) <= 10) return oh;
 			var best = null, bestScore = Infinity;
 			for (var i = 0; i < hits.length; i++) {
 				var h = hits[i];
@@ -1341,7 +1371,11 @@
 		function showTooltip(hit) {
 			if (!hit) { hideTooltip(); return; }
 			var t = opts.t;
-			if (hit.kind === 'cluster') {
+			if (hit.kind === 'origin') {
+				tipTitle.textContent = (ORIGIN.real && (ORIGIN.place || ORIGIN.label)) ? (ORIGIN.place || ORIGIN.label) : t('originTitle');
+				tipMeta.textContent = ORIGIN.ip ? ('IP ' + ORIGIN.ip + (ORIGIN.isp ? ' · ' + ORIGIN.isp : '')) : t('originIpLoading');
+				tipHint.textContent = t('originHint');
+			} else if (hit.kind === 'cluster') {
 				var names = hit.members.slice().sort(function (a, b) { return (b.count || 0) - (a.count || 0); }).map(function (m) { return m.name; });
 				var shown = names.slice(0, 3).join(' · ');
 				if (names.length > 3) shown += ' +' + (names.length - 3);
@@ -1359,6 +1393,10 @@
 				tipMeta.textContent = line;
 				tipHint.textContent = t('clickRegion');
 			}
+			placeTooltip(hit);
+		}
+
+		function placeTooltip(hit) {
 			tooltip.hidden = false;
 			var tw = tooltip.offsetWidth || 170;
 			var th = tooltip.offsetHeight || 54;
@@ -1602,6 +1640,9 @@
 							} else if (hit.kind === 'region' && typeof opts.onRegionClick === 'function') {
 								opts.onRegionClick(hit.m.key);
 								schedule();
+							} else if (hit.kind === 'origin' && typeof opts.onOriginClick === 'function') {
+								opts.onOriginClick();
+								schedule();
 							}
 						}
 					}
@@ -1654,6 +1695,16 @@
 				markers = Array.isArray(list) ? list : [];
 				var prevCur = markerState.currentKey;
 				markerState = state || { currentKey: null, focusKey: null };
+				var og = markerState.origin;
+				if (og && typeof og.lon === 'number' && typeof og.lat === 'number' && isFinite(og.lon) && isFinite(og.lat)) {
+					ORIGIN.lon = clamp(og.lon, -180, 180);
+					ORIGIN.lat = clamp(og.lat, -85, 85);
+					ORIGIN.label = typeof og.label === 'string' ? og.label.slice(0, 24) : '';
+					ORIGIN.ip = typeof og.ip === 'string' ? og.ip : '';
+					ORIGIN.isp = typeof og.isp === 'string' ? og.isp : '';
+					ORIGIN.place = typeof og.place === 'string' ? og.place : '';
+					ORIGIN.real = true;
+				}
 				fx.scanPhase = markerState.scanPhase || '';
 				fx.scanPct = (typeof markerState.scanPct === 'number' && isFinite(markerState.scanPct)) ? markerState.scanPct : null;
 				fx.scanMode = markerState.scanMode || '';
