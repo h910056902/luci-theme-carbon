@@ -16,6 +16,24 @@
 		var borders = topojson.mesh(world, world.objects.countries, function (a, b) { return a !== b; });
 		var sphere = { type: 'Sphere' };
 		var graticule = d3.geoGraticule10();
+		function parallelLine(lat) {
+			var cs = [];
+			for (var lon = -180; lon <= 180; lon += 3) cs.push([lon, lat]);
+			return { type: 'LineString', coordinates: cs };
+		}
+		var equatorLine = parallelLine(0);
+		var tropicLines = [parallelLine(23.436), parallelLine(-23.436)];
+		var ORIGIN = { lon: 113.6, lat: 31.6 };
+		/* Approximate major internet hub coordinates for subtle land texture. */
+		var CITY_LIGHTS = [
+			[116.4,39.9],[121.5,31.2],[113.3,23.1],[114.1,22.3],[104.1,30.6],[106.5,29.6],[120.2,30.3],[118.8,32.1],[114.0,30.6],[113.6,34.7],[108.9,34.3],[117.2,39.1],[112.9,28.2],[121.5,25.0],[120.3,22.6],
+			[139.7,35.7],[135.5,34.7],[139.6,35.4],[141.3,43.1],[136.9,35.2],[127.0,37.6],[129.1,35.1],[103.85,1.29],[100.5,13.75],[106.7,10.8],[105.85,21.0],[101.7,3.15],[106.8,-6.2],[107.6,-6.9],[120.98,14.6],[96.1,16.8],
+			[77.2,28.6],[72.9,19.1],[77.6,13.0],[80.3,13.1],[88.4,22.6],[55.3,25.2],[51.4,35.7],[32.5,31.2],[34.8,32.1],[29.0,41.0],[37.6,55.7],[30.3,60.0],[13.4,52.5],[8.7,50.1],[9.2,45.5],[2.35,48.85],[2.2,41.4],
+			[-3.7,40.4],[-0.1,51.5],[-2.2,53.5],[4.9,52.4],[4.3,50.8],[-6.3,53.3],[10.0,53.6],[12.5,41.9],[11.6,48.1],[16.4,48.2],[14.4,50.1],[19.0,47.5],[21.0,52.2],[24.9,59.3],[18.1,59.3],[12.6,55.7],[10.75,59.9],[24.9,60.2],[28.9,41.0],
+			[35.2,31.8],[44.4,33.3],[46.7,24.7],[55.3,25.3],[28.0,-26.1],[18.4,-33.9],
+			[-74.0,40.7],[-77.0,38.9],[-71.06,42.36],[-79.4,43.65],[-87.6,41.9],[-96.8,32.8],[-95.4,29.8],[-118.24,34.05],[-122.4,37.8],[-122.2,37.3],[-122.3,47.6],[-112.1,33.4],[-80.2,25.8],[-99.1,19.4],
+			[-46.6,-23.5],[-43.2,-22.9],[-58.4,-34.6],[-70.6,-33.4],[-77.0,-12.0],[151.2,-33.9],[145.0,-37.8],[153.0,-27.5],[174.8,-36.8]
+		];
 		var projection = d3.geoOrthographic().clipAngle(90).precision(0.5);
 		var path = d3.geoPath(projection, ctx);
 
@@ -62,6 +80,9 @@
 		};
 		var scanOff = null, scanOffCtx = null;
 		var frameNow = 0;
+		var frameBreath = 0.5;
+		var lastAmbientDraw = 0;
+		var arcCache = { key: '', pts: null };
 
 		var tooltip = document.createElement('div');
 		tooltip.className = 'oce-tooltip';
@@ -203,6 +224,28 @@
 			projection.translate([W / 2, H / 2]);
 		}
 
+		/* Exact orthographic projection (north-up) with optional altitude factor,
+		   also returning camera depth z (>0 on the visible hemisphere). */
+		function projectXYZ(lon, lat, rMul) {
+			var lam = (lon - center.lon) * DEG;
+			var phi = lat * DEG;
+			var phi0 = center.lat * DEG;
+			var cl = Math.cos(lam);
+			var x = Math.cos(phi) * Math.sin(lam);
+			var yUp = Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * cl;
+			var z = Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * cl;
+			var R = baseScale * zoom * (rMul || 1);
+			return { x: W / 2 + x * R, y: H / 2 - yUp * R, z: z };
+		}
+
+		/* Shared breathing cadence: calm 5.2s breath when idle, smoothly blending
+		   into a livelier 2.5s cadence while latency tests are running. */
+		function breathAt(now) {
+			var idle = 0.5 + 0.5 * Math.sin(now * (Math.PI * 2 / 5200) - Math.PI / 2);
+			var fast = 0.5 + 0.5 * Math.sin(now * (Math.PI * 2 / 2500) - Math.PI / 2);
+			return idle + (fast - idle) * scanVis(now);
+		}
+
 		function resize() {
 			var rect = wrap.getBoundingClientRect();
 			var w = Math.round(rect.width);
@@ -324,6 +367,155 @@
 			return out;
 		}
 
+		function arcGeoSamples(dst) {
+			var key = dst.lon.toFixed(2) + ',' + dst.lat.toFixed(2);
+			if (arcCache.key !== key) {
+				var interp = d3.geoInterpolate([ORIGIN.lon, ORIGIN.lat], [dst.lon, dst.lat]);
+				var pts = [];
+				for (var i = 0; i <= 64; i++) {
+					var t = i / 64;
+					var ll = interp(t);
+					pts.push({ lon: ll[0], lat: ll[1], rMul: 1 + 0.09 * Math.sin(Math.PI * t), t: t });
+				}
+				arcCache = { key: key, pts: pts };
+			}
+			return arcCache.pts;
+		}
+
+		function sampleArcProjected(pts, u) {
+			u = clamp01(u);
+			var f = u * (pts.length - 1);
+			var i = Math.min(pts.length - 2, Math.floor(f));
+			var k = f - i;
+			var a = pts[i].pr, b = pts[i + 1].pr;
+			return {
+				x: a.x + (b.x - a.x) * k,
+				y: a.y + (b.y - a.y) * k,
+				z: a.z + (b.z - a.z) * k
+			};
+		}
+
+		function drawLinkArc(dst, now, breath) {
+			if (!dst) return;
+			var pts = arcGeoSamples(dst);
+			for (var i = 0; i < pts.length; i++) {
+				pts[i].pr = projectXYZ(pts[i].lon, pts[i].lat, pts[i].rMul);
+			}
+			// Split into runs on the visible hemisphere
+			var runs = [], cur = null;
+			for (i = 0; i < pts.length; i++) {
+				var p = pts[i].pr;
+				if (p.z > 0.012) {
+					if (!cur) { cur = []; runs.push(cur); }
+					cur.push(p);
+				} else {
+					cur = null;
+				}
+			}
+			if (!runs.length) return;
+			var first = runs[0][0], last = runs[runs.length - 1].slice(-1)[0];
+			ctx.save();
+			ctx.lineCap = 'round';
+			ctx.lineJoin = 'round';
+			var g = (Math.hypot(last.x - first.x, last.y - first.y) > 2)
+				? ctx.createLinearGradient(first.x, first.y, last.x, last.y)
+				: null;
+			if (g) { g.addColorStop(0, theme.accent); g.addColorStop(1, theme.ok); }
+			runs.forEach(function (run) {
+				if (run.length < 2) return;
+				ctx.beginPath();
+				for (var j = 0; j < run.length; j++) {
+					if (j === 0) ctx.moveTo(run[j].x, run[j].y); else ctx.lineTo(run[j].x, run[j].y);
+				}
+				ctx.strokeStyle = hexToRgba(theme.accent, 0.10 + 0.07 * breath);
+				ctx.lineWidth = 6.5;
+				ctx.stroke();
+				ctx.strokeStyle = g || hexToRgba(theme.accent, 0.62);
+				ctx.globalAlpha = 0.66 + 0.12 * breath;
+				ctx.lineWidth = 1.55;
+				ctx.stroke();
+				ctx.globalAlpha = 1;
+			});
+
+			// Moving data packets travelling from origin to exit
+			if (!reduced) {
+				for (var k = 0; k < 3; k++) {
+					var tp = ((now / 3800) + k / 3) % 1;
+					var head = sampleArcProjected(pts, tp);
+					if (head.z <= 0.015) continue;
+					var tail = sampleArcProjected(pts, Math.max(0, tp - 0.075));
+					if (tail.z > 0.01) {
+						var tg = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+						tg.addColorStop(0, hexToRgba(theme.ok, 0));
+						tg.addColorStop(1, hexToRgba(theme.ok, 0.85));
+						ctx.beginPath();
+						ctx.moveTo(tail.x, tail.y);
+						ctx.lineTo(head.x, head.y);
+						ctx.strokeStyle = tg;
+						ctx.lineWidth = 2.2;
+						ctx.stroke();
+					}
+					var hg = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, 7);
+					hg.addColorStop(0, hexToRgba(theme.ok, 0.42));
+					hg.addColorStop(1, hexToRgba(theme.ok, 0));
+					ctx.beginPath();
+					ctx.arc(head.x, head.y, 7, 0, Math.PI * 2);
+					ctx.fillStyle = hg;
+					ctx.fill();
+					ctx.beginPath();
+					ctx.arc(head.x, head.y, 1.9, 0, Math.PI * 2);
+					ctx.fillStyle = '#ffffff';
+					ctx.fill();
+				}
+			}
+			ctx.restore();
+		}
+
+		function drawOriginBeacon(now, breath, items) {
+			var p = projectXYZ(ORIGIN.lon, ORIGIN.lat, 1);
+			if (p.z <= 0.07) return null;
+			ctx.save();
+			ctx.globalAlpha = clamp01((p.z - 0.07) / 0.15);
+			var rr = 5.5 + 3.5 * breath;
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.42 - 0.22 * breath);
+			ctx.lineWidth = 1.2;
+			ctx.stroke();
+			ctx.beginPath();
+			ctx.arc(p.x, p.y, 3.1, 0, Math.PI * 2);
+			ctx.fillStyle = theme.accent;
+			ctx.fill();
+			ctx.strokeStyle = theme.markerRing;
+			ctx.lineWidth = 1.4;
+			ctx.stroke();
+			ctx.restore();
+
+			// Only show the tiny label when no node marker crowds the origin point
+			var crowded = false;
+			for (var i = 0; i < items.length; i++) {
+				if (Math.hypot(items[i].x - p.x, items[i].y - p.y) < 34) { crowded = true; break; }
+			}
+			if (crowded) return null;
+			return p;
+		}
+
+		function drawOriginLabel(p) {
+			if (!p) return;
+			ctx.save();
+			ctx.font = '600 10px ' + theme.font;
+			ctx.textBaseline = 'middle';
+			ctx.textAlign = 'center';
+			ctx.lineJoin = 'round';
+			ctx.lineWidth = 3;
+			ctx.strokeStyle = theme.labelHalo;
+			var text = opts.t('origin') || '';
+			if (text) { ctx.strokeText(text, p.x, p.y - 15); }
+			ctx.fillStyle = theme.muted;
+			if (text) ctx.fillText(text, p.x, p.y - 15);
+			ctx.restore();
+		}
+
 		function drawStars() {
 			if (!isDark()) return;
 			for (var i = 0; i < stars.length; i++) {
@@ -337,35 +529,128 @@
 			ctx.globalAlpha = 1;
 		}
 
-		function drawGlobeSurface(radius, now) {
+		function drawOrbit(radius, now, breath, front) {
+			if (reduced && !front) return;
+			var OR = radius * 1.255;
+			var FLAT = 0.40, TILT = -0.37;
+			var ct = Math.cos(TILT), st = Math.sin(TILT);
+			function op(theta) {
+				var ex = Math.cos(theta) * OR;
+				var ey = Math.sin(theta) * OR * FLAT;
+				return { x: W / 2 + ex * ct - ey * st, y: H / 2 + ex * st + ey * ct };
+			}
+			var t0 = front ? 0 : Math.PI, t1 = front ? Math.PI : Math.PI * 2;
+			var steps = 96, i, p;
+			ctx.save();
+			ctx.lineCap = 'round';
+			// Faint continuous guide
+			ctx.beginPath();
+			for (i = 0; i <= steps; i++) {
+				p = op(t0 + (t1 - t0) * i / steps);
+				if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+			}
+			ctx.strokeStyle = hexToRgba(theme.accent, (front ? 0.19 : 0.09) + (front ? 0.08 : 0.04) * breath);
+			ctx.lineWidth = 1.05;
+			ctx.stroke();
+			// Dashed tech ticks over the guide
+			ctx.beginPath();
+			for (i = 0; i <= steps; i++) {
+				p = op(t0 + (t1 - t0) * i / steps);
+				if (i === 0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+			}
+			ctx.setLineDash([1.6, 7.5]);
+			ctx.strokeStyle = hexToRgba(theme.accent, (front ? 0.30 : 0.14) + 0.08 * breath);
+			ctx.lineWidth = 1.3;
+			ctx.stroke();
+			ctx.setLineDash([]);
+
+			// Two cruising satellites with soft comet tails
+			var motes = [
+				{ theta: (now / 34000) * Math.PI * 2 + 0.6, dir: 1, col: theme.accent },
+				{ theta: -(now / 47000) * Math.PI * 2 + 2.3, dir: -1, col: theme.accent2 }
+			];
+			for (var m = 0; m < motes.length; m++) {
+				var mo = motes[m];
+				if ((Math.sin(mo.theta) >= 0) !== front) continue;
+				if (reduced) {
+					p = op(mo.theta);
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+					ctx.fillStyle = mo.col;
+					ctx.fill();
+					continue;
+				}
+				for (var k = 14; k >= 1; k--) {
+					var frac = 1 - k / 15;
+					p = op(mo.theta - mo.dir * k * 0.019);
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, 0.7 + 1.2 * frac, 0, Math.PI * 2);
+					ctx.fillStyle = hexToRgba(mo.col, (front ? 0.34 : 0.16) * frac);
+					ctx.fill();
+				}
+				p = op(mo.theta);
+				var gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 9);
+				gr.addColorStop(0, hexToRgba(mo.col, front ? 0.42 : 0.22));
+				gr.addColorStop(1, hexToRgba(mo.col, 0));
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, 9, 0, Math.PI * 2);
+				ctx.fillStyle = gr;
+				ctx.fill();
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, front ? 2.1 : 1.6, 0, Math.PI * 2);
+				ctx.fillStyle = front ? (theme.accentInk || '#ffffff') : mo.col;
+				ctx.fill();
+			}
+			ctx.restore();
+		}
+
+		function drawCityLights(now, breath) {
+			ctx.save();
+			if (isDark()) ctx.globalCompositeOperation = 'lighter';
+			for (var i = 0; i < CITY_LIGHTS.length; i++) {
+				var c = CITY_LIGHTS[i];
+				var p = projectXYZ(c[0], c[1], 1);
+				if (p.z < 0.05) continue;
+				var tw = reduced ? 0.7 : (0.62 + 0.38 * Math.sin(now / 2100 + i * 1.73));
+				var fade = clamp01((p.z - 0.05) / 0.22);
+				var a = (isDark() ? 0.34 : 0.20) * tw * fade * (0.85 + 0.3 * breath);
+				ctx.beginPath();
+				ctx.arc(p.x, p.y, isDark() ? 1.05 : 0.95, 0, Math.PI * 2);
+				ctx.fillStyle = isDark() ? 'rgba(255,216,150,' + a.toFixed(3) + ')' : 'rgba(72,118,182,' + a.toFixed(3) + ')';
+				ctx.fill();
+			}
+			ctx.restore();
+		}
+
+		function drawGlobeSurface(radius, now, breath) {
 			var cx = W / 2, cy = H / 2;
 			var svis = scanVis(now);
-			var breath = 0.5 + 0.5 * Math.sin((now / 3600) * Math.PI * 2);
-			// Atmosphere halo (gently breathes while a scan is running)
-			var haloR = radius * (1.14 + 0.035 * svis * breath);
-			var hk = 1 + 0.30 * svis * breath;
-			var halo = ctx.createRadialGradient(cx, cy, radius * 0.9, cx, cy, haloR);
-			halo.addColorStop(0, hexToRgba(theme.accent, Math.min(0.5, 0.32 * hk)));
-			halo.addColorStop(0.55, hexToRgba(theme.accent, Math.min(0.2, 0.1 * hk)));
+			var dark = isDark();
+			// Outer atmosphere halo: always breathing, livelier during scans
+			var haloR = radius * (1.13 + 0.034 * breath + 0.024 * svis * breath);
+			var aIn = Math.min(0.5, (dark ? 0.25 : 0.19) + (dark ? 0.13 : 0.09) * breath + 0.07 * svis * breath);
+			var halo = ctx.createRadialGradient(cx, cy, radius * 0.88, cx, cy, haloR);
+			halo.addColorStop(0, hexToRgba(theme.accent, aIn));
+			halo.addColorStop(0.55, hexToRgba(theme.accent, aIn * 0.32));
 			halo.addColorStop(1, hexToRgba(theme.accent, 0));
 			ctx.fillStyle = halo;
 			ctx.beginPath();
 			ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
 			ctx.fill();
-			if (svis > 0.01 && !reduced) {
-				var ringG = ctx.createRadialGradient(cx, cy, radius * 0.97, cx, cy, radius * 1.22);
-				ringG.addColorStop(0, hexToRgba(theme.accent, 0));
-				ringG.addColorStop(0.3, hexToRgba(theme.accent, 0.08 * svis * (0.6 + 0.4 * breath)));
-				ringG.addColorStop(1, hexToRgba(theme.accent, 0));
-				ctx.fillStyle = ringG;
-				ctx.beginPath();
-				ctx.arc(cx, cy, radius * 1.22, 0, Math.PI * 2);
-				ctx.fill();
-			}
+
+			// Soft outer bloom ring tied to the same breath
+			var ringG = ctx.createRadialGradient(cx, cy, radius * 0.97, cx, cy, radius * 1.21);
+			ringG.addColorStop(0, hexToRgba(theme.accent, 0));
+			ringG.addColorStop(0.35, hexToRgba(theme.accent, (0.035 + 0.04 * breath) * (1 + 1.6 * svis)));
+			ringG.addColorStop(1, hexToRgba(theme.accent, 0));
+			ctx.fillStyle = ringG;
+			ctx.beginPath();
+			ctx.arc(cx, cy, radius * 1.21, 0, Math.PI * 2);
+			ctx.fill();
 
 			// Sphere drop shadow + ocean fill
 			ctx.save();
-			ctx.shadowColor = isDark() ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.22)';
+			ctx.shadowColor = dark ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.22)';
 			ctx.shadowBlur = 28;
 			ctx.shadowOffsetY = 8;
 			ctx.beginPath();
@@ -377,13 +662,25 @@
 			var grad = ctx.createRadialGradient(cx - radius * 0.36, cy - radius * 0.42, radius * 0.08, cx, cy, radius * 1.05);
 			grad.addColorStop(0, theme.ocean1);
 			grad.addColorStop(0.62, theme.ocean2);
-			grad.addColorStop(1, isDark() ? '#050b15' : '#7fa9dd');
+			grad.addColorStop(1, dark ? '#050b15' : '#7fa9dd');
 			ctx.beginPath();
 			path(sphere);
 			ctx.fillStyle = grad;
 			ctx.fill();
 
-			// Graticule (slightly brighter while scanning)
+			// Ocean sun glint (subtle breathing specular light)
+			var glint = ctx.createRadialGradient(cx - radius * 0.38, cy - radius * 0.42, 0, cx - radius * 0.38, cy - radius * 0.42, radius * 0.85);
+			glint.addColorStop(0, 'rgba(255,255,255,' + ((dark ? 0.045 : 0.16) + 0.03 * breath).toFixed(3) + ')');
+			glint.addColorStop(1, 'rgba(255,255,255,0)');
+			ctx.save();
+			ctx.beginPath();
+			path(sphere);
+			ctx.clip();
+			ctx.fillStyle = glint;
+			ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+			ctx.restore();
+
+			// Graticule
 			ctx.save();
 			if (svis > 0.01) ctx.globalAlpha = 1 + 0.5 * svis;
 			ctx.beginPath();
@@ -393,22 +690,74 @@
 			ctx.stroke();
 			ctx.restore();
 
-			// Land
+			// Equator + tropics for cartographic detail
+			ctx.save();
+			ctx.beginPath();
+			path(equatorLine);
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.18 + 0.06 * breath);
+			ctx.lineWidth = 0.95;
+			ctx.stroke();
+			ctx.setLineDash([3, 4]);
+			ctx.beginPath();
+			path(tropicLines[0]);
+			path(tropicLines[1]);
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.12 + 0.04 * breath);
+			ctx.lineWidth = 0.75;
+			ctx.stroke();
+			ctx.setLineDash([]);
+			ctx.restore();
+
+			// Land + soft coastal glow + directional relief
 			ctx.beginPath();
 			path(landFeature);
-			ctx.fillStyle = theme.land;
-			ctx.fill();
-			ctx.strokeStyle = theme.landStroke;
-			ctx.lineWidth = 0.55;
+			ctx.strokeStyle = hexToRgba(theme.accent, 0.10 + 0.05 * breath);
+			ctx.lineWidth = 2.6;
 			ctx.lineJoin = 'round';
 			ctx.stroke();
+			ctx.fillStyle = theme.land;
+			ctx.fill();
+			ctx.save();
+			ctx.beginPath();
+			path(landFeature);
+			ctx.clip();
+			var relief = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+			relief.addColorStop(0, 'rgba(255,255,255,' + (dark ? '0.06' : '0.35') + ')');
+			relief.addColorStop(0.55, 'rgba(255,255,255,0)');
+			relief.addColorStop(1, dark ? 'rgba(2,8,20,0.20)' : 'rgba(30,70,130,0.06)');
+			ctx.fillStyle = relief;
+			ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+			ctx.restore();
+			ctx.beginPath();
+			path(landFeature);
+			ctx.strokeStyle = theme.landStroke;
+			ctx.lineWidth = 0.55;
+			ctx.stroke();
 
-			// Country borders
+			// Country borders + city micro-lights
 			ctx.beginPath();
 			path(borders);
 			ctx.strokeStyle = theme.borderLine;
 			ctx.lineWidth = 0.45;
 			ctx.stroke();
+			drawCityLights(now, breath);
+
+			// Inner atmosphere scattering (Fresnel rim) + limb darkening
+			var inner = ctx.createRadialGradient(cx, cy, radius * 0.68, cx, cy, radius);
+			inner.addColorStop(0, hexToRgba(theme.accent, 0));
+			inner.addColorStop(0.72, hexToRgba(theme.accent, (dark ? 0.05 : 0.04) * (0.7 + 0.6 * breath)));
+			inner.addColorStop(1, hexToRgba(theme.accent, (dark ? 0.22 : 0.16) * (0.72 + 0.5 * breath)));
+			ctx.beginPath();
+			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+			ctx.fillStyle = inner;
+			ctx.fill();
+
+			var limb = ctx.createRadialGradient(cx - radius * 0.4, cy - radius * 0.44, radius * 0.55, cx - radius * 0.4, cy - radius * 0.44, radius * 1.42);
+			limb.addColorStop(0, 'rgba(3,10,26,0)');
+			limb.addColorStop(1, 'rgba(3,10,26,' + (dark ? 0.34 : 0.13) + ')');
+			ctx.beginPath();
+			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+			ctx.fillStyle = limb;
+			ctx.fill();
 
 			// Rim
 			ctx.beginPath();
@@ -418,7 +767,8 @@
 			ctx.stroke();
 		}
 
-		function drawMarker(it) {
+		function drawMarker(it, breath) {
+			breath = breath == null ? 0.5 : breath;
 			ctx.save();
 			ctx.globalAlpha = it.alpha;
 			var isHover = !!(hover && hover.id === it.id);
@@ -426,6 +776,15 @@
 			var accent = theme.accent;
 
 			if (it.kind === 'cluster') {
+				if (it.isCurrent) {
+					var cgr = ctx.createRadialGradient(it.x, it.y, it.r * 0.6, it.x, it.y, it.r * (2.7 + 0.5 * breath));
+					cgr.addColorStop(0, hexToRgba(theme.ok, 0.26 + 0.16 * breath));
+					cgr.addColorStop(1, hexToRgba(theme.ok, 0));
+					ctx.beginPath();
+					ctx.arc(it.x, it.y, it.r * (2.7 + 0.5 * breath), 0, Math.PI * 2);
+					ctx.fillStyle = cgr;
+					ctx.fill();
+				}
 				if (it.isCurrent || isHover) {
 					ctx.beginPath();
 					ctx.arc(it.x, it.y, it.r + 5, 0, Math.PI * 2);
@@ -453,6 +812,17 @@
 			}
 
 			var color = healthColor(it.m.health);
+			if (it.isCurrent) {
+				var aurR = it.r * (3.0 + 0.55 * breath);
+				var aur = ctx.createRadialGradient(it.x, it.y, it.r * 0.7, it.x, it.y, aurR);
+				aur.addColorStop(0, hexToRgba(theme.ok, 0.30 + 0.18 * breath));
+				aur.addColorStop(0.5, hexToRgba(theme.ok, 0.10 + 0.08 * breath));
+				aur.addColorStop(1, hexToRgba(theme.ok, 0));
+				ctx.beginPath();
+				ctx.arc(it.x, it.y, aurR, 0, Math.PI * 2);
+				ctx.fillStyle = aur;
+				ctx.fill();
+			}
 			if (it.isCurrent || focused || isHover) {
 				ctx.beginPath();
 				ctx.arc(it.x, it.y, it.r + (isHover ? 5.5 : 4), 0, Math.PI * 2);
@@ -541,7 +911,7 @@
 			var dark = isDark();
 			var col = scanColor(now);
 			var conv = scanConverge();
-			var breath = 0.88 + 0.12 * Math.sin((now / 3600) * Math.PI * 2);
+			var breath = 0.86 + 0.20 * frameBreath;
 			var intensity = vis * breath * (dark ? 1.12 : 1.72) * (fx.scanMode === 'group' ? 0.88 : 1) * (1 + 0.18 * conv);
 			var phase = ((((now - fx.scanT0) % SCAN_PERIOD) + SCAN_PERIOD) % SCAN_PERIOD) / SCAN_PERIOD;
 			var beamAng = -Math.PI / 2 + phase * Math.PI * 2;
@@ -888,7 +1258,9 @@
 
 			drawStars();
 			var radius = baseScale * zoom;
-			drawGlobeSurface(radius, frameNow);
+			frameBreath = breathAt(frameNow);
+			drawOrbit(radius, frameNow, frameBreath, false);
+			drawGlobeSurface(radius, frameNow, frameBreath);
 
 			var items = buildItems().sort(function (a, b) {
 				return (a.alpha - b.alpha) || ((a.count || 0) - (b.count || 0));
@@ -898,18 +1270,32 @@
 				if (items[pi].isCurrent) { pulseItem = items[pi]; break; }
 			}
 
+			// Home-origin beacon + great-circle link to the live exit
+			var originLabelPos = pulseItem ? drawOriginBeacon(frameNow, frameBreath, items) : null;
+			if (pulseItem) {
+				var dst = (pulseItem.kind === 'cluster' && pulseItem.center)
+					? pulseItem.center
+					: { lon: pulseItem.m.lon, lat: pulseItem.m.lat };
+				if (dst && dst.lon != null && dst.lat != null &&
+					(Math.abs(dst.lon - ORIGIN.lon) > 0.8 || Math.abs(dst.lat - ORIGIN.lat) > 0.8)) {
+					drawLinkArc(dst, frameNow, frameBreath);
+				}
+			}
+
 			// Soft scan light sits under the markers so nodes stay crisp.
 			drawScanGlow(frameNow);
 			drawSonarRings(frameNow, pulseItem);
+			drawOrbit(radius, frameNow, frameBreath, true);
 
 			hits = [];
 			// Draw markers, collect hit areas
 			items.forEach(function (it) {
-				drawMarker(it);
+				drawMarker(it, frameBreath);
 				drawScanHit(it, frameNow);
 				drawPing(it, frameNow);
 				hits.push(it);
 			});
+			drawOriginLabel(originLabelPos);
 
 			// Labels after markers so they stay readable
 			items.forEach(function (it) { drawLabel(it, frameNow); });
@@ -1092,6 +1478,16 @@
 			if (!reduced && active && (fx.scanning || (fx.scanStopAt && now - fx.scanStopAt < SCAN_FADE) ||
 				fx.testKey || fx.flash || fx.arrive || pillBusy)) {
 				render();
+				lastAmbientDraw = now;
+				keep = true;
+			}
+			// Gentle breathing never stalls when auto-rotate is off or paused
+			// (30fps cap for ambient-only frames to keep CPU usage low).
+			if (!keep && !reduced && active) {
+				if (now - lastAmbientDraw >= 32) {
+					render();
+					lastAmbientDraw = now;
+				}
 				keep = true;
 			}
 			if (keep) schedule();
