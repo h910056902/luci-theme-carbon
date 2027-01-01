@@ -619,7 +619,7 @@ def main():
     # ---- 10d. OpenClash Earth node picker ----
     st, hs, ocpage, raw = get("/cgi-bin/luci/admin/services/openclash", cookie=ck)
     check("OpenClash page embeds Earth picker script + skin", st == 200 and 'class="oc"' in ocpage
-          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101m" in ocpage
+          and "main-cards-container" in ocpage and "openclash-earth.js?v=20270101n" in ocpage
           and "openclash-carbon.css?v=20270101f" in ocpage
           and "stack traceback" not in ocpage.lower(), (st, ocpage[:160]))
     st, ocj = api_get("openclash", tok)

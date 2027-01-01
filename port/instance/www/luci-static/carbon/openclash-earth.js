@@ -838,8 +838,10 @@
 		}
 		var scanning = !!S.autoBusy || !!S.testing;
 		var o = S.ocs || {};
+		var curObj = isOnline() ? currentInfo() : null;
 		R.globe.setRegions(markers, {
 			currentKey: isOnline() ? S.currentRegionKey : null,
+			currentDelay: curObj && curObj.delay != null ? curObj.delay : null,
 			focusKey: focusKey,
 			scanning: scanning,
 			scanMode: S.autoBusy ? 'auto' : (S.testing ? 'group' : ''),

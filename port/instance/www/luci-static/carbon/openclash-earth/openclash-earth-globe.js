@@ -276,6 +276,14 @@
 
 		/* Region dots share the calm blue family with clusters when latency is normal;
 		   amber only for genuinely slow links, red reserved for very poor (>600ms). */
+		/* Ring color mirrors the latency number thresholds in the card (<150 ok,
+		   <=300 warn, >300 bad) so the globe halo and the ms text never disagree. */
+		function exitRingColor(delay) {
+			if (delay == null || !isFinite(delay) || delay < 150) return theme.ok;
+			if (delay <= 300) return theme.warn;
+			return theme.bad;
+		}
+
 		function regionDotColor(best) {
 			if (best == null || !isFinite(best)) return theme.idle;
 			if (best < 350) return theme.accent;
@@ -431,7 +439,7 @@
 			var g = (Math.hypot(last.x - first.x, last.y - first.y) > 2)
 				? ctx.createLinearGradient(first.x, first.y, last.x, last.y)
 				: null;
-			if (g) { g.addColorStop(0, theme.accent); g.addColorStop(1, theme.ok); }
+			if (g) { g.addColorStop(0, theme.accent); g.addColorStop(1, exitRingColor(currentDelay)); }
 			runs.forEach(function (run) {
 				if (run.length < 2) return;
 				ctx.beginPath();
@@ -483,6 +491,8 @@
 		}
 
 		var originBusy = false;
+		var currentDelay = null;
+		var lastWrapRingCol = '';
 
 		function originPlacement(items) {
 			var t = projectXYZ(ORIGIN.lon, ORIGIN.lat, 1);
@@ -877,11 +887,12 @@
 			var focused = it.kind === 'region' && markerState.focusKey === it.m.key;
 			var accent = theme.accent;
 
+			var ringCol = it.isCurrent ? exitRingColor(currentDelay) : theme.ok;
 			if (it.kind === 'cluster') {
 				if (it.isCurrent) {
 					var cgr = ctx.createRadialGradient(it.x, it.y, it.r * 0.6, it.x, it.y, it.r * (2.7 + 0.5 * breath));
-					cgr.addColorStop(0, hexToRgba(theme.ok, 0.26 + 0.16 * breath));
-					cgr.addColorStop(1, hexToRgba(theme.ok, 0));
+					cgr.addColorStop(0, hexToRgba(ringCol, 0.28 + 0.16 * breath));
+					cgr.addColorStop(1, hexToRgba(ringCol, 0));
 					ctx.beginPath();
 					ctx.arc(it.x, it.y, it.r * (2.7 + 0.5 * breath), 0, Math.PI * 2);
 					ctx.fillStyle = cgr;
@@ -890,7 +901,7 @@
 				if (it.isCurrent || isHover) {
 					ctx.beginPath();
 					ctx.arc(it.x, it.y, it.r + 5, 0, Math.PI * 2);
-					ctx.strokeStyle = hexToRgba(it.isCurrent ? theme.ok : accent, isHover ? 0.75 : 0.55);
+					ctx.strokeStyle = hexToRgba(it.isCurrent ? ringCol : accent, isHover ? 0.85 : 0.72);
 					ctx.lineWidth = 2;
 					ctx.stroke();
 				}
@@ -917,9 +928,9 @@
 			if (it.isCurrent) {
 				var aurR = it.r * (3.0 + 0.55 * breath);
 				var aur = ctx.createRadialGradient(it.x, it.y, it.r * 0.7, it.x, it.y, aurR);
-				aur.addColorStop(0, hexToRgba(theme.ok, 0.30 + 0.18 * breath));
-				aur.addColorStop(0.5, hexToRgba(theme.ok, 0.10 + 0.08 * breath));
-				aur.addColorStop(1, hexToRgba(theme.ok, 0));
+				aur.addColorStop(0, hexToRgba(ringCol, 0.32 + 0.18 * breath));
+				aur.addColorStop(0.5, hexToRgba(ringCol, 0.12 + 0.08 * breath));
+					aur.addColorStop(1, hexToRgba(ringCol, 0));
 				ctx.beginPath();
 				ctx.arc(it.x, it.y, aurR, 0, Math.PI * 2);
 				ctx.fillStyle = aur;
@@ -928,9 +939,9 @@
 			if (it.isCurrent || focused || isHover) {
 				ctx.beginPath();
 				ctx.arc(it.x, it.y, it.r + (isHover ? 5.5 : 4), 0, Math.PI * 2);
-				ctx.fillStyle = hexToRgba(it.isCurrent && !isHover ? theme.ok : accent, isHover ? 0.2 : 0.14);
+				ctx.fillStyle = hexToRgba(it.isCurrent && !isHover ? ringCol : accent, isHover ? 0.2 : 0.16);
 				ctx.fill();
-				ctx.strokeStyle = hexToRgba(it.isCurrent && !isHover ? theme.ok : accent, isHover ? 0.95 : 0.68);
+				ctx.strokeStyle = hexToRgba(it.isCurrent && !isHover ? ringCol : accent, isHover ? 0.95 : 0.72);
 				ctx.lineWidth = isHover ? 1.8 : 1.4;
 				ctx.stroke();
 			}
@@ -938,7 +949,7 @@
 			ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2);
 			ctx.fillStyle = color;
 			ctx.fill();
-			ctx.strokeStyle = it.isCurrent ? theme.ok : theme.markerRing;
+			ctx.strokeStyle = it.isCurrent ? ringCol : theme.markerRing;
 			ctx.lineWidth = it.isCurrent ? 2.4 : 1.5;
 			ctx.stroke();
 			if (it.isCurrent) {
@@ -1414,6 +1425,11 @@
 			if (typeof opts.onFrame === 'function') opts.onFrame();
 
 			// Current-exit pulse
+			var curRingCss = exitRingColor(currentDelay);
+			if (curRingCss !== lastWrapRingCol) {
+				lastWrapRingCol = curRingCss;
+				wrap.style.setProperty('--oce-cur', curRingCss);
+			}
 			if (pulseItem && markerState.currentKey) {
 				pulse.hidden = false;
 				pulse.style.left = pulseItem.x.toFixed(1) + 'px';
@@ -1781,6 +1797,7 @@
 				var prevCur = markerState.currentKey;
 				markerState = state || { currentKey: null, focusKey: null };
 				originBusy = !!markerState.originBusy;
+				currentDelay = (typeof markerState.currentDelay === 'number' && isFinite(markerState.currentDelay)) ? markerState.currentDelay : null;
 				var og = markerState.origin;
 				if (og && typeof og.lon === 'number' && typeof og.lat === 'number' && isFinite(og.lon) && isFinite(og.lat)) {
 					ORIGIN.lon = clamp(og.lon, -180, 180);

@@ -1180,8 +1180,9 @@ button.oce-mini-switch {
 	position: absolute;
 	inset: 0;
 	border-radius: 50%;
-	border: 1.6px solid var(--oce-ok);
-	box-shadow: 0 0 10px color-mix(in srgb, var(--oce-ok) 42%, transparent);
+	border: 1.6px solid var(--oce-cur, var(--oce-ok));
+	box-shadow: 0 0 10px color-mix(in srgb, var(--oce-cur, var(--oce-ok)) 46%, transparent);
+	transition: border-color 0.4s ease, box-shadow 0.4s ease;
 	animation: oce-pulse 3.2s cubic-bezier(0.22, 0.61, 0.36, 1) infinite;
 }
 
@@ -1231,7 +1232,7 @@ button.oce-mini-switch {
 
 .oce-globe-legend .lg-cur {
 	background: var(--oce-accent);
-	box-shadow: 0 0 0 1.6px var(--oce-bg-elev), 0 0 0 3px var(--oce-ok);
+	box-shadow: 0 0 0 1.6px var(--oce-bg-elev), 0 0 0 3px var(--oce-cur, var(--oce-ok));
 }
 
 .oce-globe-legend .lg-ok { background: var(--oce-accent); }
