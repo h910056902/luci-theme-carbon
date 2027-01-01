@@ -160,7 +160,8 @@ function M.status()
 end
 
 -- POST /carbon-api/ocspeed-run: start one full ocspeed run in the background.
-function M.run()
+-- mode == "test" runs the same pipeline (including site caches) without switching nodes.
+function M.run(mode)
 	if is_busy() then
 		local _, _, pct = progress_info()
 		return { ok = false, busy = true, error = "busy", pct = pct }
@@ -178,7 +179,8 @@ function M.run()
 	-- Same invocation as the ocspeed page action_run: the script appends its
 	-- own log lines, so do not redirect over /var/log/ocspeed.log (that would
 	-- truncate the history the ocspeed page displays).
-	os.execute("( " .. SCRIPT .. " run >/dev/null 2>&1 & )")
+	local subcmd = (mode == "test") and "test" or "run"
+	os.execute("( " .. SCRIPT .. " " .. subcmd .. " >/dev/null 2>&1 & )")
 	return { ok = true, started = true, ts = now }
 end
 

@@ -96,7 +96,7 @@
 			mediaErrTitle: '读取流媒体探测失败', mediaRetry: '重试',
 			mediaEmptyTitle: '尚无流媒体探测数据', mediaEmptySub: '等待 ocspeed 完成一次流媒体探测后，这里会显示各站点的可达延迟。',
 			mediaRefreshFail: '刷新失败，当前显示上次探测结果',
-			mediaProbeAt: '探测于 {t}', mediaRefreshTitle: '重新读取 ocspeed 已保存的探测结果（不会重新测速），新数据来自定时或手动自动测速', clickSwitchTip: '点击切换到此节点', empty: '暂无可用节点',
+			mediaProbeAt: '探测于 {t}', mediaRefreshTitle: '重新读取 ocspeed 已保存的探测结果（不会重新测速），新数据来自定时或手动自动测速', clickSwitchTip: '点击切换到此节点', mediaRetest: '重测延迟', mediaRetestTitle: '重新实测 6 个网站的延迟并更新列表，不会切换当前节点（约需 20–30 秒）', empty: '暂无可用节点',
 			tabAdvanced: '高级功能', advancedTitle: '高级功能',
 			advSubtitle: 'OpenClash 运行与流量接管设置 · 重启生效项会短暂中断网络',
 			advRunOn: '运行中', advRunOff: '已停止', advRefresh: '刷新',
@@ -182,7 +182,7 @@
 			mediaErrTitle: 'Failed to read media probe', mediaRetry: 'Retry',
 			mediaEmptyTitle: 'No media probe data yet', mediaEmptySub: 'Once ocspeed completes a media probe, per-site reachability delays appear here.',
 			mediaRefreshFail: 'Refresh failed — showing the previous probe result',
-			mediaProbeAt: 'Probed {t}', mediaRefreshTitle: 'Reload saved ocspeed probe results (does not run a new test)', clickSwitchTip: 'Click to switch to this node', empty: 'No available nodes',
+			mediaProbeAt: 'Probed {t}', mediaRefreshTitle: 'Reload saved ocspeed probe results (does not run a new test)', clickSwitchTip: 'Click to switch to this node', mediaRetest: 'Re-test', mediaRetestTitle: 'Re-test latency to the streaming/AI sites and refresh results without switching nodes (~20–30s)', empty: 'No available nodes',
 			tabAdvanced: 'Advanced', advancedTitle: 'Advanced',
 			advSubtitle: 'OpenClash runtime & traffic capture settings · restart-required items briefly interrupt the network',
 			advRunOn: 'Running', advRunOff: 'Stopped', advRefresh: 'Refresh',
@@ -1702,6 +1702,8 @@
 			'<div class="actions">' +
 				'<button type="button" class="oce-btn oce-btn-ghost oce-media-refresh' + (S.mediaLoading ? ' oce-spinning' : '') + '" data-act="mediaRefresh" title="' + esc(t('mediaRefreshTitle')) + '">' +
 					icon('refresh', 14) + esc(t('refresh')) + '</button>' +
+				'<button type="button" class="oce-btn oce-btn-ghost oce-media-retest' + (S.autoBusy ? ' oce-spinning' : '') + '" data-act="mediaRetest" title="' + esc(t('mediaRetestTitle')) + '">' +
+					icon('activity', 14) + esc(t('mediaRetest')) + '</button>' +
 				'<span class="stamp">' + esc(t('mediaProbeAt', { t: timeStr(d.ts) || '–' })) + '</span>' +
 			'</div></div>';
 		if (S.mediaError) {
@@ -1816,7 +1818,7 @@
 
 	function matrixTableHtml(d, rows) {
 		var sites = Array.isArray(d.sites) ? d.sites : [];
-		var h = '<table class="mx"><colgroup><col style="width:250px">';
+		var h = '<table class="mx"><colgroup><col class="col-n">';
 		for (var c = 0; c < sites.length; c++) h += '<col>';
 		h += '</colgroup><thead><tr><th class="n">' + esc(t('matrixColNode')) + '</th>';
 		sites.forEach(function (s) {
@@ -1866,7 +1868,10 @@
 		var html = '<div class="sheet-head">' +
 			'<div><h3>' + esc(t('matrixTitle')) + '</h3>' +
 			'<div class="sub">' + esc(t('matrixSub', { n: nonBlock, s: sites.length, t: timeStr(d.ts) || '–' })) + '</div></div>' +
-			matrixCloseBtnHtml() + '</div>' +
+			'<div class="sheet-acts">' +
+				'<button type="button" class="oce-btn oce-btn-ghost' + (S.autoBusy ? ' oce-spinning' : '') + '" data-act="mediaRetest" title="' + esc(t('mediaRetestTitle')) + '">' + icon('activity', 14) + esc(t('mediaRetest')) + '</button>' +
+				matrixCloseBtnHtml() +
+			'</div></div>' +
 			matrixLegendHtml() +
 			'<div class="mx-scroll">' + matrixTableHtml(d, rows.all) + '</div>' +
 			'<div class="sheet-foot">' +
@@ -1916,6 +1921,10 @@
 				ev.preventDefault();
 				if (S.autoBusy) showToast(t('autoLocked'), { duration: 2500 });
 				else doSwitch(actEl.getAttribute('data-node'));
+			} else if (act === 'mediaRetest') {
+				ev.preventDefault();
+				if (S.autoBusy) showToast(t('autoLocked'), { duration: 2500 });
+				else startAutoTest(true);
 			}
 		});
 		document.body.appendChild(root);
@@ -1989,6 +1998,7 @@
 
 	function refreshLockUI() {
 		renderHeader();
+		if (S.view === 'media') renderMedia();
 		renderRail();
 		renderMenu();
 		if (S.drawer) renderDrawer();
@@ -2154,14 +2164,15 @@
 		});
 	}
 
-	function startAutoTest() {
+	function startAutoTest(noSwitch) {
+		noSwitch = !!noSwitch;
 		if (S.autoBusy) {
 			showToast(t('autoLocked'), { duration: 2200 });
 			return;
 		}
 		if (S.autoPosting) return;
 		S.autoPosting = true;
-		apiRequest('POST', 'ocspeed-run', {}, 15000).then(function (res) {
+		apiRequest('POST', 'ocspeed-run', { mode: noSwitch ? 'test' : 'run' }, 15000).then(function (res) {
 			S.autoPosting = false;
 			if (res && res.ok === true) {
 				S.autoByUser = true;
@@ -2766,6 +2777,10 @@
 			case 'mediaPick':
 				if (S.autoBusy) showToast(t('autoLocked'), { duration: 2500 });
 				else doSwitch(el.getAttribute('data-node'));
+				break;
+			case 'mediaRetest':
+				if (S.autoBusy) showToast(t('autoLocked'), { duration: 2500 });
+				else startAutoTest(true);
 				break;
 			case 'openMatrix': openMatrix(); break;
 			case 'closeMatrix': closeMatrix(); break;

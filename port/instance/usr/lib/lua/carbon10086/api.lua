@@ -150,7 +150,7 @@ function M.handle(sub, method)
 			["openclash-delay"] = function() return O.delay(body.group, body.name) end,
 			["openclash-service"] = function() return O.service(body.op or body.action) end,
 			["openclash-advanced"] = function() return O.advanced(body) end,
-			["ocspeed-run"] = function() return O2.run() end,
+			["ocspeed-run"] = function() return O2.run(body.mode) end,
 			["ocspeed-auto"] = function() return O2.auto(body.enabled) end,
 		}
 		local handler = handlers[sub]

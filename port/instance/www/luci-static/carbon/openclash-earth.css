@@ -3475,8 +3475,17 @@ body.oce-matrix-open {
 	}
 	.oc-earth button.oce-media-refresh {
 		height: 30px;
-		padding: 0 11px;
-		gap: 5px;
+		padding: 0 9px;
+		gap: 4px;
+	}
+	.oc-earth button.oce-media-retest {
+		height: 30px;
+		padding: 0 9px;
+		gap: 4px;
+	}
+	.oc-earth .oce-media-head .stamp {
+		flex: none;
+		white-space: nowrap;
 	}
 	.oce-counts {
 		flex-wrap: nowrap;
@@ -3545,4 +3554,46 @@ table.mx tbody tr.mx-pick {
 
 table.mx tbody tr.mx-pick:hover td {
 	background-color: var(--oce-accent-soft);
+}
+
+/* ---- media re-test button, matrix sheet actions & compact mobile first col ---- */
+
+.oc-earth button.oce-media-retest {
+	padding: 0 12px;
+	gap: 6px;
+}
+
+.matrix-sheet .sheet-acts {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex: none;
+}
+
+.oc-earth button.oce-media-retest.oce-spinning svg,
+.oc-earth .matrix-sheet button.oce-spinning svg {
+	animation: oce-spin 1.2s linear infinite;
+}
+
+table.mx col.col-n {
+	width: 250px;
+}
+
+@media (max-width: 640px) {
+	table.mx {
+		min-width: 700px;
+	}
+	table.mx col.col-n {
+		width: 150px;
+	}
+	table.mx th.n {
+		width: 150px;
+	}
+	table.mx .nwrap .tag {
+		padding: 0 3px;
+		font-size: 10px;
+	}
+	.oc-earth .matrix-sheet .sheet-acts .oce-btn {
+		padding: 0 10px;
+	}
 }
