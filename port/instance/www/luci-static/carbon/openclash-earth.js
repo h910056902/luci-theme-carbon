@@ -63,7 +63,7 @@
 			nodesUnit: '个节点', regionsUnit: '个地区', best: '最佳', clusterHint: '点击放大查看', clickRegion: '点击聚焦到列表',
 			switchNode: '切换到此节点', testNode: '测试延迟',
 			retry: '重试', loading: '正在连接 OpenClash…',
-			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originLocating: '正在重新定位公网 IP…', legendExit: '当前出口', legendNormal: '正常/聚合', legendSlow: '较慢', legendVerySlow: '很慢', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
+			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originLocating: '正在重新定位公网 IP…', legendExit: '当前出口', legendNormal: '正常/聚合', legendSlow: '较慢', legendVerySlow: '很慢', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', globeHintTouch: '单指拖动旋转 · 双指捏合缩放 · 点按区域', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
 			globeLoading: '正在加载地球…', globeFallback: '地球资源加载失败，已切换为列表模式（仍可选择节点）',
 			moreAria: '更多操作', collapse: '收起面板', expand: '展开面板', refreshState: '刷新状态',
 			ms: '{n} ms', testDone: '测速完成：{n} 个节点有结果', testNodeDone: '{name}：{v}', testNodeFail: '{name}：超时或不可用',
@@ -149,7 +149,7 @@
 			nodesUnit: 'nodes', regionsUnit: 'regions', best: 'best', clusterHint: 'Click to zoom in', clickRegion: 'Click to focus in the list',
 			switchNode: 'Switch to this node', testNode: 'Test latency',
 			retry: 'Retry', loading: 'Connecting to OpenClash…',
-			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originLocating: 'Locating public IP…', legendExit: 'Exit', legendNormal: 'OK/group', legendSlow: 'Slow', legendVerySlow: 'Poor', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
+			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originLocating: 'Locating public IP…', legendExit: 'Exit', legendNormal: 'OK/group', legendSlow: 'Slow', legendVerySlow: 'Poor', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', globeHintTouch: 'Drag to rotate · Pinch to zoom · Tap a region', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
 			globeLoading: 'Loading globe…', globeFallback: 'Globe assets failed to load — list mode is active and still usable',
 			moreAria: 'More actions', collapse: 'Collapse panel', expand: 'Expand panel', refreshState: 'Refresh state',
 			ms: '{n} ms', testDone: 'Test finished: {n} nodes responded', testNodeDone: '{name}: {v}', testNodeFail: '{name}: timeout or unavailable',
@@ -1006,7 +1006,7 @@
 						'<button type="button" data-act="zoomOut" aria-label="' + esc(t('zoomOut')) + '" title="' + esc(t('zoomOut')) + '">−</button>' +
 						'<button type="button" data-act="zoomReset" aria-label="' + esc(t('resetView')) + '" title="' + esc(t('resetView')) + '">◎</button>' +
 					'</div>' +
-					'<div class="oce-globe-hint">' + esc(t('globeHint')) + '</div>' +
+					'<div class="oce-globe-hint">' + esc(t((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 'globeHintTouch' : 'globeHint')) + '</div>' +
 					'<div class="oce-globe-legend" aria-hidden="true">' +
 						'<span><i class="lg-cur"></i>' + esc(t('legendExit')) + '</span>' +
 						'<span><i class="lg-ok"></i>' + esc(t('legendNormal')) + '</span>' +

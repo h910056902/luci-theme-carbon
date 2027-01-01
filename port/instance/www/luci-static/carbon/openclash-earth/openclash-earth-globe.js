@@ -60,6 +60,7 @@
 		var autoTimer = 0;
 		var fly = null;
 		var inertia = { x: 0, y: 0 };
+		var lastTouchAt = 0;
 		var drag = null;
 		var pointers = {};
 		var pinch = null;
@@ -1454,22 +1455,21 @@
 			return null;
 		}
 
-		function hitAt(x, y) {
-			var oh = hitById('origin');
-			if (oh && Math.hypot(x - oh.x, y - oh.y) <= 12) return oh;
-			var best = null, bestScore = Infinity;
-			for (var i = 0; i < hits.length; i++) {
-				var h = hits[i];
-				var d = Math.hypot(x - h.x, y - h.y);
-				var reach = h.r + 7;
-				if (d > reach) continue;
-				var score = d / Math.max(1, h.r);
-				if (score < bestScore) { bestScore = score; best = h; }
-			}
-			return best;
+	function hitAt(x, y, touch) {
+		var pad = touch ? 13 : 7;
+		var oh = hitById('origin');
+		if (oh && Math.hypot(x - oh.x, y - oh.y) <= (touch ? 22 : 12)) return oh;
+		var best = null, bestScore = Infinity;
+		for (var i = 0; i < hits.length; i++) {
+			var h = hits[i];
+			var d = Math.hypot(x - h.x, y - h.y);
+			var reach = h.r + pad;
+			if (d > reach) continue;
+			var score = d / Math.max(1, h.r);
+			if (score < bestScore) { bestScore = score; best = h; }
 		}
-
-		function showTooltip(hit) {
+		return best;
+	}		function showTooltip(hit) {
 			if (!hit) { hideTooltip(); return; }
 			var t = opts.t;
 			if (hit.kind === 'origin') {
@@ -1585,15 +1585,20 @@
 				if (p >= 1) { fly = null; }
 				render();
 				keep = true;
-			} else if (!drag && !pinch) {
-				if (Math.abs(inertia.x) > 0.004 || Math.abs(inertia.y) > 0.004) {
-					var k = 0.26 / zoom;
-					center.lon = normLon(center.lon - inertia.x * dt * k);
-					center.lat = clamp(center.lat + inertia.y * dt * k, -82, 82);
-					var decay = Math.pow(0.94, dt / 16.67);
-					inertia.x *= decay; inertia.y *= decay;
-					if (Math.abs(inertia.x) <= 0.004) inertia.x = 0;
-					if (Math.abs(inertia.y) <= 0.004) inertia.y = 0;
+		} else if (drag || pinch) {
+			// Render once per animation frame while touching instead of both
+			// rendering on every pointermove and running the 30fps breath loop.
+			render();
+			keep = true;
+		} else {
+			// inertia holds angular velocity in deg/ms (zoom-independent glide).
+			if (Math.abs(inertia.x) > 0.0025 || Math.abs(inertia.y) > 0.0025) {
+				center.lon = normLon(center.lon + inertia.x * dt);
+				center.lat = clamp(center.lat + inertia.y * dt, -82, 82);
+				var decay = Math.exp(-dt / 235);
+				inertia.x *= decay; inertia.y *= decay;
+				if (Math.abs(inertia.x) <= 0.0025) inertia.x = 0;
+				if (Math.abs(inertia.y) <= 0.0025) inertia.y = 0;
 					render();
 					keep = true;
 				} else if (autoRotate && !reduced && !fx.scanning && !(fx.scanStopAt && now - fx.scanStopAt < SCAN_FADE)) {
@@ -1651,127 +1656,190 @@
 			return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
 		}
 
-		function onPointerDown(e) {
-			if (e.pointerType === 'mouse' && e.button !== 0) return;
-			pauseAuto(6000);
-			try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-			pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
-			fly = null;
-			inertia.x = 0; inertia.y = 0;
-			hideTooltip();
-			hover = null;
-			canvas.classList.remove('oce-pointer');
-			if (pointerCount() === 1) {
-				drag = {
-					id: e.pointerId, startX: e.clientX, startY: e.clientY,
-					lastX: e.clientX, lastY: e.clientY, lastT: performance.now(),
-					moved: false, isTouch: e.pointerType !== 'mouse'
-				};
-				pinch = null;
-			} else if (pointerCount() >= 2) {
-				drag = null;
-				canvas.classList.remove('oce-grabbing');
-				pinch = { dist: twoPointDistance(), zoom: zoom };
-			}
-			render();
+	function degPerPxFor(inputType) {
+		// 1:1 equator surface tracking is (180/pi)/R deg per px; apply a modest
+		// responsiveness gain so a comfortable swipe turns a generous arc.
+		var r = Math.max(40, baseScale * zoom);
+		var gain = inputType === 'mouse' ? 1.45 : 1.58;
+		return (180 / Math.PI) / r * gain;
+	}
+
+	function lonGain() {
+		// Compensate parallel convergence at higher latitudes without pole whipping.
+		return 1 / Math.max(0.62, Math.cos(center.lat * DEG));
+	}
+
+	function pinchCentroid() {
+		var pts = [];
+		for (var k in pointers) if (Object.prototype.hasOwnProperty.call(pointers, k)) pts.push(pointers[k]);
+		if (pts.length < 2) return { x: 0, y: 0 };
+		return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+	}
+
+	function beginDragForPointer(id, x, y, isTouch, moved) {
+		var now = performance.now();
+		drag = {
+			id: id, startX: x, startY: y,
+			lastX: x, lastY: y, lastT: now,
+			moved: !!moved, isTouch: !!isTouch,
+			samples: [{ x: x, y: y, t: now }]
+		};
+	}
+
+	function onPointerDown(e) {
+		if (e.button !== 0) return;
+		if (e.pointerType === 'touch') lastTouchAt = performance.now();
+		pauseAuto(8000);
+		try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+		pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+		fly = null;
+		inertia.x = 0; inertia.y = 0;
+		hideTooltip();
+		hover = null;
+		canvas.classList.remove('oce-pointer');
+		if (pointerCount() === 1) {
+			beginDragForPointer(e.pointerId, e.clientX, e.clientY, e.pointerType !== 'mouse', false);
+			pinch = null;
+		} else if (pointerCount() >= 2) {
+			drag = null;
+			canvas.classList.remove('oce-grabbing');
+			var c = pinchCentroid();
+			pinch = { dist: twoPointDistance(), zoom: zoom, lastCx: c.x, lastCy: c.y };
 		}
+		schedule();
+	}
 
-		function onPointerMove(e) {
-			if (Object.prototype.hasOwnProperty.call(pointers, e.pointerId)) {
-				pointers[e.pointerId].x = e.clientX;
-				pointers[e.pointerId].y = e.clientY;
-			}
-			if (pinch && pointerCount() >= 2) {
-				var nd = twoPointDistance();
-				if (pinch.dist > 0 && nd > 0) {
-					setZoom(pinch.zoom * nd / pinch.dist);
-					render();
-				}
-				return;
-			}
-			if (drag && drag.id === e.pointerId) {
-				var dx = e.clientX - drag.lastX;
-				var dy = e.clientY - drag.lastY;
-				if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 4) {
-					drag.moved = true;
-					canvas.classList.add('oce-grabbing');
-				}
-				if (drag.moved) {
-					var now = performance.now();
-					var dt = Math.max(8, now - drag.lastT);
-					center.lon = normLon(center.lon - dx * 0.26 / zoom);
-					center.lat = clamp(center.lat + dy * 0.26 / zoom, -82, 82);
-					inertia.x = dx / dt;
-					inertia.y = dy / dt;
-					render();
-				}
-				drag.lastX = e.clientX;
-				drag.lastY = e.clientY;
-				drag.lastT = performance.now();
-				return;
-			}
-			if (e.pointerType === 'mouse') updateHoverFromEvent(e);
+	function onPointerMove(e) {
+		if (Object.prototype.hasOwnProperty.call(pointers, e.pointerId)) {
+			pointers[e.pointerId].x = e.clientX;
+			pointers[e.pointerId].y = e.clientY;
 		}
-
-		function onPointerUp(e) {
-			var had = Object.prototype.hasOwnProperty.call(pointers, e.pointerId);
-			delete pointers[e.pointerId];
-			try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-
-			if (pinch) {
-				if (pointerCount() < 2) pinch = null;
-				if (pointerCount() === 0) drag = null;
-				render();
-				return;
+		if (pinch && pointerCount() >= 2) {
+			var nd = twoPointDistance();
+			if (pinch.dist > 0 && nd > 0) setZoom(pinch.zoom * nd / pinch.dist);
+			// Two-finger pan works together with pinch zoom on tablets.
+			var c = pinchCentroid();
+			var cdx = c.x - pinch.lastCx, cdy = c.y - pinch.lastCy;
+			if (Math.abs(cdx) + Math.abs(cdy) > 0.3) {
+				var pk = degPerPxFor('touch');
+				center.lon = normLon(center.lon - cdx * pk * lonGain());
+				center.lat = clamp(center.lat + cdy * pk, -82, 82);
 			}
-			if (drag && drag.id === e.pointerId) {
-				var d = drag;
-				drag = null;
-				canvas.classList.remove('oce-grabbing');
+			pinch.lastCx = c.x; pinch.lastCy = c.y;
+			pauseAuto(8000);
+			schedule();
+			return;
+		}
+		if (drag && drag.id === e.pointerId) {
+			var dx = e.clientX - drag.lastX;
+			var dy = e.clientY - drag.lastY;
+			var slop = drag.isTouch ? 10 : 4;
+			if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > slop) {
+				drag.moved = true;
+				canvas.classList.add('oce-grabbing');
+			}
+			if (drag.moved) {
 				var now = performance.now();
-				if (!d.moved) {
-					if (e.type === 'pointerup' && had) {
-						var rect = canvas.getBoundingClientRect();
-						var hit = hitAt(e.clientX - rect.left, e.clientY - rect.top);
-						if (hit) {
-							if (hit.kind === 'cluster') {
-								var c = hit.center || { lon: center.lon, lat: center.lat };
-								flyTo(c.lat, c.lon, Math.max(2.1, Math.min(2.5, zoom * 1.8)), 650);
-								schedule();
-							} else if (hit.kind === 'region' && typeof opts.onRegionClick === 'function') {
-								opts.onRegionClick(hit.m.key);
-								schedule();
-							} else if (hit.kind === 'origin' && typeof opts.onOriginClick === 'function') {
-								opts.onOriginClick();
-								schedule();
-							}
+				var k = degPerPxFor(drag.isTouch ? 'touch' : 'mouse');
+				var lk = k * lonGain();
+				center.lon = normLon(center.lon - dx * lk);
+				center.lat = clamp(center.lat + dy * k, -82, 82);
+				drag.samples.push({ x: e.clientX, y: e.clientY, t: now });
+				while (drag.samples.length > 2 && now - drag.samples[0].t > 110) drag.samples.shift();
+				var s0 = drag.samples[0];
+				var span = Math.max(8, now - s0.t);
+				// Velocity from the last ~110ms window survives finger-lift micro-pauses.
+				inertia.x = -((e.clientX - s0.x) / span) * lk;
+				inertia.y = ((e.clientY - s0.y) / span) * k;
+				var sp = Math.hypot(inertia.x, inertia.y);
+				if (sp > 0.85) { inertia.x *= 0.85 / sp; inertia.y *= 0.85 / sp; }
+			}
+			drag.lastX = e.clientX;
+			drag.lastY = e.clientY;
+			drag.lastT = performance.now();
+			schedule();
+			return;
+		}
+		if (e.pointerType === 'mouse' && performance.now() - lastTouchAt > 700) updateHoverFromEvent(e);
+	}
+
+	function onPointerUp(e) {
+		var had = Object.prototype.hasOwnProperty.call(pointers, e.pointerId);
+		delete pointers[e.pointerId];
+		try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+		if (e.pointerType === 'touch') lastTouchAt = performance.now();
+
+		if (pinch) {
+			if (pointerCount() >= 2) {
+				pinch.dist = twoPointDistance();
+				pinch.zoom = zoom;
+				var c0 = pinchCentroid();
+				pinch.lastCx = c0.x; pinch.lastCy = c0.y;
+			} else if (pointerCount() === 1) {
+				// Pinch -> one finger remaining: hand off straight into a drag
+				// without re-pressing and without firing an accidental tap.
+				pinch = null;
+				for (var k in pointers) {
+					if (Object.prototype.hasOwnProperty.call(pointers, k)) {
+						beginDragForPointer(+k, pointers[k].x, pointers[k].y, true, true);
+					}
+				}
+				inertia.x = 0; inertia.y = 0;
+			} else {
+				pinch = null;
+				drag = null;
+			}
+			schedule();
+			return;
+		}
+		if (drag && drag.id === e.pointerId) {
+			var d = drag;
+			drag = null;
+			canvas.classList.remove('oce-grabbing');
+			var now = performance.now();
+			if (!d.moved) {
+				inertia.x = 0; inertia.y = 0;
+				if (e.type === 'pointerup' && had) {
+					var rect = canvas.getBoundingClientRect();
+					var hit = hitAt(e.clientX - rect.left, e.clientY - rect.top, d.isTouch);
+					if (hit) {
+						if (hit.kind === 'cluster') {
+							var c = hit.center || { lon: center.lon, lat: center.lat };
+							flyTo(c.lat, c.lon, Math.max(2.1, Math.min(2.5, zoom * 1.8)), 650);
+							schedule();
+						} else if (hit.kind === 'region' && typeof opts.onRegionClick === 'function') {
+							opts.onRegionClick(hit.m.key);
+							schedule();
+						} else if (hit.kind === 'origin' && typeof opts.onOriginClick === 'function') {
+							opts.onOriginClick();
+							schedule();
 						}
 					}
-				} else {
-					if (now - d.lastT > 140) { inertia.x = 0; inertia.y = 0; }
-					schedule();
 				}
+			} else {
+				if (now - d.lastT > 95 || reduced || e.type !== 'pointerup') { inertia.x = 0; inertia.y = 0; }
+				pauseAuto(9000);
+				schedule();
 			}
 		}
+	}
 
-		function onWheel(e) {
-			e.preventDefault();
-			pauseAuto(5000);
-			var dy = e.deltaY * (e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1));
-			fly = null;
-			inertia.x = 0; inertia.y = 0;
-			setZoom(zoom * Math.exp(-dy * 0.0015));
-			render();
-			if (autoRotate && !reduced) schedule();
-		}
+	function onWheel(e) {
+		e.preventDefault();
+		pauseAuto(5000);
+		var dy = e.deltaY * (e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1));
+		fly = null;
+		inertia.x = 0; inertia.y = 0;
+		setZoom(zoom * Math.exp(-dy * 0.0015));
+		render();
+		if (autoRotate && !reduced) schedule();
+	}
 
-		function onPointerLeave() {
-			if (!drag && !pinch) setHover(null);
-		}
+	function onPointerLeave() {
+		if (!drag && !pinch) setHover(null);
+	}
 
-		function onContextLost(e) { e.preventDefault(); }
-
-		canvas.addEventListener('pointerdown', onPointerDown);
+	function onContextLost(e) { e.preventDefault(); }		canvas.addEventListener('pointerdown', onPointerDown);
 		canvas.addEventListener('pointermove', onPointerMove);
 		canvas.addEventListener('pointerup', onPointerUp);
 		canvas.addEventListener('pointercancel', onPointerUp);
