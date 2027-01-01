@@ -95,7 +95,8 @@
 			mediaLoadingTitle: '正在读取流媒体探测数据…', mediaLoadingSub: '首次读取可能需要几秒钟。',
 			mediaErrTitle: '读取流媒体探测失败', mediaRetry: '重试',
 			mediaEmptyTitle: '尚无流媒体探测数据', mediaEmptySub: '等待 ocspeed 完成一次流媒体探测后，这里会显示各站点的可达延迟。',
-			mediaRefreshFail: '刷新失败，当前显示上次探测结果', empty: '暂无可用节点',
+			mediaRefreshFail: '刷新失败，当前显示上次探测结果',
+			mediaProbeAt: '探测于 {t}', mediaRefreshTitle: '重新读取 ocspeed 已保存的探测结果（不会重新测速），新数据来自定时或手动自动测速', empty: '暂无可用节点',
 			tabAdvanced: '高级功能', advancedTitle: '高级功能',
 			advSubtitle: 'OpenClash 运行与流量接管设置 · 重启生效项会短暂中断网络',
 			advRunOn: '运行中', advRunOff: '已停止', advRefresh: '刷新',
@@ -180,7 +181,8 @@
 			mediaLoadingTitle: 'Loading media probe data…', mediaLoadingSub: 'The first read may take a few seconds.',
 			mediaErrTitle: 'Failed to read media probe', mediaRetry: 'Retry',
 			mediaEmptyTitle: 'No media probe data yet', mediaEmptySub: 'Once ocspeed completes a media probe, per-site reachability delays appear here.',
-			mediaRefreshFail: 'Refresh failed — showing the previous probe result', empty: 'No available nodes',
+			mediaRefreshFail: 'Refresh failed — showing the previous probe result',
+			mediaProbeAt: 'Probed {t}', mediaRefreshTitle: 'Reload saved ocspeed probe results (does not run a new test)', empty: 'No available nodes',
 			tabAdvanced: 'Advanced', advancedTitle: 'Advanced',
 			advSubtitle: 'OpenClash runtime & traffic capture settings · restart-required items briefly interrupt the network',
 			advRunOn: 'Running', advRunOff: 'Stopped', advRefresh: 'Refresh',
@@ -1068,7 +1070,8 @@
 			text = t('disconnected');
 			title = t('disconnected');
 		}
-		return { online: online, cur: cur, cls: cls, text: text, title: title };
+		var short = (online && !S.serviceBusy) ? t('connected') : text;
+		return { online: online, cur: cur, cls: cls, text: text, short: short, title: title };
 	}
 
 	function renderMenu() {
@@ -1219,7 +1222,7 @@
 		var testLabel = S.testing ? t('testing') : t('testLatency');
 		var canFocus = !!(cur && cur.parsed && cur.parsed.region);
 		var h = '<div class="oce-card" data-oce="currentCard">' +
-			'<div class="rail-label">' + esc(t('current')) + '<button type="button" class="' + cs.cls + '" data-act="conn"' + (canFocus ? '' : ' disabled') + '><i></i>' + esc(cs.text) + '</button></div>' +
+			'<div class="rail-label">' + esc(t('current')) + '<button type="button" class="' + cs.cls + '" data-act="conn" title="' + esc(cs.title || cs.text) + '"' + (canFocus ? '' : ' disabled') + '><i></i>' + esc(cs.short || cs.text) + '</button></div>' +
 			'<div class="rail-name">' + esc(cur ? cur.label : '—') + '</div>' +
 			'<div class="rail-meta">' + meta + '</div>' +
 			'<div class="rail-actions">' +
@@ -1695,9 +1698,9 @@
 		var h = '';
 		h += '<div class="oce-media-head"><div><div class="note">' + esc(t('mediaNote')) + '</div></div>' +
 			'<div class="actions">' +
-				'<button type="button" class="oce-btn oce-btn-ghost oce-media-refresh' + (S.mediaLoading ? ' oce-spinning' : '') + '" data-act="mediaRefresh">' +
+				'<button type="button" class="oce-btn oce-btn-ghost oce-media-refresh' + (S.mediaLoading ? ' oce-spinning' : '') + '" data-act="mediaRefresh" title="' + esc(t('mediaRefreshTitle')) + '">' +
 					icon('refresh', 14) + esc(t('refresh')) + '</button>' +
-				'<span class="stamp">' + esc(t('updatedAt', { t: timeStr(d.ts) || '–' })) + '</span>' +
+				'<span class="stamp">' + esc(t('mediaProbeAt', { t: timeStr(d.ts) || '–' })) + '</span>' +
 			'</div></div>';
 		if (S.mediaError) {
 			h += '<div class="oce-media-note">' + esc(t('mediaRefreshFail')) + ' · ' + esc(errorText(S.mediaError)) + '</div>';

@@ -3437,3 +3437,63 @@ body.oce-matrix-open {
 	color: var(--oce-muted);
 	font-size: 11.5px;
 }
+
+/* ---- polish pass 3 (2027-01-01): compact rail status chip, 2-line mobile media head, nowrap group row ---- */
+
+@media (max-width: 560px) {
+	/* group chips: keep one row + update stamp on the right */
+	.oce-tierrow {
+		flex-wrap: nowrap;
+		gap: 8px;
+	}
+	.oce-tierrow .oce-groups {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		min-width: 0;
+	}
+	.oce-tierrow .oce-groups::-webkit-scrollbar {
+		display: none;
+	}
+	.oce-tierrow .oce-updated {
+		flex: none;
+		margin-left: auto;
+	}
+
+	/* streaming header: fold into 2 compact rows (actions line + scrollable chips) */
+	.oce-media-head {
+		flex-wrap: nowrap;
+		align-items: center;
+	}
+	.oce-media-head > div:first-child {
+		display: none;
+	}
+	.oce-media-head .actions {
+		margin-left: 0;
+		padding-top: 0;
+		gap: 8px;
+	}
+	.oc-earth button.oce-media-refresh {
+		height: 30px;
+		padding: 0 11px;
+		gap: 5px;
+	}
+	.oce-counts {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		margin-top: 8px;
+	}
+	.oce-counts::-webkit-scrollbar {
+		display: none;
+	}
+	.oce-counts .oce-count {
+		flex: none;
+	}
+}
+
+/* ensure refresh button breathing room (outranks the generic .oc-earth button reset) */
+.oc-earth button.oce-media-refresh {
+	padding: 0 12px;
+	gap: 6px;
+}
