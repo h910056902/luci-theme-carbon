@@ -369,7 +369,13 @@ function M.media()
 
 	local fav, block = marks_sets()
 	local st = read_json(STATUS_FILE)
-	local cur_now = (st and type(st.now) == "string") and st.now or ""
+	local cur_now = ""
+	local ok_oc, OC = pcall(require, "carbon10086.openclash")
+	if ok_oc and OC and type(OC.group_now) == "function" then
+		local okn, live_now = pcall(OC.group_now, group)
+		if okn and type(live_now) == "string" then cur_now = live_now end
+	end
+	if cur_now == "" and st and type(st.now) == "string" then cur_now = st.now end
 
 	-- Per-site group-delay detail from /tmp/ocspeed/gdelay_<key>.json.
 	local site_g, site_gts, full_count = {}, {}, 0
@@ -489,6 +495,7 @@ function M.media()
 		ready = ready,
 		ts = (site_ts > 0) and math.floor(site_ts) or os.time(),
 		group = group,
+		now = cur_now ~= "" and cur_now or J.null,
 		nodes = { total = total_nodes, ok = #node_order, blocked = blocked_nodes, pool = ok_nodes },
 		sites = J.arr(site_out),
 		rows = J.arr(rows),

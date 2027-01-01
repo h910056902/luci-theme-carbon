@@ -87,8 +87,8 @@
 			timeoutN: '{n} 超时', timeoutZero: '0 超时', availWord: '可用',
 			matrixCtaTitle: '完整延迟矩阵', matrixCtaSub: '{n} 个可用节点 × {s} 项服务 · 含超时 / 不可达、收藏 / 屏蔽 / 当前出口标记',
 			matrixCtaBtn: '查看全部节点明细', matrixTitle: '节点 × 服务 热力矩阵',
-			matrixSub: '{n} 个可用节点 × {s} 项服务 · 按 AI 中位延迟升序 · {t} 更新',
-			close: '关闭', matrixFootCur: '当前出口高亮', matrixFootAvail: '可用节点', matrixFootScroll: '滚动查看全部 {n} 行 · 表头吸顶',
+			matrixSub: '{n} 个可用节点 × {s} 项服务 · 按 AI 中位延迟升序 · 探测于 {t}',
+			close: '关闭', matrixFootCur: '当前出口高亮', matrixFootAvail: '可用节点', matrixFootScroll: '共 {n} 行 · 表头吸顶 · 点击行可切换节点',
 			matrixColNode: '节点', legendTimeout: '超时 / 不可达',
 			matrixLoading: '正在读取矩阵…', matrixEmptyTitle: '暂无矩阵数据',
 			matrixEmptySub: '等待流媒体探测完成后显示节点 × 服务延迟。',
@@ -96,7 +96,7 @@
 			mediaErrTitle: '读取流媒体探测失败', mediaRetry: '重试',
 			mediaEmptyTitle: '尚无流媒体探测数据', mediaEmptySub: '等待 ocspeed 完成一次流媒体探测后，这里会显示各站点的可达延迟。',
 			mediaRefreshFail: '刷新失败，当前显示上次探测结果',
-			mediaProbeAt: '探测于 {t}', mediaRefreshTitle: '重新读取 ocspeed 已保存的探测结果（不会重新测速），新数据来自定时或手动自动测速', empty: '暂无可用节点',
+			mediaProbeAt: '探测于 {t}', mediaRefreshTitle: '重新读取 ocspeed 已保存的探测结果（不会重新测速），新数据来自定时或手动自动测速', clickSwitchTip: '点击切换到此节点', empty: '暂无可用节点',
 			tabAdvanced: '高级功能', advancedTitle: '高级功能',
 			advSubtitle: 'OpenClash 运行与流量接管设置 · 重启生效项会短暂中断网络',
 			advRunOn: '运行中', advRunOff: '已停止', advRefresh: '刷新',
@@ -173,8 +173,8 @@
 			timeoutN: '{n} timeouts', timeoutZero: '0 timeouts', availWord: 'available',
 			matrixCtaTitle: 'Full latency matrix', matrixCtaSub: '{n} available nodes × {s} services · includes timeout / unreachable, favorite / blocked / current exit marks',
 			matrixCtaBtn: 'View all node details', matrixTitle: 'Node × service heat matrix',
-			matrixSub: '{n} available nodes × {s} services · sorted by AI median latency · updated {t}',
-			close: 'Close', matrixFootCur: 'Current exit', matrixFootAvail: 'Available node', matrixFootScroll: 'Scroll to view all {n} rows · sticky header',
+			matrixSub: '{n} available nodes × {s} services · sorted by AI median latency · probed {t}',
+			close: 'Close', matrixFootCur: 'Current exit', matrixFootAvail: 'Available node', matrixFootScroll: '{n} rows · sticky header · click a row to switch',
 			matrixColNode: 'Node', legendTimeout: 'Timeout / unreachable',
 			matrixLoading: 'Loading matrix…', matrixEmptyTitle: 'No matrix data',
 			matrixEmptySub: 'Node × service latency appears once the media probe is ready.',
@@ -182,7 +182,7 @@
 			mediaErrTitle: 'Failed to read media probe', mediaRetry: 'Retry',
 			mediaEmptyTitle: 'No media probe data yet', mediaEmptySub: 'Once ocspeed completes a media probe, per-site reachability delays appear here.',
 			mediaRefreshFail: 'Refresh failed — showing the previous probe result',
-			mediaProbeAt: 'Probed {t}', mediaRefreshTitle: 'Reload saved ocspeed probe results (does not run a new test)', empty: 'No available nodes',
+			mediaProbeAt: 'Probed {t}', mediaRefreshTitle: 'Reload saved ocspeed probe results (does not run a new test)', clickSwitchTip: 'Click to switch to this node', empty: 'No available nodes',
 			tabAdvanced: 'Advanced', advancedTitle: 'Advanced',
 			advSubtitle: 'OpenClash runtime & traffic capture settings · restart-required items briefly interrupt the network',
 			advRunOn: 'Running', advRunOff: 'Stopped', advRefresh: 'Refresh',
@@ -1587,7 +1587,7 @@
 		return h;
 	}
 
-	function tileHtml(site, d) {
+	function tileHtml(site, d, curName) {
 		var name = site && site.name ? String(site.name) : '';
 		var isGem = name === 'Gemini';
 		var gem = (d && d.gemini && typeof d.gemini === 'object') ? d.gemini : null;
@@ -1615,8 +1615,10 @@
 		for (var i = 0; i < 3; i++) {
 			var tt = top[i];
 			var tcls = (tt && tt.d != null) ? heat(tt.d).tx : '';
-			h += '<div class="toprow"><span class="rk">' + (i + 1) + '</span>' +
-				'<span class="tn">' + (tt ? esc(shortNode(tt.n)) : '—') + '</span>' +
+			var curT = !!(tt && curName && tt.n === curName);
+			var pickAttrs = (tt && tt.n) ? ' data-act="mediaPick" data-node="' + esc(tt.n) + '" title="' + esc(tt.n + ' · ' + t('clickSwitchTip')) + '"' : '';
+			h += '<div class="toprow' + (tt && tt.n ? ' oce-pick' : '') + (curT ? ' is-current' : '') + '"' + pickAttrs + '><span class="rk">' + (i + 1) + '</span>' +
+				'<span class="tn">' + (curT ? '<i class="cur-dot"></i>' : '') + (tt ? esc(shortNode(tt.n)) : '—') + '</span>' +
 				'<span class="tv ' + tcls + '">' + (tt && tt.d != null ? esc(tt.d + ' ms') : '–') + '</span></div>';
 		}
 		h += '</div>';
@@ -1629,7 +1631,7 @@
 		return h;
 	}
 
-	function tilesHtml(d) {
+	function tilesHtml(d, curName) {
 		var video = [], ai = [];
 		(d.sites || []).forEach(function (s) {
 			if (!s) return;
@@ -1640,11 +1642,11 @@
 		var h = '';
 		if (video.length) {
 			h += '<div class="oce-sec-label">' + esc(t('secVideo')) + '</div><div class="oce-tiles">' +
-				video.map(function (s) { return tileHtml(s, d); }).join('') + '</div>';
+				video.map(function (s) { return tileHtml(s, d, curName); }).join('') + '</div>';
 		}
 		if (ai.length) {
 			h += '<div class="oce-sec-label">' + esc(t('secAI')) + '</div><div class="oce-tiles">' +
-				ai.map(function (s) { return tileHtml(s, d); }).join('') + '</div>';
+				ai.map(function (s) { return tileHtml(s, d, curName); }).join('') + '</div>';
 		}
 		return h;
 	}
@@ -1674,7 +1676,7 @@
 				var w = Math.max(8, Math.min(100, Math.round(v / max * 100)));
 				var p = parseNode(r.n);
 				var nm = p.info ? String(r.n) : p.short + (p.route ? ' ' + p.route : '');
-				h += '<div class="bar-row' + (r.cur ? ' cur' : '') + '">' +
+				h += '<div class="bar-row oce-pick' + (r.cur ? ' cur' : '') + '" data-act="mediaPick" data-node="' + esc(r.n) + '" title="' + esc(r.n + ' · ' + t('clickSwitchTip')) + '">' +
 					'<span class="rk">' + (i + 1) + '</span>' +
 					'<span class="bn">' + (r.cur ? '<i></i>' : '') + esc(nm) + '</span>' +
 					'<span class="bt"><span class="bf ' + hv.bar + '" style="width:' + w + '%"></span></span>' +
@@ -1712,7 +1714,9 @@
 			'<span class="oce-count">' + esc(t('groupChip')) + ' <b>' + esc(d.group || '—') + '</b></span>' +
 			'<button type="button" class="oce-count oce-count-accent" data-act="openMatrix">' + icon('table', 12) + esc(t('fullMatrix')) + '</button>' +
 		'</div>';
-		h += tilesHtml(d);
+		var curNowName = (typeof d.now === 'string' && d.now) ? d.now : '';
+		if (!curNowName) rows.forEach(function (r) { if (r && r.cur && !curNowName) curNowName = r.n; });
+		h += tilesHtml(d, curNowName);
 		h += aiPanelHtml(d);
 		var mini = '<i class="heat-h4"></i><i class="heat-h3"></i><i class="heat-h2"></i><i class="heat-h1"></i><i class="heat-h0"></i><i class="none"></i>';
 		h += '<div class="oce-matrix-cta">' +
@@ -1787,10 +1791,12 @@
 		if (r.cur) rowCls.push('currow');
 		if (r.block) rowCls.push('blocked');
 		var flag = r.cur ? 'd-ok' : (r.block ? 'd-idle' : 'd-acc');
-		var h = '<tr' + (rowCls.length ? ' class="' + rowCls.join(' ') + '"' : '') + '>' +
+		if (!r.block) rowCls.push('mx-pick');
+		var pickTr = r.block ? '' : (' data-act="mediaPick" data-node="' + esc(r.n) + '" title="' + esc(r.n + ' · ' + t('clickSwitchTip')) + '"');
+		var h = '<tr' + (rowCls.length ? ' class="' + rowCls.join(' ') + '"' : '') + pickTr + '>' +
 			'<td class="nm"><div class="nwrap">' +
 				'<span class="flag ' + flag + '"></span>' +
-				'<span class="nm-t">' + esc(name) + '</span>' +
+				'<span class="nm-t" title="' + esc(r.n) + '">' + esc(name) + '</span>' +
 				(p.route ? '<span class="tag">' + esc(p.route) + '</span>' : '') +
 				(r.cur ? '<span class="tag cur">' + esc(t('currentTag')) + '</span>' : '') +
 				(r.fav ? '<span class="fav-ico" title="' + esc(t('favTitle')) + '">' + icon('star', 12) + '</span>' : '') +
@@ -1864,8 +1870,8 @@
 			matrixLegendHtml() +
 			'<div class="mx-scroll">' + matrixTableHtml(d, rows.all) + '</div>' +
 			'<div class="sheet-foot">' +
-				'<span class="dotitem"><span class="oce-dot d-acc"></span>' + esc(t('matrixFootCur')) + '</span>' +
-				'<span class="dotitem"><span class="oce-dot d-ok"></span>' + esc(t('matrixFootAvail')) + '</span>' +
+				'<span class="dotitem"><span class="oce-dot d-ok"></span>' + esc(t('matrixFootCur')) + '</span>' +
+				'<span class="dotitem"><span class="oce-dot d-acc"></span>' + esc(t('matrixFootAvail')) + '</span>' +
 				'<span class="grow"></span>' +
 				'<span>' + esc(t('matrixFootScroll', { n: total })) + '</span>' +
 			'</div>';
@@ -1901,9 +1907,15 @@
 		UI.matrixScroll = null;
 		root.addEventListener('click', function (ev) {
 			var actEl = closestAct(ev.target);
-			if (actEl && actEl.getAttribute('data-act') === 'closeMatrix') {
+			if (!actEl) return;
+			var act = actEl.getAttribute('data-act');
+			if (act === 'closeMatrix') {
 				ev.preventDefault();
 				closeMatrix();
+			} else if (act === 'mediaPick') {
+				ev.preventDefault();
+				if (S.autoBusy) showToast(t('autoLocked'), { duration: 2500 });
+				else doSwitch(actEl.getAttribute('data-node'));
 			}
 		});
 		document.body.appendChild(root);
@@ -2751,6 +2763,10 @@
 				break;
 			}
 			case 'mediaRefresh': fetchMedia(true); break;
+			case 'mediaPick':
+				if (S.autoBusy) showToast(t('autoLocked'), { duration: 2500 });
+				else doSwitch(el.getAttribute('data-node'));
+				break;
 			case 'openMatrix': openMatrix(); break;
 			case 'closeMatrix': closeMatrix(); break;
 			default: break;

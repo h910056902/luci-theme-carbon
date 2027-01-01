@@ -466,6 +466,19 @@ function M.summary(force)
 	return decorate_summary(res)
 end
 
+-- Lightweight lookup of a group's live selected node straight from mihomo.
+-- Used by media view so "current" stays accurate after manual switches.
+function M.group_now(group)
+	if not valid_text(group, 200) then return nil end
+	local cfg = api_config()
+	if not cfg then return nil end
+	local res = api_call(cfg, "GET", "/proxies/" .. urlenc(group), nil, 3)
+	if res and res.status == 200 and type(res.data) == "table" and type(res.data.now) == "string" then
+		return res.data.now
+	end
+	return nil
+end
+
 function M.select(group, name)
 	if not valid_text(group, 200) or not valid_text(name, 300) then
 		return { ok = false, error = "bad_request" }

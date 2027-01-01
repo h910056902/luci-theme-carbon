@@ -3497,3 +3497,52 @@ body.oce-matrix-open {
 	padding: 0 12px;
 	gap: 6px;
 }
+
+/* ---- media interactive rows (click to switch) + current marker ---- */
+
+.oc-earth .oce-pick {
+	cursor: pointer;
+}
+
+.oc-earth .oce-tile .toprow.oce-pick {
+	border-radius: 7px;
+	padding: 1px 6px;
+	margin-left: -6px;
+	margin-right: -6px;
+	transition: background 0.15s ease;
+}
+
+.oc-earth .oce-tile .toprow.oce-pick:hover {
+	background: var(--oce-accent-soft);
+}
+
+.oc-earth .oce-tile .toprow.is-current {
+	background: var(--oce-accent-soft);
+}
+
+.oc-earth .toprow .cur-dot {
+	display: inline-block;
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--oce-ok);
+	margin-right: 5px;
+	vertical-align: middle;
+}
+
+.oc-earth .bar-row.oce-pick {
+	cursor: pointer;
+	border-radius: 6px;
+}
+
+.oc-earth .bar-row.oce-pick:hover {
+	background: var(--oce-accent-soft);
+}
+
+table.mx tbody tr.mx-pick {
+	cursor: pointer;
+}
+
+table.mx tbody tr.mx-pick:hover td {
+	background-color: var(--oce-accent-soft);
+}
