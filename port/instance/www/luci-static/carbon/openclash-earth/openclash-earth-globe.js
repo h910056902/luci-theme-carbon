@@ -68,6 +68,9 @@
 		var fly = null;
 		var inertia = { x: 0, y: 0 };
 		var lastTouchAt = 0;
+		var lastPenAt = 0;
+		var penDownId = null;
+		var ignoredPointers = {};
 		var drag = null;
 		var pointers = {};
 		var pinch = null;
@@ -1563,10 +1566,11 @@
 			return null;
 		}
 
-	function hitAt(x, y, touch) {
-		var pad = touch ? 13 : 7;
+	function hitAt(x, y, kind) {
+		var mode = (kind === true || kind === 'touch') ? 'touch' : (kind === 'pen' ? 'pen' : 'mouse');
+		var pad = mode === 'touch' ? 13 : (mode === 'pen' ? 9 : 7);
 		var oh = hitById('origin');
-		if (oh && Math.hypot(x - oh.x, y - oh.y) <= (touch ? 22 : 12)) return oh;
+		if (oh && Math.hypot(x - oh.x, y - oh.y) <= (mode === 'touch' ? 22 : (mode === 'pen' ? 15 : 12))) return oh;
 		var best = null, bestScore = Infinity;
 		for (var i = 0; i < hits.length; i++) {
 			var h = hits[i];
@@ -1775,11 +1779,23 @@
 			return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
 		}
 
+	function isPenEvent(e) {
+		if (e.pointerType === 'pen') return true;
+		// Some WebViews report Apple Pencil as 'touch' but with tilt altitude in radians
+		return e.pointerType === 'touch' && typeof e.altitudeAngle === 'number' &&
+			e.altitudeAngle > 0 && e.altitudeAngle < 1.45;
+	}
+
+	function pointerKindOf(e) {
+		if (isPenEvent(e)) return 'pen';
+		return e.pointerType === 'mouse' ? 'mouse' : 'touch';
+	}
+
 	function degPerPxFor(inputType) {
 		// 1:1 equator surface tracking is (180/pi)/R deg per px; apply a modest
 		// responsiveness gain so a comfortable swipe turns a generous arc.
 		var r = Math.max(40, baseScale * zoom);
-		var gain = inputType === 'mouse' ? 1.45 : 1.58;
+		var gain = inputType === 'mouse' ? 1.45 : (inputType === 'pen' ? 1.52 : 1.58);
 		return (180 / Math.PI) / r * gain;
 	}
 
@@ -1795,40 +1811,84 @@
 		return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
 	}
 
-	function beginDragForPointer(id, x, y, isTouch, moved) {
+	function beginDragForPointer(id, x, y, kind, moved) {
 		var now = performance.now();
+		var mode = kind === true ? 'touch' : (kind === false ? 'mouse' : (kind || 'touch'));
 		drag = {
 			id: id, startX: x, startY: y,
 			lastX: x, lastY: y, lastT: now,
-			moved: !!moved, isTouch: !!isTouch,
+			moved: !!moved, isTouch: mode !== 'mouse', kind: mode,
 			samples: [{ x: x, y: y, t: now }]
 		};
 	}
 
+	function ignorePointer(id) {
+		ignoredPointers[id] = true;
+		delete pointers[id];
+		try { canvas.releasePointerCapture(id); } catch (err) {}
+	}
+
 	function onPointerDown(e) {
+		// Pen barrel button (button 2) and eraser end (button 5) never drag the globe
 		if (e.button !== 0) return;
-		if (e.pointerType === 'touch') lastTouchAt = performance.now();
+		var kind = pointerKindOf(e);
+		var isPen = kind === 'pen';
+		if (e.cancelable !== false) e.preventDefault();
+
+		// Palm rejection: once a stylus is down, ignore finger/palm touches until it lifts
+		if (!isPen && penDownId !== null) {
+			ignorePointer(e.pointerId);
+			return;
+		}
+		// Palm landed slightly before pen: hand control cleanly over to the pen
+		if (isPen) {
+			for (var pk in pointers) {
+				if (Object.prototype.hasOwnProperty.call(pointers, pk) && pointers[pk].kind !== 'pen') {
+					ignorePointer(pk);
+				}
+			}
+			penDownId = e.pointerId;
+			lastPenAt = performance.now();
+			pinch = null;
+			drag = null;
+			canvas.classList.remove('oce-grabbing');
+		} else if (kind === 'touch' && performance.now() - lastPenAt < 140) {
+			// Brief post-lift window so a lingering palm does not hijack the globe
+			ignorePointer(e.pointerId);
+			return;
+		}
+
+		if (kind === 'touch') lastTouchAt = performance.now();
 		pauseAuto(8000);
 		try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-		pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+		pointers[e.pointerId] = { x: e.clientX, y: e.clientY, kind: kind };
 		fly = null;
+		spinVel = 0;
 		inertia.x = 0; inertia.y = 0;
 		hideTooltip();
 		hover = null;
 		canvas.classList.remove('oce-pointer');
 		if (pointerCount() === 1) {
-			beginDragForPointer(e.pointerId, e.clientX, e.clientY, e.pointerType !== 'mouse', false);
+			beginDragForPointer(e.pointerId, e.clientX, e.clientY, kind, false);
 			pinch = null;
 		} else if (pointerCount() >= 2) {
-			drag = null;
-			canvas.classList.remove('oce-grabbing');
-			var c = pinchCentroid();
-			pinch = { dist: twoPointDistance(), zoom: zoom, lastCx: c.x, lastCy: c.y };
+			// Pen never pinch-zooms with a palm finger; two fingers do
+			if (kind === 'pen' || pointers[e.pointerId].kind === 'pen') {
+				pinch = null;
+			} else {
+				drag = null;
+				canvas.classList.remove('oce-grabbing');
+				var c = pinchCentroid();
+				pinch = { dist: twoPointDistance(), zoom: zoom, lastCx: c.x, lastCy: c.y };
+			}
 		}
 		schedule();
 	}
 
 	function onPointerMove(e) {
+		if (ignoredPointers[e.pointerId]) return;
+		var kind = pointerKindOf(e);
+		if (kind === 'pen') lastPenAt = performance.now();
 		if (Object.prototype.hasOwnProperty.call(pointers, e.pointerId)) {
 			pointers[e.pointerId].x = e.clientX;
 			pointers[e.pointerId].y = e.clientY;
@@ -1852,14 +1912,15 @@
 		if (drag && drag.id === e.pointerId) {
 			var dx = e.clientX - drag.lastX;
 			var dy = e.clientY - drag.lastY;
-			var slop = drag.isTouch ? 10 : 4;
+			// Pen tip is precise (5px), finger is forgiving (10px), mouse tight (4px)
+			var slop = drag.kind === 'pen' ? 5 : (drag.kind === 'touch' ? 10 : 4);
 			if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > slop) {
 				drag.moved = true;
 				canvas.classList.add('oce-grabbing');
 			}
 			if (drag.moved) {
 				var now = performance.now();
-				var k = degPerPxFor(drag.isTouch ? 'touch' : 'mouse');
+				var k = degPerPxFor(drag.kind || (drag.isTouch ? 'touch' : 'mouse'));
 				var lk = k * lonGain();
 				center.lon = normLon(center.lon - dx * lk);
 				center.lat = clamp(center.lat + dy * k, -82, 82);
@@ -1879,14 +1940,35 @@
 			schedule();
 			return;
 		}
-		if (e.pointerType === 'mouse' && performance.now() - lastTouchAt > 700) updateHoverFromEvent(e);
+		// Hover preview: mouse and stylus hover (Apple Pencil 2 hover) both show tooltips
+		if (e.pointerType === 'mouse' && performance.now() - lastTouchAt > 700 && performance.now() - lastPenAt > 400) {
+			updateHoverFromEvent(e);
+		} else if (isPenEvent(e) && e.buttons === 0 && penDownId === null) {
+			updateHoverFromEvent(e);
+		}
 	}
 
 	function onPointerUp(e) {
+		if (Object.prototype.hasOwnProperty.call(ignoredPointers, e.pointerId)) {
+			delete ignoredPointers[e.pointerId];
+			try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+			return;
+		}
 		var had = Object.prototype.hasOwnProperty.call(pointers, e.pointerId);
+		var upKind = had ? pointers[e.pointerId].kind : pointerKindOf(e);
 		delete pointers[e.pointerId];
 		try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
-		if (e.pointerType === 'touch') lastTouchAt = performance.now();
+		if (upKind === 'touch') lastTouchAt = performance.now();
+		if (upKind === 'pen') {
+			lastPenAt = performance.now();
+			if (penDownId === e.pointerId) penDownId = null;
+			// Any finger/palm still touching after pen lifts must not take over
+			if (pointerCount() > 0) {
+				for (var rk in pointers) {
+					if (Object.prototype.hasOwnProperty.call(pointers, rk) && pointers[rk].kind !== 'pen') ignorePointer(rk);
+				}
+			}
+		}
 
 		if (pinch) {
 			if (pointerCount() >= 2) {
@@ -1900,7 +1982,7 @@
 				pinch = null;
 				for (var k in pointers) {
 					if (Object.prototype.hasOwnProperty.call(pointers, k)) {
-						beginDragForPointer(+k, pointers[k].x, pointers[k].y, true, true);
+						beginDragForPointer(+k, pointers[k].x, pointers[k].y, pointers[k].kind || 'touch', true);
 					}
 				}
 				inertia.x = 0; inertia.y = 0;
@@ -1920,7 +2002,7 @@
 				inertia.x = 0; inertia.y = 0;
 				if (e.type === 'pointerup' && had) {
 					var rect = canvas.getBoundingClientRect();
-					var hit = hitAt(e.clientX - rect.left, e.clientY - rect.top, d.isTouch);
+					var hit = hitAt(e.clientX - rect.left, e.clientY - rect.top, d.kind || (d.isTouch ? 'touch' : 'mouse'));
 					if (hit) {
 						if (hit.kind === 'cluster') {
 							var c = hit.center || { lon: center.lon, lat: center.lat };
@@ -1965,6 +2047,7 @@
 		canvas.addEventListener('pointerleave', onPointerLeave);
 		canvas.addEventListener('wheel', onWheel, { passive: false });
 		canvas.addEventListener('contextmenu', onContextLost);
+		canvas.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
 		var ro = null;
 		if (window.ResizeObserver) {
