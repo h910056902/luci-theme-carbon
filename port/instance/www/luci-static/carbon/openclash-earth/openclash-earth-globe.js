@@ -36,8 +36,11 @@
 		];
 		var projection = d3.geoOrthographic().clipAngle(90).precision(0.5);
 		var path = d3.geoPath(projection, ctx);
-		var geoCache = { lon: null, lat: null, zoom: null, w: 0, h: 0, grat: null, eq: null, trop: null, land: null, bord: null };
 		var baseSprite = { key: '', canvas: null, size: 0, half: 0 };
+		var mapSprite = { key: '', canvas: null };
+		var haloSprite = { key: '', canvas: null, size: 0, half: 0 };
+		var rimSprite = { key: '', canvas: null, size: 0, half: 0 };
+		var starsSprite = { key: '', canvas: null };
 
 		var DEG = Math.PI / 180;
 		var MIN_ZOOM = 1;
@@ -60,6 +63,8 @@
 		var lastFrame = 0;
 		var autoPauseUntil = 0;
 		var autoTimer = 0;
+		var spinVel = 0;
+		var SPIN_CRUISE = 0.0014;
 		var fly = null;
 		var inertia = { x: 0, y: 0 };
 		var lastTouchAt = 0;
@@ -630,15 +635,25 @@
 
 		function drawStars() {
 			if (!isDark()) return;
-			for (var i = 0; i < stars.length; i++) {
-				var s = stars[i];
-				ctx.globalAlpha = s.a;
-				ctx.fillStyle = '#ffffff';
-				ctx.beginPath();
-				ctx.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
-				ctx.fill();
+			var key = W + 'x' + H + '|' + dpr;
+			if (starsSprite.key !== key) {
+				var cv = document.createElement('canvas');
+				cv.width = Math.max(2, Math.round(W * dpr));
+				cv.height = Math.max(2, Math.round(H * dpr));
+				var sc = cv.getContext('2d');
+				sc.scale(dpr, dpr);
+				sc.fillStyle = '#ffffff';
+				for (var i = 0; i < stars.length; i++) {
+					var s = stars[i];
+					sc.globalAlpha = s.a;
+					sc.beginPath();
+					sc.arc(s.x * W, s.y * H, s.r, 0, Math.PI * 2);
+					sc.fill();
+				}
+				starsSprite.key = key;
+				starsSprite.canvas = cv;
 			}
-			ctx.globalAlpha = 1;
+			ctx.drawImage(starsSprite.canvas, 0, 0, W, H);
 		}
 
 		function drawOrbit(radius, now, breath, front) {
@@ -753,16 +768,148 @@
 			return p2;
 		}
 
-		function ensureGeoPaths() {
-			if (geoCache.lon === center.lon && geoCache.lat === center.lat && geoCache.zoom === zoom &&
-				geoCache.w === W && geoCache.h === H) return;
-			geoCache.grat = path2dOf(graticule);
-			geoCache.eq = path2dOf(equatorLine);
-			geoCache.trop = path2dOf(tropicLines[0], tropicLines[1]);
-			geoCache.land = path2dOf(landFeature);
-			geoCache.bord = path2dOf(borders);
-			geoCache.lon = center.lon; geoCache.lat = center.lat; geoCache.zoom = zoom;
-			geoCache.w = W; geoCache.h = H;
+		/* Whole rotating map layer (graticule, equator/tropics, land glow/fill/relief/
+		   outline, borders) baked into one offscreen canvas at a sub-pixel-quantised
+		   angle (0.18 deg -> <=0.3px max error). During auto-rotate this rebuilds
+		   ~7 times/s instead of 60 times/s; other frames are a single drawImage. */
+		function ensureMapSprite(dark) {
+			var qlon = Math.round(center.lon / 0.18) * 0.18;
+			var qlat = Math.round(center.lat / 0.22) * 0.22;
+			var key = qlon.toFixed(2) + '|' + qlat.toFixed(2) + '|' + zoom.toFixed(3) + '|' + W + 'x' + H + '|' + dpr +
+				'|' + (dark ? 1 : 0) + '|' + theme.land + '|' + theme.landStroke + '|' + theme.accent;
+			if (mapSprite.key === key) return;
+			var prevLon = center.lon, prevLat = center.lat;
+			center.lon = qlon; center.lat = qlat;
+			applyProjection();
+			var pGrat = path2dOf(graticule);
+			var pEq = path2dOf(equatorLine);
+			var pTrop = path2dOf(tropicLines[0], tropicLines[1]);
+			var pLand = path2dOf(landFeature);
+			var pBord = path2dOf(borders);
+			center.lon = prevLon; center.lat = prevLat;
+			applyProjection();
+
+			var cv = document.createElement('canvas');
+			cv.width = Math.max(2, Math.round(W * dpr));
+			cv.height = Math.max(2, Math.round(H * dpr));
+			var mc = cv.getContext('2d');
+			mc.scale(dpr, dpr);
+			var cx = W / 2, cy = H / 2, radius = baseScale * zoom;
+
+			mc.strokeStyle = theme.graticule;
+			mc.lineWidth = 0.65;
+			mc.stroke(pGrat);
+
+			mc.strokeStyle = hexToRgba(theme.accent, 0.21);
+			mc.lineWidth = 0.95;
+			mc.stroke(pEq);
+			mc.setLineDash([3, 4]);
+			mc.strokeStyle = hexToRgba(theme.accent, 0.14);
+			mc.lineWidth = 0.75;
+			mc.stroke(pTrop);
+			mc.setLineDash([]);
+
+			mc.strokeStyle = hexToRgba(theme.accent, 0.13);
+			mc.lineWidth = 2.6;
+			mc.lineJoin = 'round';
+			mc.stroke(pLand);
+			mc.fillStyle = theme.land;
+			mc.fill(pLand);
+			mc.save();
+			mc.clip(pLand);
+			var relief = mc.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+			relief.addColorStop(0, 'rgba(255,255,255,' + (dark ? '0.06' : '0.35') + ')');
+			relief.addColorStop(0.55, 'rgba(255,255,255,0)');
+			relief.addColorStop(1, dark ? 'rgba(2,8,20,0.20)' : 'rgba(30,70,130,0.06)');
+			mc.fillStyle = relief;
+			mc.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+			mc.restore();
+			mc.strokeStyle = theme.landStroke;
+			mc.lineWidth = 0.55;
+			mc.stroke(pLand);
+
+			mc.strokeStyle = theme.borderLine;
+			mc.lineWidth = 0.45;
+			mc.stroke(pBord);
+
+			mapSprite.key = key;
+			mapSprite.canvas = cv;
+		}
+
+		function drawHaloSprite(cx, cy, radius, breath, svis, dark) {
+			var key = radius.toFixed(2) + '|' + dpr + '|' + (dark ? 1 : 0) + '|' + theme.accent;
+			if (haloSprite.key !== key) {
+				var size = Math.ceil(radius * 2.48);
+				var cv = document.createElement('canvas');
+				cv.width = Math.max(2, Math.round(size * dpr));
+				cv.height = Math.max(2, Math.round(size * dpr));
+				var hc = cv.getContext('2d');
+				hc.scale(dpr, dpr);
+				var half = size / 2;
+				var aIn = dark ? 0.31 : 0.235;
+				var halo = hc.createRadialGradient(half, half, radius * 0.88, half, half, half);
+				halo.addColorStop(0, hexToRgba(theme.accent, aIn));
+				halo.addColorStop(0.55, hexToRgba(theme.accent, aIn * 0.32));
+				halo.addColorStop(1, hexToRgba(theme.accent, 0));
+				hc.fillStyle = halo;
+				hc.beginPath();
+				hc.arc(half, half, half, 0, Math.PI * 2);
+				hc.fill();
+
+				var ringG = hc.createRadialGradient(half, half, radius * 0.97, half, half, radius * 1.21);
+				ringG.addColorStop(0, hexToRgba(theme.accent, 0));
+				ringG.addColorStop(0.35, hexToRgba(theme.accent, 0.06));
+				ringG.addColorStop(1, hexToRgba(theme.accent, 0));
+				hc.fillStyle = ringG;
+				hc.beginPath();
+				hc.arc(half, half, radius * 1.21, 0, Math.PI * 2);
+				hc.fill();
+				haloSprite.key = key;
+				haloSprite.canvas = cv;
+				haloSprite.size = size;
+				haloSprite.half = half;
+			}
+			ctx.save();
+			ctx.globalAlpha = Math.min(1, 0.74 + 0.26 * breath + 0.25 * svis);
+			ctx.drawImage(haloSprite.canvas, cx - haloSprite.half, cy - haloSprite.half, haloSprite.size, haloSprite.size);
+			ctx.restore();
+		}
+
+		function drawRimSprite(cx, cy, radius, breath, dark) {
+			var key = radius.toFixed(2) + '|' + dpr + '|' + (dark ? 1 : 0) + '|' + theme.accent;
+			if (rimSprite.key !== key) {
+				var size = Math.ceil(radius * 2.04);
+				var cv = document.createElement('canvas');
+				cv.width = Math.max(2, Math.round(size * dpr));
+				cv.height = Math.max(2, Math.round(size * dpr));
+				var rc = cv.getContext('2d');
+				rc.scale(dpr, dpr);
+				var half = size / 2;
+				var inner = rc.createRadialGradient(half, half, radius * 0.68, half, half, radius);
+				inner.addColorStop(0, hexToRgba(theme.accent, 0));
+				inner.addColorStop(0.72, hexToRgba(theme.accent, dark ? 0.05 : 0.04));
+				inner.addColorStop(1, hexToRgba(theme.accent, dark ? 0.22 : 0.16));
+				rc.beginPath();
+				rc.arc(half, half, radius, 0, Math.PI * 2);
+				rc.fillStyle = inner;
+				rc.fill();
+
+				var limb = rc.createRadialGradient(half - radius * 0.4, half - radius * 0.44, radius * 0.55, half - radius * 0.4, half - radius * 0.44, radius * 1.42);
+				limb.addColorStop(0, 'rgba(3,10,26,0)');
+				limb.addColorStop(1, 'rgba(3,10,26,' + (dark ? 0.34 : 0.13) + ')');
+				rc.beginPath();
+				rc.arc(half, half, radius, 0, Math.PI * 2);
+				rc.fillStyle = limb;
+				rc.fill();
+				rimSprite.key = key;
+				rimSprite.canvas = cv;
+				rimSprite.size = size;
+				rimSprite.half = half;
+			}
+			ctx.save();
+			ctx.globalAlpha = 0.9 + 0.1 * breath;
+			ctx.drawImage(rimSprite.canvas, cx - rimSprite.half, cy - rimSprite.half, rimSprite.size, rimSprite.size);
+			ctx.restore();
 		}
 
 		// Shadow + ocean base is camera-angle independent: bake once per radius/theme
@@ -794,6 +941,16 @@
 				sctx.arc(half, half, radius, 0, Math.PI * 2);
 				sctx.fillStyle = grad;
 				sctx.fill();
+				sctx.save();
+				sctx.beginPath();
+				sctx.arc(half, half, radius, 0, Math.PI * 2);
+				sctx.clip();
+				var glint = sctx.createRadialGradient(half - radius * 0.38, half - radius * 0.42, 0, half - radius * 0.38, half - radius * 0.42, radius * 0.85);
+				glint.addColorStop(0, 'rgba(255,255,255,' + (dark ? 0.055 : 0.16) + ')');
+				glint.addColorStop(1, 'rgba(255,255,255,0)');
+				sctx.fillStyle = glint;
+				sctx.fillRect(half - radius, half - radius, radius * 2, radius * 2);
+				sctx.restore();
 				baseSprite.key = key;
 				baseSprite.canvas = cv;
 				baseSprite.size = size;
@@ -806,106 +963,22 @@
 			var cx = W / 2, cy = H / 2;
 			var svis = scanVis(now);
 			var dark = isDark();
-			// Outer atmosphere halo: always breathing, livelier during scans
-			var haloR = radius * (1.13 + 0.034 * breath + 0.024 * svis * breath);
-			var aIn = Math.min(0.5, (dark ? 0.25 : 0.19) + (dark ? 0.13 : 0.09) * breath + 0.07 * svis * breath);
-			var halo = ctx.createRadialGradient(cx, cy, radius * 0.88, cx, cy, haloR);
-			halo.addColorStop(0, hexToRgba(theme.accent, aIn));
-			halo.addColorStop(0.55, hexToRgba(theme.accent, aIn * 0.32));
-			halo.addColorStop(1, hexToRgba(theme.accent, 0));
-			ctx.fillStyle = halo;
-			ctx.beginPath();
-			ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
-			ctx.fill();
 
-			// Soft outer bloom ring tied to the same breath
-			var ringG = ctx.createRadialGradient(cx, cy, radius * 0.97, cx, cy, radius * 1.21);
-			ringG.addColorStop(0, hexToRgba(theme.accent, 0));
-			ringG.addColorStop(0.35, hexToRgba(theme.accent, (0.035 + 0.04 * breath) * (1 + 1.6 * svis)));
-			ringG.addColorStop(1, hexToRgba(theme.accent, 0));
-			ctx.fillStyle = ringG;
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius * 1.21, 0, Math.PI * 2);
-			ctx.fill();
+			// Baked breathing atmosphere halo (single drawImage)
+			drawHaloSprite(cx, cy, radius, breath, svis, dark);
 
-			// Sphere drop shadow + ocean base (pre-baked sprite)
+			// Sphere drop shadow + ocean base + sun glint (pre-baked sprite)
 			drawSphereBase(cx, cy, radius, dark);
 
-			// Ocean sun glint (subtle breathing specular light)
-			var glint = ctx.createRadialGradient(cx - radius * 0.38, cy - radius * 0.42, 0, cx - radius * 0.38, cy - radius * 0.42, radius * 0.85);
-			glint.addColorStop(0, 'rgba(255,255,255,' + ((dark ? 0.045 : 0.16) + 0.03 * breath).toFixed(3) + ')');
-			glint.addColorStop(1, 'rgba(255,255,255,0)');
-			ctx.save();
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-			ctx.clip();
-			ctx.fillStyle = glint;
-			ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-			ctx.restore();
+			// Rotating map layer (quantised offscreen sprite, one drawImage)
+			ensureMapSprite(dark);
+			ctx.drawImage(mapSprite.canvas, 0, 0, W, H);
 
-			// Graticule
-			ctx.save();
-			if (svis > 0.01) ctx.globalAlpha = 1 + 0.5 * svis;
-			ctx.strokeStyle = theme.graticule;
-			ctx.lineWidth = 0.65 + 0.15 * svis;
-			ctx.stroke(geoCache.grat);
-			ctx.restore();
-
-			// Equator + tropics for cartographic detail
-			ctx.save();
-			ctx.strokeStyle = hexToRgba(theme.accent, 0.18 + 0.06 * breath);
-			ctx.lineWidth = 0.95;
-			ctx.stroke(geoCache.eq);
-			ctx.setLineDash([3, 4]);
-			ctx.strokeStyle = hexToRgba(theme.accent, 0.12 + 0.04 * breath);
-			ctx.lineWidth = 0.75;
-			ctx.stroke(geoCache.trop);
-			ctx.setLineDash([]);
-			ctx.restore();
-
-			// Land + soft coastal glow + directional relief
-			ctx.save();
-			ctx.strokeStyle = hexToRgba(theme.accent, 0.10 + 0.05 * breath);
-			ctx.lineWidth = 2.6;
-			ctx.lineJoin = 'round';
-			ctx.stroke(geoCache.land);
-			ctx.fillStyle = theme.land;
-			ctx.fill(geoCache.land);
-			ctx.clip(geoCache.land);
-			var relief = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
-			relief.addColorStop(0, 'rgba(255,255,255,' + (dark ? '0.06' : '0.35') + ')');
-			relief.addColorStop(0.55, 'rgba(255,255,255,0)');
-			relief.addColorStop(1, dark ? 'rgba(2,8,20,0.20)' : 'rgba(30,70,130,0.06)');
-			ctx.fillStyle = relief;
-			ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-			ctx.restore();
-			ctx.strokeStyle = theme.landStroke;
-			ctx.lineWidth = 0.55;
-			ctx.stroke(geoCache.land);
-
-			// Country borders + city micro-lights
-			ctx.strokeStyle = theme.borderLine;
-			ctx.lineWidth = 0.45;
-			ctx.stroke(geoCache.bord);
+			// City micro-lights
 			drawCityLights(now, breath);
 
-			// Inner atmosphere scattering (Fresnel rim) + limb darkening
-			var inner = ctx.createRadialGradient(cx, cy, radius * 0.68, cx, cy, radius);
-			inner.addColorStop(0, hexToRgba(theme.accent, 0));
-			inner.addColorStop(0.72, hexToRgba(theme.accent, (dark ? 0.05 : 0.04) * (0.7 + 0.6 * breath)));
-			inner.addColorStop(1, hexToRgba(theme.accent, (dark ? 0.22 : 0.16) * (0.72 + 0.5 * breath)));
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-			ctx.fillStyle = inner;
-			ctx.fill();
-
-			var limb = ctx.createRadialGradient(cx - radius * 0.4, cy - radius * 0.44, radius * 0.55, cx - radius * 0.4, cy - radius * 0.44, radius * 1.42);
-			limb.addColorStop(0, 'rgba(3,10,26,0)');
-			limb.addColorStop(1, 'rgba(3,10,26,' + (dark ? 0.34 : 0.13) + ')');
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-			ctx.fillStyle = limb;
-			ctx.fill();
+			// Inner atmosphere scattering + limb darkening (baked sprite)
+			drawRimSprite(cx, cy, radius, breath, dark);
 
 			// Rim
 			ctx.beginPath();
@@ -1402,7 +1475,6 @@
 			if (!W || !H) return;
 			frameNow = performance.now();
 			applyProjection();
-			ensureGeoPaths();
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, W, H);
 
@@ -1613,6 +1685,7 @@
 			var keep = false;
 
 			if (fly) {
+				spinVel = 0;
 				var p = clamp((now - fly.t0) / fly.dur, 0, 1);
 				var e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 				center.lon = normLon(fly.fromLon + (fly.toLon - fly.fromLon) * e);
@@ -1624,11 +1697,13 @@
 		} else if (drag || pinch) {
 			// Render once per animation frame while touching instead of both
 			// rendering on every pointermove and running the 30fps breath loop.
+			spinVel = 0;
 			render();
 			keep = true;
 		} else {
 			// inertia holds angular velocity in deg/ms (zoom-independent glide).
 			if (Math.abs(inertia.x) > 0.0025 || Math.abs(inertia.y) > 0.0025) {
+				spinVel = 0;
 				center.lon = normLon(center.lon + inertia.x * dt);
 				center.lat = clamp(center.lat + inertia.y * dt, -82, 82);
 				var decay = Math.exp(-dt / 235);
@@ -1637,14 +1712,22 @@
 				if (Math.abs(inertia.y) <= 0.0025) inertia.y = 0;
 					render();
 					keep = true;
-				} else if (autoRotate && !reduced && !fx.scanning && !(fx.scanStopAt && now - fx.scanStopAt < SCAN_FADE)) {
-					if (!hover && now >= autoPauseUntil) {
-						// Gentle drift (about 70 seconds per 90 degrees); pauses while
-						// hovering or shortly after any drag / zoom / focus action.
-						center.lon = normLon(center.lon + 0.0011 * dt);
+				} else {
+					// Smoothly ramp auto-rotate speed up/down (no abrupt start or dead stop).
+					var canSpin = autoRotate && !reduced && !fx.scanning &&
+						!(fx.scanStopAt && now - fx.scanStopAt < SCAN_FADE) &&
+						!hover && now >= autoPauseUntil;
+					var targetSpin = canSpin ? SPIN_CRUISE : 0;
+					if (targetSpin > 0 || spinVel > 0.00003) {
+						spinVel += (targetSpin - spinVel) * (1 - Math.exp(-dt / 620));
+						if (!targetSpin && spinVel < 0.00003) spinVel = 0;
+						center.lon = normLon(center.lon + spinVel * dt);
 						render();
 						keep = true;
-					} else if (!hover && !autoTimer) {
+					} else {
+						spinVel = 0;
+					}
+					if (!canSpin && autoRotate && !hover && now < autoPauseUntil && !autoTimer) {
 						autoTimer = window.setTimeout(function () {
 							autoTimer = 0;
 							lastFrame = 0;
@@ -1967,7 +2050,7 @@
 			setAutoRotate: function (v) {
 				autoRotate = !!v && !reduced;
 				if (autoTimer) { window.clearTimeout(autoTimer); autoTimer = 0; }
-				if (active && autoRotate) { lastFrame = 0; schedule(); }
+				if (active) { lastFrame = 0; schedule(); }
 			},
 			setActive: function (v) {
 				var nv = !!v;
