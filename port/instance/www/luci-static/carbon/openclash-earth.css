@@ -1216,8 +1216,7 @@ button.oce-mini-switch {
 	border: 1px solid var(--oce-border);
 	font-size: 10px;
 	line-height: 1.2;
-	color: var(--oce-muted);
-	pointer-events: none;
+	border: 1px solid var(--oce-border);
 	white-space: nowrap;
 }
 
@@ -1600,6 +1599,113 @@ button.oce-mini-switch {
 
 .oce-drawer-head .oce-icon-btn {
 	margin-left: auto;
+}
+
+/* ---------- Drawer search & sort toolbar ---------- */
+
+.oce-drawer-tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 4px 0 8px;
+	flex: none;
+}
+
+.oce-search {
+	flex: 1 1 auto;
+	min-width: 0;
+	height: 30px;
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding: 0 8px;
+	border-radius: 9px;
+	border: 1px solid var(--oce-border);
+	background: var(--oce-bg-soft);
+	color: var(--oce-muted);
+}
+
+.oce-search:focus-within {
+	border-color: var(--oce-accent);
+	color: var(--oce-accent);
+}
+
+.oce-search input,
+.oce-search input[type="text"]:focus {
+	flex: 1 1 auto;
+	min-width: 0;
+	border: none !important;
+	outline: none !important;
+	background: transparent !important;
+	color: var(--oce-text) !important;
+	font-size: 12px;
+	line-height: 1.2;
+	padding: 0 !important;
+	margin: 0;
+	height: auto !important;
+	box-shadow: none !important;
+	border-radius: 0 !important;
+}
+
+.oce-search input::placeholder {
+	color: var(--oce-faint);
+}
+
+button.oce-search-x {
+	display: inline-grid;
+	place-items: center;
+	width: 20px;
+	height: 20px;
+	padding: 0;
+	border: none !important;
+	border-radius: 6px;
+	background: transparent !important;
+	color: var(--oce-muted) !important;
+	cursor: pointer;
+	flex: none;
+}
+
+button.oce-search-x:hover {
+	background: var(--oce-bg-elev) !important;
+	color: var(--oce-text) !important;
+}
+
+.oce-tool-btn {
+	height: 30px;
+	padding: 0 9px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	border-radius: 9px;
+	border: 1px solid var(--oce-border) !important;
+	background: var(--oce-bg-soft) !important;
+	color: var(--oce-muted) !important;
+	font-size: 11px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	flex: none;
+}
+
+.oce-tool-btn:hover {
+	color: var(--oce-text) !important;
+	border-color: var(--oce-border-strong) !important;
+}
+
+.oce-tool-btn.oce-on {
+	color: var(--oce-accent) !important;
+	background: var(--oce-accent-soft) !important;
+	border-color: var(--oce-accent) !important;
+}
+
+.oce-drawer-tools .oce-tool-toggle {
+	width: 30px;
+	height: 30px;
+}
+
+.oce-empty-btn {
+	margin-top: 10px;
 }
 
 .oce-drawer-body {

@@ -63,7 +63,7 @@
 			nodesUnit: '个节点', regionsUnit: '个地区', best: '最佳', clusterHint: '点击放大查看', clickRegion: '点击聚焦到列表',
 			switchNode: '切换到此节点', testNode: '测试延迟',
 			retry: '重试', loading: '正在连接 OpenClash…',
-			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originLocating: '正在重新定位公网 IP…', legendExit: '当前出口', legendNormal: '正常/聚合', legendSlow: '较慢', legendVerySlow: '很慢', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', globeHintTouch: '单指拖动旋转 · 双指捏合缩放 · 点按区域', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
+			origin: '本地', originTitle: '本地真实出口', originHint: '点击重新探测公网 IP 位置', originIpLoading: '正在探测公网 IP…', originLocating: '正在重新定位公网 IP…', legendExit: '当前出口', legendNormal: '正常/聚合', legendSlow: '较慢', legendVerySlow: '很慢', originIpToast: '本地公网 IP：{ip}（{place}）', originDetectFail: '公网 IP 定位失败，请稍后再试', globeHint: '拖动旋转 · 滚轮缩放 · 点击区域聚焦', globeHintTouch: '单指拖动旋转 · 双指捏合缩放 · 点按区域', legendNormalTip: '延迟 <300ms（含区域聚合）', legendSlowTip: '延迟 300–600ms', legendVerySlowTip: '延迟 >600ms', legendExitTip: '当前出口位置，光环颜色随延迟变化', searchPh: '搜索节点或地区…', searchAria: '搜索节点或地区', sortBest: '延迟优先', sortBestTitle: '按最低延迟从低到高排列', sortDefaultTitle: '恢复默认排序', expandAll: '全部展开', collapseAll: '全部收起', clearSearch: '清除搜索', noMatch: '没有找到匹配的节点', drawerMatchCnt: '匹配 {n} 节点', zoomIn: '放大', zoomOut: '缩小', resetView: '重置视角',
 			globeLoading: '正在加载地球…', globeFallback: '地球资源加载失败，已切换为列表模式（仍可选择节点）',
 			moreAria: '更多操作', collapse: '收起面板', expand: '展开面板', refreshState: '刷新状态',
 			ms: '{n} ms', testDone: '测速完成：{n} 个节点有结果', testNodeDone: '{name}：{v}', testNodeFail: '{name}：超时或不可用',
@@ -149,7 +149,7 @@
 			nodesUnit: 'nodes', regionsUnit: 'regions', best: 'best', clusterHint: 'Click to zoom in', clickRegion: 'Click to focus in the list',
 			switchNode: 'Switch to this node', testNode: 'Test latency',
 			retry: 'Retry', loading: 'Connecting to OpenClash…',
-			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originLocating: 'Locating public IP…', legendExit: 'Exit', legendNormal: 'OK/group', legendSlow: 'Slow', legendVerySlow: 'Poor', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', globeHintTouch: 'Drag to rotate · Pinch to zoom · Tap a region', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
+			origin: 'Origin', originTitle: 'Real public IP location', originHint: 'Click to re-detect public IP location', originIpLoading: 'Detecting public IP…', originLocating: 'Locating public IP…', legendExit: 'Exit', legendNormal: 'OK/group', legendSlow: 'Slow', legendVerySlow: 'Poor', originIpToast: 'Public IP: {ip} ({place})', originDetectFail: 'Public IP lookup failed, try again later', globeHint: 'Drag to rotate · Scroll to zoom · Click a region to focus', globeHintTouch: 'Drag to rotate · Pinch to zoom · Tap a region', legendNormalTip: 'Latency <300ms (incl. clusters)', legendSlowTip: 'Latency 300–600ms', legendVerySlowTip: 'Latency >600ms', legendExitTip: 'Current exit; halo follows latency', searchPh: 'Search nodes or regions…', searchAria: 'Search nodes or regions', sortBest: 'Fastest first', sortBestTitle: 'Sort by lowest latency', sortDefaultTitle: 'Restore default order', expandAll: 'Expand all', collapseAll: 'Collapse all', clearSearch: 'Clear search', noMatch: 'No matching nodes found', drawerMatchCnt: '{n} matches', zoomIn: 'Zoom in', zoomOut: 'Zoom out', resetView: 'Reset view',
 			globeLoading: 'Loading globe…', globeFallback: 'Globe assets failed to load — list mode is active and still usable',
 			moreAria: 'More actions', collapse: 'Collapse panel', expand: 'Expand panel', refreshState: 'Refresh state',
 			ms: '{n} ms', testDone: 'Test finished: {n} nodes responded', testNodeDone: '{name}: {v}', testNodeFail: '{name}: timeout or unavailable',
@@ -258,6 +258,8 @@
 		loader: '<path d="M12 3a9 9 0 1 0 9 9"/>',
 		'arrow-right': '<path d="M4 12h15M13 6l6 6-6 6"/>',
 		table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
+		search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/>',
+		sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>',
 		sliders: '<path d="M4 7h7M16 7h4M4 17h4M13 17h7"/><circle cx="13.5" cy="7" r="2.2"/><circle cx="10.5" cy="17" r="2.2"/>'
 	};
 
@@ -398,8 +400,8 @@
 	}
 	function delayCls(delay) {
 		if (delay == null) return 'idle';
-		if (delay < 150) return 'ok';
-		if (delay <= 300) return 'warn';
+		if (delay < 300) return 'ok';
+		if (delay <= 600) return 'warn';
 		return 'bad';
 	}
 	function dotCls(delay) {
@@ -408,8 +410,8 @@
 	}
 	function regionMsCls(best) {
 		if (best == null) return '';
-		if (best < 150) return 'ms-ok';
-		if (best <= 300) return 'ms-warn';
+		if (best < 300) return 'ms-ok';
+		if (best <= 600) return 'ms-warn';
 		return 'ms-bad';
 	}
 
@@ -437,6 +439,7 @@
 		summaryQueued: false, summaryQueuedFresh: false, loadingFresh: false,
 		active: null, groupInfo: null, regions: [], nodeIndex: {}, currentRegionKey: null,
 		open: {}, _openedInit: false, regionFocus: null, drawer: false,
+		drawerQuery: '', drawerSort: storeGet('drawerSort') === 'best' ? 'best' : 'default', _drawerShown: 0,
 		switching: false, switchTarget: null, undo: null,
 		testing: false, testingNode: null,
 		serviceBusy: false, serviceTarget: null, serviceTimer: null,
@@ -1007,11 +1010,11 @@
 						'<button type="button" data-act="zoomReset" aria-label="' + esc(t('resetView')) + '" title="' + esc(t('resetView')) + '">◎</button>' +
 					'</div>' +
 					'<div class="oce-globe-hint">' + esc(t((window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 'globeHintTouch' : 'globeHint')) + '</div>' +
-					'<div class="oce-globe-legend" aria-hidden="true">' +
-						'<span><i class="lg-cur"></i>' + esc(t('legendExit')) + '</span>' +
-						'<span><i class="lg-ok"></i>' + esc(t('legendNormal')) + '</span>' +
-						'<span><i class="lg-warn"></i>' + esc(t('legendSlow')) + '</span>' +
-						'<span><i class="lg-bad"></i>' + esc(t('legendVerySlow')) + '</span>' +
+					'<div class="oce-globe-legend">' +
+						'<span title="' + esc(t('legendExitTip')) + '"><i class="lg-cur"></i>' + esc(t('legendExit')) + '</span>' +
+						'<span title="' + esc(t('legendNormalTip')) + '"><i class="lg-ok"></i>' + esc(t('legendNormal')) + '</span>' +
+						'<span title="' + esc(t('legendSlowTip')) + '"><i class="lg-warn"></i>' + esc(t('legendSlow')) + '</span>' +
+						'<span title="' + esc(t('legendVerySlowTip')) + '"><i class="lg-bad"></i>' + esc(t('legendVerySlow')) + '</span>' +
 					'</div>' +
 					'<div class="oce-globe-loading" data-oce="globeLoading"><span class="oce-spinner"></span><span>' + esc(t('globeLoading')) + '</span></div>' +
 					'<div class="oce-globe-fallback" data-oce="globeFallback" hidden><span>' + esc(t('globeFallback')) + '</span></div>' +
@@ -1023,6 +1026,14 @@
 						'<h4>' + esc(t('drawerTitle')) + '</h4>' +
 						'<span class="cnt" data-oce="drawerCnt"></span>' +
 						'<button type="button" class="oce-icon-btn sm" data-act="closeDrawer" aria-label="' + esc(t('close')) + '">' + icon('x', 14) + '</button>' +
+					'</div>' +
+					'<div class="oce-drawer-tools" data-oce="drawerTools">' +
+						'<div class="oce-search">' + icon('search', 13) +
+							'<input type="text" data-oce="drawerSearch" autocomplete="off" spellcheck="false" aria-label="' + esc(t('searchAria')) + '" placeholder="' + esc(t('searchPh')) + '">' +
+							'<button type="button" class="oce-search-x" data-act="drawerClearSearch" data-oce="drawerClearBtn" aria-label="' + esc(t('clearSearch')) + '" title="' + esc(t('clearSearch')) + '" hidden>' + icon('x', 12) + '</button>' +
+						'</div>' +
+						'<button type="button" class="oce-tool-btn" data-act="drawerSort" data-oce="drawerSortBtn" title="' + esc(t('sortBestTitle')) + '">' + icon('sort', 12) + '<span>' + esc(t('sortBest')) + '</span></button>' +
+						'<button type="button" class="oce-icon-btn sm oce-tool-toggle" data-act="drawerExpandAll" data-oce="drawerExpandBtn" aria-label="' + esc(t('expandAll')) + '" title="' + esc(t('expandAll')) + '">' + icon('chevron-down', 14) + '</button>' +
 					'</div>' +
 					'<div class="oce-drawer-body" data-oce="drawerBody"></div>' +
 					'<div class="oce-drawer-foot">' + esc(t('drawerFoot')) + '</div>' +
@@ -1065,6 +1076,10 @@
 		UI.drawer = q('[data-oce="drawer"]');
 		UI.drawerCnt = q('[data-oce="drawerCnt"]');
 		UI.drawerBody = q('[data-oce="drawerBody"]');
+		UI.drawerSearch = q('[data-oce="drawerSearch"]');
+		UI.drawerClearBtn = q('[data-oce="drawerClearBtn"]');
+		UI.drawerSortBtn = q('[data-oce="drawerSortBtn"]');
+		UI.drawerExpandBtn = q('[data-oce="drawerExpandBtn"]');
 		UI.mediaView = q('[data-oce="mediaView"]');
 		UI.advView = q('[data-oce="advView"]');
 		UI.toast = q('[data-oce="toast"]');
@@ -1373,8 +1388,9 @@
 			end + '</div>';
 	}
 
-	function regionHtml(r) {
-		var open = !!S.open[r.key];
+	function regionHtml(r, forceOpen, nodes) {
+		var open = forceOpen != null ? forceOpen : !!S.open[r.key];
+		var ns = nodes || r.nodes;
 		var focus = S.regionFocus === r.key;
 		var head = '<button type="button" class="oce-region-head" data-act="regionToggle" data-region="' + esc(r.key) + '">' +
 			'<span class="oce-region-chevron">' + icon('chevron-right', 14) + '</span>' +
@@ -1383,11 +1399,11 @@
 			(r.isCurrent ? '<span class="cur">' + esc(t('connectedTag')) + '</span>' : '') +
 			'<span class="metrics">' +
 				(r.best != null ? '<span class="' + regionMsCls(r.best) + '">' + r.best + ' ms</span>' : '<span>–</span>') +
-				'<span>' + r.count + '</span>' +
+				'<span>' + (nodes ? ns.length : r.count) + '</span>' +
 			'</span>' +
 		'</button>';
 		var body = '';
-		if (open) body = '<div class="oce-region-body">' + r.nodes.map(nodeRowHtml).join('') + '</div>';
+		if (open) body = '<div class="oce-region-body">' + ns.map(nodeRowHtml).join('') + '</div>';
 		return '<div class="oce-region' + (open ? ' oce-open' : '') + (focus ? ' oce-region-focus' : '') +
 			'" data-region="' + esc(r.key) + '">' + head + body + '</div>';
 	}
@@ -1401,7 +1417,75 @@
 			return '<div class="oce-list"><div class="oce-empty">' + esc(msg) +
 				(sub ? '<small>' + esc(sub) + '</small>' : '') + '</div></div>';
 		}
-		return '<div class="oce-list">' + S.regions.map(regionHtml).join('') + '</div>';
+		var entries = drawerEntries();
+		S._drawerShown = 0;
+		for (var i = 0; i < entries.length; i++) S._drawerShown += entries[i].nodes.length;
+		if (!entries.length) {
+			return '<div class="oce-list"><div class="oce-empty"><div>' + esc(t('noMatch')) + '</div>' +
+				'<button type="button" class="oce-tool-btn oce-empty-btn" data-act="drawerClearSearch">' + icon('x', 12) + '<span>' + esc(t('clearSearch')) + '</span></button></div></div>';
+		}
+		var parts = entries.map(function (e) { return regionHtml(e.r, S.drawerQuery ? true : null, e.nodes); });
+		return '<div class="oce-list">' + parts.join('') + '</div>';
+	}
+
+	function delaySortVal(v) { return (v == null || !isFinite(v) || v <= 0) ? Infinity : v; }
+
+	function drawerEntries() {
+		var q = String(S.drawerQuery || '').trim().toLowerCase();
+		var byBest = S.drawerSort === 'best';
+		var out = [];
+		for (var i = 0; i < S.regions.length; i++) {
+			var r = S.regions[i];
+			var ns = r.nodes || [];
+			if (q) {
+				var rText = (String(r.name || '') + ' ' + String(r.sub || '') + ' ' + String(r.key || '')).toLowerCase();
+				var regionHit = rText.indexOf(q) !== -1;
+				ns = ns.filter(function (n) {
+					if (regionHit) return true;
+					var sn = (n.parsed && n.parsed.short) ? n.parsed.short : '';
+					return String(n.name || '').toLowerCase().indexOf(q) !== -1 || sn.toLowerCase().indexOf(q) !== -1;
+				});
+			}
+			if (q && !ns.length) continue;
+			if (byBest) {
+				ns = ns.slice().sort(function (a, b) { return delaySortVal(a.delay) - delaySortVal(b.delay); });
+			}
+			out.push({ r: r, nodes: ns, ord: i });
+		}
+		if (byBest) {
+			out.sort(function (a, b) {
+				var va = delaySortVal(a.r.best), vb = delaySortVal(b.r.best);
+				if (va !== vb) return va < vb ? -1 : 1;
+				return a.ord - b.ord;
+			});
+		}
+		return out;
+	}
+
+	function drawerVisibleKeys() {
+		return drawerEntries().map(function (e) { return e.r.key; });
+	}
+
+	function syncDrawerTools() {
+		if (!UI.drawerSearch) return;
+		var q = S.drawerQuery || '';
+		UI.drawerSearch.placeholder = t('searchPh');
+		UI.drawerSearch.setAttribute('aria-label', t('searchAria'));
+		if (UI.drawerSearch.value !== q) UI.drawerSearch.value = q;
+		if (UI.drawerClearBtn) UI.drawerClearBtn.hidden = !q;
+		if (UI.drawerSortBtn) {
+			var on = S.drawerSort === 'best';
+			UI.drawerSortBtn.classList.toggle('oce-on', on);
+			UI.drawerSortBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+			UI.drawerSortBtn.title = on ? t('sortDefaultTitle') : t('sortBestTitle');
+		}
+		if (UI.drawerExpandBtn) {
+			var keys = drawerVisibleKeys();
+			var allOpen = keys.length > 0 && keys.every(function (k) { return !!S.open[k]; });
+			UI.drawerExpandBtn.innerHTML = icon(allOpen ? 'chevron-up' : 'chevron-down', 14);
+			UI.drawerExpandBtn.title = allOpen ? t('collapseAll') : t('expandAll');
+			UI.drawerExpandBtn.setAttribute('aria-label', UI.drawerExpandBtn.title);
+		}
 	}
 
 	function ensureListVisible(elm, container, preferTop) {
@@ -1432,10 +1516,11 @@
 	function renderDrawer() {
 		syncDrawerVisibility();
 		if (!UI.drawer || !S.drawer) return;
-		UI.drawerCnt.textContent = t('regionsCount', { n: S.regions.length });
 		var oldList = UI.drawerBody.querySelector('.oce-list');
 		var scroll = oldList ? oldList.scrollTop : 0;
 		UI.drawerBody.innerHTML = currentBlockHtml() + listHtml();
+		UI.drawerCnt.textContent = (S.drawerQuery || '').trim() ? t('drawerMatchCnt', { n: S._drawerShown }) : t('regionsCount', { n: S.regions.length });
+		syncDrawerTools();
 		var list = UI.drawerBody.querySelector('.oce-list');
 		if (!list) return;
 		list.scrollTop = scroll;
@@ -1470,6 +1555,8 @@
 	function closeDrawer(keepFocus) {
 		S.drawer = false;
 		S.drawerFocusPending = false;
+		S.drawerQuery = '';
+		if (UI.drawerSearch) UI.drawerSearch.value = '';
 		if (!keepFocus) S.regionFocus = null;
 		syncDrawerVisibility();
 		syncGlobe();
@@ -2786,6 +2873,25 @@
 			case 'retry': fetchSummary(true); kickOcs(0); break;
 			case 'openDrawer': openDrawer(null); break;
 			case 'closeDrawer': closeDrawer(); break;
+			case 'drawerSort':
+				S.drawerSort = S.drawerSort === 'best' ? 'default' : 'best';
+				storeSet('drawerSort', S.drawerSort);
+				S.drawerFocusPending = false;
+				renderDrawer();
+				break;
+			case 'drawerExpandAll': {
+				var vkeys = drawerVisibleKeys();
+				var allOpen = vkeys.length > 0 && vkeys.every(function (k) { return !!S.open[k]; });
+				for (var vi = 0; vi < vkeys.length; vi++) S.open[vkeys[vi]] = !allOpen;
+				S.drawerFocusPending = false;
+				renderDrawer();
+				break;
+			}
+			case 'drawerClearSearch':
+				S.drawerQuery = '';
+				if (UI.drawerSearch) { UI.drawerSearch.value = ''; UI.drawerSearch.focus(); }
+				renderDrawer();
+				break;
 			case 'testAll': doTestGroup(); break;
 			case 'regionToggle': onRegionToggle(el.getAttribute('data-region')); break;
 			case 'node': onNodeClick(el.getAttribute('data-node')); break;
@@ -2854,6 +2960,22 @@
 		if (!UI.card) return;
 		UI.card.addEventListener('click', onCardClick);
 		UI.card.addEventListener('keydown', onCardKeydown);
+		if (UI.drawerSearch) {
+			UI.drawerSearch.addEventListener('input', function () {
+				S.drawerQuery = UI.drawerSearch.value || '';
+				S.drawerFocusPending = false;
+				renderDrawer();
+			});
+			UI.drawerSearch.addEventListener('keydown', function (ev) {
+				if ((ev.key === 'Escape' || ev.key === 'Esc') && (S.drawerQuery || UI.drawerSearch.value)) {
+					ev.preventDefault();
+					ev.stopPropagation();
+					S.drawerQuery = '';
+					UI.drawerSearch.value = '';
+					renderDrawer();
+				}
+			});
+		}
 		document.addEventListener('click', function (ev) {
 			if (!S.menuOpen) return;
 			var tg = ev.target;

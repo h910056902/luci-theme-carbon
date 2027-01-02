@@ -36,6 +36,8 @@
 		];
 		var projection = d3.geoOrthographic().clipAngle(90).precision(0.5);
 		var path = d3.geoPath(projection, ctx);
+		var geoCache = { lon: null, lat: null, zoom: null, w: 0, h: 0, grat: null, eq: null, trop: null, land: null, bord: null };
+		var baseSprite = { key: '', canvas: null, size: 0, half: 0 };
 
 		var DEG = Math.PI / 180;
 		var MIN_ZOOM = 1;
@@ -275,20 +277,18 @@
 			return theme.idle;
 		}
 
-		/* Region dots share the calm blue family with clusters when latency is normal;
-		   amber only for genuinely slow links, red reserved for very poor (>600ms). */
-		/* Ring color mirrors the latency number thresholds in the card (<150 ok,
-		   <=300 warn, >300 bad) so the globe halo and the ms text never disagree. */
+		/* Unified latency palette across rail text, drawer rows and globe:
+		   <300ms normal, 300-600ms slow, >600ms very slow; null = no data. */
 		function exitRingColor(delay) {
-			if (delay == null || !isFinite(delay) || delay < 150) return theme.ok;
-			if (delay <= 300) return theme.warn;
+			if (delay == null || !isFinite(delay) || delay < 300) return theme.ok;
+			if (delay <= 600) return theme.warn;
 			return theme.bad;
 		}
 
 		function regionDotColor(best) {
 			if (best == null || !isFinite(best)) return theme.idle;
-			if (best < 350) return theme.accent;
-			if (best < 600) return theme.warn;
+			if (best < 300) return theme.accent;
+			if (best <= 600) return theme.warn;
 			return theme.bad;
 		}
 
@@ -735,6 +735,73 @@
 			ctx.restore();
 		}
 
+		function path2dOf(geo, second) {
+			var p2 = new Path2D();
+			var shim = {
+				beginPath: function () {},
+				moveTo: function (x, y) { p2.moveTo(x, y); },
+				lineTo: function (x, y) { p2.lineTo(x, y); },
+				closePath: function () { p2.closePath(); },
+				bezierCurveTo: function (a, b, c, d, e, f) { p2.bezierCurveTo(a, b, c, d, e, f); },
+				quadraticCurveTo: function (a, b, c, d) { p2.quadraticCurveTo(a, b, c, d); },
+				arc: function (x, y, r, s, e, ccw) { p2.arc(x, y, r, s, e, ccw); },
+				rect: function (x, y, w, h) { p2.rect(x, y, w, h); }
+			};
+			var gp = d3.geoPath(projection, shim);
+			gp(geo);
+			if (second) gp(second);
+			return p2;
+		}
+
+		function ensureGeoPaths() {
+			if (geoCache.lon === center.lon && geoCache.lat === center.lat && geoCache.zoom === zoom &&
+				geoCache.w === W && geoCache.h === H) return;
+			geoCache.grat = path2dOf(graticule);
+			geoCache.eq = path2dOf(equatorLine);
+			geoCache.trop = path2dOf(tropicLines[0], tropicLines[1]);
+			geoCache.land = path2dOf(landFeature);
+			geoCache.bord = path2dOf(borders);
+			geoCache.lon = center.lon; geoCache.lat = center.lat; geoCache.zoom = zoom;
+			geoCache.w = W; geoCache.h = H;
+		}
+
+		// Shadow + ocean base is camera-angle independent: bake once per radius/theme
+		// into an offscreen sprite instead of running a 28px blur fill every frame.
+		function drawSphereBase(cx, cy, radius, dark) {
+			var key = radius.toFixed(2) + '|' + dpr + '|' + (dark ? 1 : 0) + '|' + theme.ocean1 + '|' + theme.ocean2;
+			if (baseSprite.key !== key) {
+				var size = Math.ceil((radius + 52) * 2);
+				var cv = document.createElement('canvas');
+				cv.width = Math.max(2, Math.round(size * dpr));
+				cv.height = Math.max(2, Math.round(size * dpr));
+				var sctx = cv.getContext('2d');
+				sctx.scale(dpr, dpr);
+				var half = size / 2;
+				sctx.save();
+				sctx.shadowColor = dark ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.22)';
+				sctx.shadowBlur = 28;
+				sctx.shadowOffsetY = 8;
+				sctx.beginPath();
+				sctx.arc(half, half, radius, 0, Math.PI * 2);
+				sctx.fillStyle = theme.ocean2;
+				sctx.fill();
+				sctx.restore();
+				var grad = sctx.createRadialGradient(half - radius * 0.36, half - radius * 0.42, radius * 0.08, half, half, radius * 1.05);
+				grad.addColorStop(0, theme.ocean1);
+				grad.addColorStop(0.62, theme.ocean2);
+				grad.addColorStop(1, dark ? '#050b15' : '#7fa9dd');
+				sctx.beginPath();
+				sctx.arc(half, half, radius, 0, Math.PI * 2);
+				sctx.fillStyle = grad;
+				sctx.fill();
+				baseSprite.key = key;
+				baseSprite.canvas = cv;
+				baseSprite.size = size;
+				baseSprite.half = half;
+			}
+			ctx.drawImage(baseSprite.canvas, cx - baseSprite.half, cy - baseSprite.half, baseSprite.size, baseSprite.size);
+		}
+
 		function drawGlobeSurface(radius, now, breath) {
 			var cx = W / 2, cy = H / 2;
 			var svis = scanVis(now);
@@ -761,25 +828,8 @@
 			ctx.arc(cx, cy, radius * 1.21, 0, Math.PI * 2);
 			ctx.fill();
 
-			// Sphere drop shadow + ocean fill
-			ctx.save();
-			ctx.shadowColor = dark ? 'rgba(0,0,0,0.55)' : 'rgba(15,23,42,0.22)';
-			ctx.shadowBlur = 28;
-			ctx.shadowOffsetY = 8;
-			ctx.beginPath();
-			path(sphere);
-			ctx.fillStyle = theme.ocean2;
-			ctx.fill();
-			ctx.restore();
-
-			var grad = ctx.createRadialGradient(cx - radius * 0.36, cy - radius * 0.42, radius * 0.08, cx, cy, radius * 1.05);
-			grad.addColorStop(0, theme.ocean1);
-			grad.addColorStop(0.62, theme.ocean2);
-			grad.addColorStop(1, dark ? '#050b15' : '#7fa9dd');
-			ctx.beginPath();
-			path(sphere);
-			ctx.fillStyle = grad;
-			ctx.fill();
+			// Sphere drop shadow + ocean base (pre-baked sprite)
+			drawSphereBase(cx, cy, radius, dark);
 
 			// Ocean sun glint (subtle breathing specular light)
 			var glint = ctx.createRadialGradient(cx - radius * 0.38, cy - radius * 0.42, 0, cx - radius * 0.38, cy - radius * 0.42, radius * 0.85);
@@ -787,7 +837,7 @@
 			glint.addColorStop(1, 'rgba(255,255,255,0)');
 			ctx.save();
 			ctx.beginPath();
-			path(sphere);
+			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
 			ctx.clip();
 			ctx.fillStyle = glint;
 			ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
@@ -796,43 +846,32 @@
 			// Graticule
 			ctx.save();
 			if (svis > 0.01) ctx.globalAlpha = 1 + 0.5 * svis;
-			ctx.beginPath();
-			path(graticule);
 			ctx.strokeStyle = theme.graticule;
 			ctx.lineWidth = 0.65 + 0.15 * svis;
-			ctx.stroke();
+			ctx.stroke(geoCache.grat);
 			ctx.restore();
 
 			// Equator + tropics for cartographic detail
 			ctx.save();
-			ctx.beginPath();
-			path(equatorLine);
 			ctx.strokeStyle = hexToRgba(theme.accent, 0.18 + 0.06 * breath);
 			ctx.lineWidth = 0.95;
-			ctx.stroke();
+			ctx.stroke(geoCache.eq);
 			ctx.setLineDash([3, 4]);
-			ctx.beginPath();
-			path(tropicLines[0]);
-			path(tropicLines[1]);
 			ctx.strokeStyle = hexToRgba(theme.accent, 0.12 + 0.04 * breath);
 			ctx.lineWidth = 0.75;
-			ctx.stroke();
+			ctx.stroke(geoCache.trop);
 			ctx.setLineDash([]);
 			ctx.restore();
 
 			// Land + soft coastal glow + directional relief
-			ctx.beginPath();
-			path(landFeature);
+			ctx.save();
 			ctx.strokeStyle = hexToRgba(theme.accent, 0.10 + 0.05 * breath);
 			ctx.lineWidth = 2.6;
 			ctx.lineJoin = 'round';
-			ctx.stroke();
+			ctx.stroke(geoCache.land);
 			ctx.fillStyle = theme.land;
-			ctx.fill();
-			ctx.save();
-			ctx.beginPath();
-			path(landFeature);
-			ctx.clip();
+			ctx.fill(geoCache.land);
+			ctx.clip(geoCache.land);
 			var relief = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
 			relief.addColorStop(0, 'rgba(255,255,255,' + (dark ? '0.06' : '0.35') + ')');
 			relief.addColorStop(0.55, 'rgba(255,255,255,0)');
@@ -840,18 +879,14 @@
 			ctx.fillStyle = relief;
 			ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 			ctx.restore();
-			ctx.beginPath();
-			path(landFeature);
 			ctx.strokeStyle = theme.landStroke;
 			ctx.lineWidth = 0.55;
-			ctx.stroke();
+			ctx.stroke(geoCache.land);
 
 			// Country borders + city micro-lights
-			ctx.beginPath();
-			path(borders);
 			ctx.strokeStyle = theme.borderLine;
 			ctx.lineWidth = 0.45;
-			ctx.stroke();
+			ctx.stroke(geoCache.bord);
 			drawCityLights(now, breath);
 
 			// Inner atmosphere scattering (Fresnel rim) + limb darkening
@@ -874,7 +909,7 @@
 
 			// Rim
 			ctx.beginPath();
-			path(sphere);
+			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
 			ctx.strokeStyle = theme.rim;
 			ctx.lineWidth = 1.1 + 0.55 * svis;
 			ctx.stroke();
@@ -1367,6 +1402,7 @@
 			if (!W || !H) return;
 			frameNow = performance.now();
 			applyProjection();
+			ensureGeoPaths();
 			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 			ctx.clearRect(0, 0, W, H);
 
@@ -1628,7 +1664,7 @@
 			// Gentle breathing never stalls when auto-rotate is off or paused
 			// (30fps cap for ambient-only frames to keep CPU usage low).
 			if (!keep && !reduced && active) {
-				if (now - lastAmbientDraw >= 32) {
+				if (now - lastAmbientDraw >= 22) {
 					render();
 					lastAmbientDraw = now;
 				}
