@@ -779,7 +779,7 @@
 			var qlon = Math.round(center.lon / 0.18) * 0.18;
 			var qlat = Math.round(center.lat / 0.22) * 0.22;
 			var key = qlon.toFixed(2) + '|' + qlat.toFixed(2) + '|' + zoom.toFixed(3) + '|' + W + 'x' + H + '|' + dpr +
-				'|' + (dark ? 1 : 0) + '|' + theme.land + '|' + theme.landStroke + '|' + theme.accent;
+				'|' + (dark ? 1 : 0) + '|' + theme.land + '|' + theme.landStroke + '|' + theme.accent + '|' + theme.borderLine + '|' + theme.graticule;
 			if (mapSprite.key === key) return;
 			var prevLon = center.lon, prevLat = center.lat;
 			center.lon = qlon; center.lat = qlat;
@@ -2040,6 +2040,43 @@
 		if (!drag && !pinch) setHover(null);
 	}
 
+	function resetPointers() {
+		for (var k in pointers) {
+			if (Object.prototype.hasOwnProperty.call(pointers, k)) {
+				try { canvas.releasePointerCapture(k); } catch (err) {}
+			}
+		}
+		pointers = {};
+		ignoredPointers = {};
+		penDownId = null;
+		drag = null;
+		pinch = null;
+		inertia.x = 0; inertia.y = 0;
+		spinVel = 0;
+		canvas.classList.remove('oce-grabbing');
+	}
+
+	function onLostPointerCapture(e) {
+		// Only clean up pointers that were not already handled by pointerup/cancel
+		if (!Object.prototype.hasOwnProperty.call(pointers, e.pointerId) &&
+			!Object.prototype.hasOwnProperty.call(ignoredPointers, e.pointerId)) return;
+		delete ignoredPointers[e.pointerId];
+		delete pointers[e.pointerId];
+		if (penDownId === e.pointerId) penDownId = null;
+		if (drag && drag.id === e.pointerId) {
+			drag = null;
+			inertia.x = 0; inertia.y = 0;
+			canvas.classList.remove('oce-grabbing');
+		}
+		if (pinch) {
+			pinch = null;
+			drag = null;
+			inertia.x = 0; inertia.y = 0;
+			canvas.classList.remove('oce-grabbing');
+		}
+		schedule();
+	}
+
 	function onContextLost(e) { e.preventDefault(); }		canvas.addEventListener('pointerdown', onPointerDown);
 		canvas.addEventListener('pointermove', onPointerMove);
 		canvas.addEventListener('pointerup', onPointerUp);
@@ -2047,6 +2084,7 @@
 		canvas.addEventListener('pointerleave', onPointerLeave);
 		canvas.addEventListener('wheel', onWheel, { passive: false });
 		canvas.addEventListener('contextmenu', onContextLost);
+		canvas.addEventListener('lostpointercapture', onLostPointerCapture);
 		canvas.addEventListener('dragstart', function (e) { e.preventDefault(); });
 
 		var ro = null;
@@ -2147,6 +2185,7 @@
 					if (autoTimer) { window.clearTimeout(autoTimer); autoTimer = 0; }
 					rafId = 0;
 					lastFrame = 0;
+					resetPointers();
 					hideTooltip();
 					hover = null;
 					canvas.classList.remove('oce-pointer', 'oce-grabbing');

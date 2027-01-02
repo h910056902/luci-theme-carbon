@@ -1518,7 +1518,7 @@
 		if (!UI.drawer || !S.drawer) return;
 		var oldList = UI.drawerBody.querySelector('.oce-list');
 		var scroll = oldList ? oldList.scrollTop : 0;
-		UI.drawerBody.innerHTML = currentBlockHtml() + listHtml();
+		UI.drawerBody.innerHTML = ((S.drawerQuery || '').trim() ? '' : currentBlockHtml()) + listHtml();
 		UI.drawerCnt.textContent = (S.drawerQuery || '').trim() ? t('drawerMatchCnt', { n: S._drawerShown }) : t('regionsCount', { n: S.regions.length });
 		syncDrawerTools();
 		var list = UI.drawerBody.querySelector('.oce-list');
